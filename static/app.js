@@ -126,10 +126,7 @@ function nav() {
         .toLowerCase()
         .includes(q),
     );
-    const reading = q && !session && JSON.stringify([
-      m.title,m.summary,m.intro,m.guide,m.theory,m.algorithmSections,m.readingSections,
-      m.example?.code,m.example?.why,m.caseStudy?.prompt,state.school.coaching[m.id]
-    ]).toLowerCase().includes(q);
+    const reading = q && !session && lessonText.find(m,q);
     if (!hits.length && !reading) continue;
     if (group !== m.section) n.append(element("small", (group = m.section)));
     const show = q || expanded === m.id;
@@ -145,7 +142,7 @@ function nav() {
     const completed = t => session ? session.passed[t.id] : done(t);
     b.append(element("em", available.filter(completed).length + "/" + available.length));
     n.append(b);
-    if (reading) n.append(routing.link("Открыть теорию →",routing.lessonPath(m,career),"sub"));
+    if (reading) n.append(routing.link("К совпадению в теории →",lessonText.path(m,career,q),"sub"));
     if (show)
       for (const t of hits) {
         const cell = session ? button(t.title,()=>openRoundTask(t),"sub"+(item===t?" active":"")) : routing.link(

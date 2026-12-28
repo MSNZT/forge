@@ -39,6 +39,15 @@ window.addEventListener("load", async () => {
       history.go(delta);
       await finish; await idle();
     };
+    const search=$("forge-library input");
+    search.value="compareandswap";
+    search.oninput();
+    const jumpToTheory=$('forge-library .searchLesson[href*="/learn/37-"]');
+    expect(jumpToTheory?.querySelector("mark"),"Поиск по тексту Go");
+    jumpToTheory.click();
+    await idle();
+    expect($("#read .foundPassage")?.textContent.includes("CompareAndSwap"),"Переход к совпадению");
+    catalog();
     document.querySelector('a[href="/tracks/linux"]').click();
     await idle();
     expect(location.pathname==="/tracks/linux","Адрес направления");

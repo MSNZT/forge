@@ -118,6 +118,13 @@ const routing = (() => {
         const ok=await select(t,false,tab);
         if(!ok){career=previous;return false}
       }
+      if (tab==="theory" && params.get("find") && item===t) {
+        const query=params.get("find");
+        const destination=parse(current);
+        destination.searchParams.set("find",query);
+        current=destination.pathname+destination.search;
+        lessonText.focus(query);
+      }
     } else notFound(path);
     showPanel(params.get("panel"));
     return true;
