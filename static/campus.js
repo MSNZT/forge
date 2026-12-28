@@ -110,28 +110,34 @@ function catalog(key) {
   openPage("tracks");
   const g = tracks.find((t) => t.key === key);
   if (!g) {
-    campus.append(
-      heading(
-        "FORGE",
-        "Направления",
-        "С нуля начни с Go или Linux. В каждом направлении свой порядок уроков и прогресс.",
-      ),
-    );
     const input = E("input");
     input.placeholder = "Найти урок или задачу";
     input.type = "search";
     input.setAttribute("aria-label", input.placeholder);
     const grid = E("div", "", "trackGrid"),
       results = E("div", "", "results");
-    for (const [i, t] of tracks.entries()) {
+    for (const t of tracks) {
+      const tasks = t.ids.flatMap(moduleByItems);
+      const n = tasks.filter(done).length;
       const card = B("", () => catalog(t.key), "trackCard");
-      card.append(
-        E("small", String(i + 1).padStart(2, "0") + "  /  " + t.title),
-        E("h2", t.name + "  ↗"),
-        E("p", t.description),
-        E("span", state.reading ? "Уроков · " + t.ids.length :
-          "Задания · " + t.ids.flatMap(moduleByItems).filter(done).length + " / " + t.ids.flatMap(moduleByItems).length),
-      );
+      const badge = E("b", {
+        go:"Go",linux:">_",data:"SQL",containers:"◫",algo:"[ ]",web:"//",
+        events:"⇄",ops:"↗",git:"±",python:"Py"
+      }[t.key], "badge " + t.key);
+      const title = E("div","","cardTitle");
+      title.append(badge,E("h2", t.name),E("i","→"));
+      const counts = E("div","","counts");
+      counts.append(E("span", "Уроки · " + t.ids.length));
+      if (!state.reading) counts.append(E("span", n + " / " + tasks.length + " заданий"));
+      else counts.append(E("span", "Задания · " + tasks.length));
+      card.append(title,E("p",t.description),counts);
+      if (!state.reading) {
+        const meter = E("progress");
+        meter.max = tasks.length;
+        meter.value = n;
+        meter.setAttribute("aria-label",t.name);
+        card.append(meter);
+      }
       grid.append(card);
     }
     input.oninput = () => {
@@ -164,13 +170,34 @@ function catalog(key) {
     const selected = lastTrack.ids.includes(lastLesson) && moduleBy(lastLesson);
     const start = selected && !selected.items.every(done) ? selected :
         lastTrack.ids.map(moduleBy).find(m => !m.items.every(done));
-    if (start) campus.append(B((selected ? "Продолжить" : "Начать") + " · " + lastTrack.name + " / " + start.title + " →", () => selected === start && lastMode === 2 && start.items.includes(byID(lastTask)) && !done(byID(lastTask)) ? launch(byID(lastTask)) : learn(start), "cta"));
-    campus.append(input, results, grid);
+    const focusTask = selected === start && start && lastMode === 2 &&
+      start.items.includes(byID(lastTask)) && !done(byID(lastTask)) ? byID(lastTask) : null;
+    const active = run ? item : null;
+    const current = active || focusTask;
+    const lesson = current ? locate(current) : start;
+    if (lesson) {
+      const banner = E("section","","resumeCard");
+      const info = E("div");
+      const t = trackFor(lesson);
+      info.append(E("small", t.name + "   /   Урок " + (t.ids.indexOf(lesson.id)+1)),
+        E("h1",current ? current.title : lesson.title),
+        E("p",current ? lesson.title : lesson.summary),
+        B(active ? "Вернуться в лабораторию →" : selected ? "Продолжить →" : "Начать урок →",
+          () => active ? read($("#read").dataset.mode || "task") : focusTask ? launch(focusTask) : learn(lesson), "cta"));
+      const art = E("img");
+      art.src = "/static/workshop.svg";
+      art.alt = "";
+      banner.append(info,art);
+      campus.append(banner);
+    }
+    const row = E("div","","sectionTitle");
+    row.append(E("h2","Направления"),input);
+    campus.append(row, results, grid);
     return;
   }
   campus.append(
     B("← Все направления", () => catalog(), "back"),
-    heading(g.name, g.title, g.description),
+    heading(g.title, g.name, g.description),
   );
   const [last, step, tid] = saved(g.key),
     prev = g.ids.includes(last) && moduleBy(last);
@@ -204,6 +231,7 @@ function catalog(key) {
       E("em", m.items.filter(done).length + " / " + m.items.length),
     );
     d.append(s);
+    if (m === next) d.classList.add("focus");
     d.append(
       B(
         "Открыть урок →",
@@ -364,6 +392,7 @@ function lessonBody(root, m) {
   if(m.id === "76") root.append(traceTicket());
   const parts = m.theory.split("\n\n");
   const example = [E("pre",x.code), E("p",x.why)];
+  if (Number(m.id) <= 16) example[0].dataset.commands = "true";
   if (m.id === "01") {
     root.append(E("h2","Как записать ответ в файл"), E("pre","$ echo hello > greeting.txt\n$ cat greeting.txt\nhello","transcript"), E("p",parts[0]),
       fold("Папки и пути",E("p",parts[1]),E("p",parts[2])),
@@ -387,5 +416,38 @@ function lessonBody(root, m) {
     a.rel="noopener noreferrer";
     return a;
   })));
-  root.append(B("К заданию · " + item.title + " →",()=>read(),"lessonAction"));
+
 }
+
+// Both panes stay mounted while resizing, so xterm retains its session.
+const divider = $("#divider");
+function resizeLesson(percent, remember = true) {
+  const value = Math.max(32, Math.min(63, Math.round(percent)));
+  $("main").style.setProperty("--lesson-share", value + "%");
+  divider.setAttribute("aria-valuenow", String(value));
+  if (remember) draftStore.setItem("forge:split", String(value));
+}
+divider.setAttribute("aria-valuemin","32");
+divider.setAttribute("aria-valuemax","63");
+resizeLesson(Number(draftStore.getItem("forge:split")) || 45, false);
+divider.onpointerdown = e => {
+  if (e.button !== 0) return;
+  divider.setPointerCapture(e.pointerId);
+  divider.classList.add("dragging");
+};
+divider.onpointermove = e => {
+  if (!divider.hasPointerCapture(e.pointerId)) return;
+  const box = $("main").getBoundingClientRect();
+  resizeLesson(100 * (e.clientX - box.left - 19) / (box.width - 24), false);
+};
+divider.onlostpointercapture = () => {
+  divider.classList.remove("dragging");
+  resizeLesson(Number(divider.getAttribute("aria-valuenow")));
+};
+divider.ondblclick = () => resizeLesson(45);
+divider.onkeydown = e => {
+  if (!["ArrowLeft","ArrowRight","Home","End","Enter"].includes(e.key)) return;
+  e.preventDefault();
+  const old = Number(divider.getAttribute("aria-valuenow"));
+  resizeLesson({ArrowLeft:old-3,ArrowRight:old+3,Home:32,End:63,Enter:45}[e.key]);
+};

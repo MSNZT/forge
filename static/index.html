@@ -33,6 +33,13 @@
           >forge
         </button>
         <button id="topics">Направления</button>
+        <header>
+          <button id="menu" aria-label="Задания направления" aria-expanded="false">Содержание</button>
+          <span class="crumb" id="crumb"></span>
+          <span class="space"></span>
+          <span id="total"></span><progress id="progress" aria-label="Прогресс"></progress>
+          <button id="help" title="Как работать" aria-label="Как работать">?</button>
+        </header>
         <div class="space"></div>
         <button
           id="more"
@@ -45,12 +52,6 @@
       </div>
     </div>
     <div id="campus" class="wrap"><p>Загружаем курс…</p></div>
-    <header>
-      <button id="menu" aria-label="Задания направления">Задания направления</button
-      ><span class="crumb" id="crumb"></span><span class="space"></span
-      ><span id="total"></span><progress id="progress"></progress
-      ><button id="help" title="Как работать">?</button>
-    </header>
     <main>
       <aside>
         <div class="modes">
@@ -78,9 +79,10 @@
           ><span id="position"></span><button id="next">Далее →</button>
         </footer>
       </article>
-      <section class="console">
+      <div id="divider" role="separator" aria-label="Ширина урока" aria-orientation="vertical" tabindex="0" title="Перетащи для изменения ширины. Двойной щелчок вернёт исходную ширину"></div>
+      <section class="console" aria-label="Рабочее окружение">
         <div class="bar">
-          <span class="lamp"></span><b>bash</b
+          <span class="lamp"></span><b id="environment">Bash</b
           ><span id="status">Остановлен</span><span class="space"></span
           ><button id="overview" title="Контейнеры этой задачи">Стенд</button
           ><button id="clear" title="Очистить экран">Очистить</button
@@ -108,7 +110,7 @@
             </div>
           </div>
           <div id="terminal"></div>
-          <div id="welcome">
+          <div id="welcome"><div id="promptDemo" hidden><span>student /lab</span> <b>$</b> pwd<br>/lab<br><span>student /lab</span> <b>$</b> ▎</div>
             <svg
               width="176"
               height="144"
@@ -148,7 +150,8 @@
             <button class="primary" id="start">Запустить лабораторию</button>
           </div>
         </div>
-        <div id="result" hidden></div>
+        <div id="draftDock" hidden><span>Черновик в браузере</span></div>
+        <div id="result" role="status" hidden></div>
         <div class="tools">
           <button id="reset">↻　Сбросить</button
           ><button id="stop">Остановить</button><span class="space"></span

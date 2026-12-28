@@ -924,3 +924,97 @@ body.full:not(.portal) main > .console { margin: 0; z-index: 8 }
   .console .bar,.console .tools { height:37px }
   #read { padding:14px }
 }
+
+/* Catalogue */
+#campus .resumeCard {
+  display:grid; grid-template-columns:minmax(0,1fr) 32%; align-items:center;
+  padding:24px 4%; border-radius:24px;
+  background:radial-gradient(ellipse at 87% 24%,#dfedff,transparent 58%),linear-gradient(112deg,#f1eeff,#e6e1ff);
+  border:1px solid #dfdef7;
+}
+#campus .resumeCard h1 { font-size:clamp(28px,3vw,40px); margin:0 0 11px; overflow-wrap:anywhere }
+#campus .resumeCard p { margin:0 0 18px; max-width:52ch; font-size:16px }
+.resumeCard img { width:100%; height:192px; object-fit:contain }
+#campus .sectionTitle { margin:30px 0 16px; flex-wrap:wrap }
+#campus .sectionTitle h2 { margin:0; font-size:24px }
+#campus .sectionTitle input { margin:0; max-width:340px; padding:11px 15px; border-radius:12px; font-size:15px }
+#campus .trackGrid { gap:14px; grid-template-columns:repeat(auto-fit,minmax(min(100%,302px),1fr)) }
+#campus .trackCard { padding:21px; border-radius:17px }
+#campus .trackCard p { margin:12px 0 18px; font-size:15px; line-height:1.5 }
+#campus .trackCard h2 { margin:0; font-size:19px; line-height:1.26 }
+.cardTitle,.counts { width:100%; display:flex; align-items:center; gap:11px }
+.cardTitle i { margin-left:auto; font-style:normal; font-size:19px; color:#746e91 }
+.badge { display:grid; place-items:center; flex:none; width:40px; height:40px; font:700 16px ui-monospace,Menlo,monospace; border-radius:12px; color:#5744bb; background:#edeaff }
+.badge.go,.badge.containers,.badge.web { background:#e1f4ff; color:#116b9c }
+.badge.linux,.badge.ops { background:#def6ee; color:#096451 }
+.badge.git,.badge.data { background:#ffeddc; color:#933f1f }
+.counts { justify-content:space-between; margin-top:auto }
+.counts span { font-size:13px }
+.trackCard progress { width:100%; height:5px; margin-top:10px }
+.phase.focus { margin-top:16px }
+#campus .cta + .phase { margin-top:20px }
+
+/* Keep navigation in one row above the two panes. */
+body.portal #bar header, body:not(.portal) #bar > .wrap > .space { display:none }
+body:not(.portal) #bar header { flex:1; min-width:0; padding:0; border:0 }
+body:not(.portal) #bar .wrap { max-width:1720px; gap:10px }
+body:not(.portal) #bar #brand { margin-right:4px; font-size:23px }
+#bar header .crumb { min-width:0; white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+#bar header #total { white-space:nowrap }
+#bar header #help { flex:none; padding:0 }
+#bar header #menu { color:#533bc2; background:#efedff; padding:9px 13px }
+#bar header #menu:hover { background:#e1dcff }
+body:not(.portal) aside { top:61px }
+body:not(.portal) #drawer { top:54px }
+body:not(.portal):not(.preview) main { height:calc(100dvh - 61px) }
+#divider { display:none }
+@media(min-width:741px) {
+  body:not(.portal):not(.preview) main {
+    padding:12px; grid-template-columns:clamp(338px,var(--lesson-share,45%),calc(100% - 370px)) 14px minmax(0,1fr);
+  }
+  body:not(.portal) article,body:not(.portal) main .console { margin:0; border-radius:15px }
+  body:not(.portal):not(.preview):not(.full) #divider {
+    display:grid; place-items:center; cursor:col-resize; touch-action:none; user-select:none;
+  }
+  #divider:after { content:""; width:4px; height:45px; background:#cbc9db; border-radius:5px }
+  #divider:hover:after,#divider:focus-visible:after,#divider.dragging:after { background:var(--blue) }
+  body.full #divider { visibility:hidden }
+}
+body:not(.portal) .tabs,body:not(.portal) footer { flex-basis:54px; margin:0 16px }
+body:not(.portal) .tabs button,body:not(.portal) footer button { padding:8px 13px; font-size:14px }
+#read { scrollbar-gutter:stable; padding:21px clamp(18px,2.1vw,36px) 28px }
+#read h1 { font-size:clamp(24px,2vw,30px); line-height:1.2 }
+#read .eyebrow { font-size:11px; letter-spacing:1.1px }
+#read .primer h2 { font-size:18px }
+#read .snippet { position:relative }
+#read .snippet .copyCode { position:absolute; right:8px; top:7px; color:#d5dcf4; background:#29334b; font:500 12px/1.3 system-ui; padding:7px 11px; border-radius:8px }
+#read .snippet .copyCode:hover { background:#3a4869 }
+#read .snippet[data-lang]::before { min-height:18px }
+.console.idle.draftReady #editor { display:flex !important }
+.console.idle.draftReady #load,.draftReady #saved { display:none }
+#draftDock { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 15px; color:#c7cfe0; font-size:13px; background:#202c40 }
+#draftDock #start { padding:11px 16px }
+#promptDemo { text-align:left; font:15px/1.8 ui-monospace,Menlo,monospace; color:#ebf1ff; padding:18px 22px; background:#101728; border:1px solid #343952; border-radius:13px; min-width:70% }
+#promptDemo span { color:#8ed8ff }
+#promptDemo b { color:#ffd483 }
+#promptDemo:not([hidden]) + svg { display:none }
+#source { font:15px/1.65 ui-monospace,Menlo,monospace; padding:20px; caret-color:#7be6d6 }
+#source:focus-visible { box-shadow:inset 3px 0 #8880ff }
+#result { font:14px/1.5 ui-monospace,Menlo,monospace }
+@media(max-width:980px) {
+  #bar header progress,#bar header .crumb,#bar header #help { display:none }
+  #bar header { gap:6px }
+}
+@media(max-width:740px) {
+  #campus .resumeCard { grid-template-columns:1fr; padding:23px }
+  .resumeCard img,#bar header #total,#draftDock span,#promptDemo { display:none }
+  #draftDock { padding:6px; justify-content:center }
+  #draftDock #start { padding:7px 13px }
+  body:not(.portal):not(.preview):not(.full) main { height:calc(100dvh - 61px) }
+  body:not(.portal) #bar .wrap { gap:4px }
+  body:not(.portal) #bar #brand { font-size:0; gap:0; margin:0 }
+  body:not(.portal) .tabs,body:not(.portal) footer { flex-basis:44px; margin:0 7px }
+  body:not(.portal) .tabs button,body:not(.portal) footer button,#bar header #menu { font-size:12px; padding:7px 9px }
+  #read { padding:14px }
+  #source { font-size:14px; padding:10px }
+}

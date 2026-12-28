@@ -149,12 +149,17 @@ function nav() {
   }
   if (!n.children.length) n.append(element("p", "Ничего не найдено"));
 }
+const lessonOffsets = new Map();
 function read(mode = "task") {
   if (session?.blind && !session.passed[item.id] && mode === "theory")
     mode = "task";
   if (!session) useBank(item);
   workspace(mode);
   const r = $("#read");
+  if (r.dataset.mode === "theory" && r.clientHeight) lessonOffsets.set(r.dataset.lesson, {
+    top:r.scrollTop, open:[...r.querySelectorAll("details")].map(el => el.open)
+  });
+  r.dataset.lesson = moduleNow.id;
   if (mode !== "theory") document.body.classList.remove("reading");
   r.replaceChildren();
   r.dataset.mode = mode;
@@ -207,11 +212,11 @@ function read(mode = "task") {
       r.append(
         element(
           "p",
-          "Запусти лабораторию. В файле solution.go замени всю строку panic(...) на return и выражение с двумя именами из заголовка. Нажми «Проверить».",
+          "Замени строку panic(...) на return и выражение с goods и fee. Запусти среду и нажми «Проверить».",
           "firstTip",
         ),
       );
-    if (item.file && !state.reading)
+    if (item.file && !state.reading && item.id !== "76-add")
       r.append(
         element(
           "p",
@@ -283,7 +288,11 @@ function read(mode = "task") {
   enrich(r, mode);
   colorExamples(r, moduleNow);
   if (!session) setNextLabel();
-  r.scrollTop = 0;
+  if (mode === "theory") {
+    const offsets = lessonOffsets.get(moduleNow.id);
+    if (offsets) r.querySelectorAll("details").forEach((el,i) => el.open = !!offsets.open[i]);
+  }
+  r.scrollTop = mode === "theory" ? lessonOffsets.get(moduleNow.id)?.top || 0 : 0;
 }
 function result(msg, ok = false) {
   const r = $("#result");
@@ -303,7 +312,16 @@ function update() {
       : run
         ? "Нет связи"
         : "Остановлен";
-  $("#welcome").hidden = !!live;
+  const draftReady = !state.reading && !busy && !run && !live && !!item.file && !!item.starter;
+  $(".console").classList.toggle("draftReady",draftReady);
+  $("#draftDock").hidden = !draftReady;
+  const launchArea = draftReady ? $("#draftDock") : $("#welcome");
+  if ($("#start").parentElement !== launchArea) launchArea.append($("#start"));
+  if (draftReady) $("#editor").hidden = false;
+  $("#environment").textContent = draftReady ? item.file : "Bash";
+  if (draftReady) $("#status").textContent = "Среда не запущена";
+  $("#promptDemo").hidden = moduleNow.id !== "01" || busy || !!run;
+  $("#welcome").hidden = !!live || draftReady;
   $("#welcome h2").textContent = busy
     ? "Подготовка…"
     : run
@@ -336,7 +354,9 @@ function update() {
   $("#load").disabled = busy || !live;
   $("#check").disabled = busy || !live;
   $("#source").readOnly = busy;
-  $("#start").textContent = run ? "Подключиться" : "Запустить лабораторию";
+  $("#start").textContent = run ? "Подключиться" : draftReady ? "Запустить среду" : "Запустить лабораторию";
+  if (!run && !busy && moduleNow.id === "01")
+    $("#desc").textContent = "Пример сеанса Bash. Запусти лабораторию, чтобы ввести свою команду.";
   if (busy && item.backend && !item.go && !run)
     $("#desc").textContent =
       "Готовим контейнер. При первой сборке загружаются Python, PostgreSQL, Redis и Nginx. Это может занять несколько минут.";
@@ -393,6 +413,7 @@ async function select(t, restore = false) {
   const changed = item !== t;
   item = t;
   if (changed) {
+    $("#search").value = "";
     fileRevision = "";
     $("#edit").textContent = item.file || "Код";
     $("#source").value = draftStore.getItem(codeKey()) ?? item.starter ?? "";
@@ -627,6 +648,8 @@ async function action(op) {
   }
 }
 $("#menu").onclick = () => document.body.classList.toggle("show");
+new MutationObserver(() => $("#menu").setAttribute("aria-expanded", String(document.body.classList.contains("show"))))
+  .observe(document.body,{attributes:true,attributeFilter:["class"]});
 $("#help").onclick = () => $("dialog").showModal();
 $("#close").onclick = () => $("dialog").close();
 $("#search").oninput = nav;

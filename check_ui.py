@@ -43,6 +43,14 @@ window.addEventListener("load", async () => {
         expect($("#read .tok-command")?.textContent === "pwd", "Команда");
         expect($("#read .tok-output")?.textContent === "/lab", "Вывод");
       }
+      if (m.id === "76") {
+        expect($("#source").getBoundingClientRect().height > 0, "Редактор до запуска Docker");
+        expect($("#start").closest("#draftDock"), "Запуск из черновика");
+      }
+      if (m.id === "01") {
+        expect($("#read .primer .copyCode"), "Копирование команды");
+        expect($("#start").closest("#welcome"), "Запуск Bash");
+      }
       const selectedTask = item;
       for (const tab of ["task","notes","theory"]) {
         $("#" + tab).click();
@@ -62,9 +70,9 @@ page = (root / "index.html").read_text().replace("</body>", "<script>window.forg
     json.dumps(fixture,ensure_ascii=False).replace("<",r"\u003c") + "</script>" + script + "</body>")
 files = {"/": ("text/html", page.encode())}
 for file in root.rglob("*"):
-    if file.suffix in (".js", ".css"):
+    if file.suffix in (".js", ".css", ".svg"):
         files["/static/" + file.relative_to(root).as_posix()] = (
-            "text/javascript" if file.suffix == ".js" else "text/css", file.read_bytes())
+            {".js":"text/javascript",".css":"text/css",".svg":"image/svg+xml"}[file.suffix], file.read_bytes())
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):

@@ -72,12 +72,15 @@ function colorExamples(root, m) {
   }
   for(const pre of root.querySelectorAll("pre")) {
     const raw = pre.textContent;
-    const transcript = pre.classList.contains("transcript") || raw.startsWith("student /lab $");
+    const primer = !!pre.closest(".primer");
+    const transcript = pre.classList.contains("transcript") ||
+      (primer && /^(?:student \/lab )?\$ /m.test(raw));
     const shell = transcript || /^(?:\(?[\w-]+\s+)?(?:docker|kubectl|curl|printf|git|psql|mkdir|cd|cat|ls|echo|go test)\b/m.test(raw) ||
       commands.test(raw.trim().split(/\s/)[0]) || (+m.id <= 16 && !pre.closest(".primer") && !pre.classList.contains("signature") && !/^(?:CREATE|SELECT|UPDATE|INSERT|DELETE) /i.test(raw));
     if(!shell && !/\b(func|return|SELECT|def|package)\b/.test(raw)) continue;
     pre.classList.add("snippet");
     if(shell) pre.dataset.lang="Bash";
+    const inputs = [];
     pre.replaceChildren();
     raw.split("\n").forEach((line,i)=>{
       if(i) pre.append("\n");
@@ -88,11 +91,28 @@ function colorExamples(root, m) {
         if(prompt) {
           pre.append(element("span",prompt[0].split("$")[0],"tok-user"), element("span","$","tok-prompt"));
           line=line.slice(prompt[0].length);
-          if(line) pre.append(" ");
+          if(line) { pre.append(" "); inputs.push(line); }
         }
         paint(pre,line);
       }
     });
+    // Only copy commands from explicit transcripts or known shell-only blocks.
+    const plainShell = shell && (primer ? ["02","04","08"].includes(m.id) :
+      pre.dataset.commands === "true");
+    const payload = transcript ? inputs.join("\n") : plainShell ? raw : "";
+    if (payload) {
+      const copy = button("Скопировать", async () => {
+        try {
+          await navigator.clipboard.writeText(payload);
+          copy.textContent = "Скопировано";
+        } catch {
+          window.prompt("Скопируй команды",payload);
+        }
+        setTimeout(() => {copy.textContent = "Скопировать";},1600);
+      },"copyCode");
+      copy.setAttribute("aria-label","Скопировать команды без приглашения и вывода");
+      pre.append(copy);
+    }
   }
   for(const p of root.querySelectorAll("p,summary")) {
     if(p.children.length) continue;
