@@ -42,7 +42,7 @@ function colorExamples(root, m) {
     const shell = transcript || raw.startsWith("./release ") || /^(?:\(?[\w-]+\s+)?(?:docker|kubectl|curl|printf|git|psql|mkdir|cd|cat|ls|echo|go test)\b/m.test(raw) ||
       commands.test(raw.trim().split(/\s/)[0]) || (+m.id <= 16 && !pre.closest(".primer") && !pre.classList.contains("signature") && !/^(?:CREATE|SELECT|UPDATE|INSERT|DELETE) /i.test(raw));
     const sql = /^(SELECT|WITH|CREATE|INSERT|ALTER|UPDATE|DELETE|EXPLAIN)\b/i.test(raw.trim());
-    if(!nginx && !shell && !sql && !/\b(func|return|SELECT|def|package|select|defer|type)\b/.test(raw)) continue;
+    if(!nginx && !shell && !sql && !(m.trace && !primer) && !/\b(func|return|SELECT|def|package|select|defer|type)\b/.test(raw)) continue;
     pre.classList.add("snippet");
     if(nginx) pre.dataset.lang="Nginx";
     else if(sql) pre.dataset.lang="SQL";

@@ -1,5 +1,7 @@
 """Readable Go lab sources for the delivery service. Uses the shared track runner."""
-from textwrap import indent, dedent
+from textwrap import indent
+from functools import partial
+from .author import exercise as add_exercise
 
 chapters = []
 
@@ -12,30 +14,7 @@ def chapter(key, title, summary, text, code, why, question, answer, *, pg=False)
     ))
 
 
-def exercise(slug, title, goal, note, hint, signature, body, tests,
-             *, imports="", test_imports="", declarations="", fixtures=""):
-    def header(names):
-        return "package lab\n\n" + "".join(
-            f'import "{name}"\n' if not name.startswith("_") else f'import _ "{name[1:]}"\n'
-            for name in names.split()
-        ) + "\n"
-
-    def implementation(source, *, stub=False):
-        names = imports
-        if stub:
-            # Imports used only in the solution are left for the student to add.
-            visible = signature + declarations
-            names = " ".join(n for n in imports.split() if n.split("/")[-1]+"." in visible)
-        return (header(names) + declarations.strip() + "\n\nfunc " + signature + " {\n"
-                + indent(dedent(source).strip(), "    ") + "\n}\n")
-
-    test = (header("testing " + test_imports) + fixtures.strip() +
-            "\n\nfunc TestContract(t *testing.T) {\n" +
-            indent(dedent(tests).strip(), "    ") + "\n}\n")
-    m = chapters[-1]
-    m["items"].append(dict(id=m["id"]+"-"+slug, title=title, goal=goal, note=note,
-        hint=hint, file="solution.go", starter=implementation('panic("реализуй функцию")', stub=True),
-        answer=implementation(body), test=test, visual="", go=True, engine=False, backend=True))
+exercise = partial(add_exercise, chapters)
 
 
 chapter("93","Как передать заказ по TCP",

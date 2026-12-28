@@ -34,6 +34,22 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all(all(c.values()) for c in spec["coaching"].values()))
         self.assertCountEqual([t["id"] for m in modules for t in m["items"]], list(tasks))
 
+    def test_systems_lessons(self):
+        lessons = [m for m in modules if m.get("trace")]
+        self.assertEqual({int(m["id"]) for m in lessons}, set(range(121, 130)))
+        for m in lessons:
+            with self.subTest(lesson=m["id"]):
+                trace = m["trace"]
+                self.assertEqual(len(trace["columns"]), 3)
+                self.assertGreaterEqual(len(trace["frames"]), 3)
+                for frame in trace["frames"]:
+                    self.assertEqual(len(frame), 4)
+                    self.assertTrue(all(value.strip() for value in frame))
+                for item in m["items"]:
+                    check = tasks[item["id"]]["check"]
+                    self.assertIn("contract_test.go", check)
+                    self.assertEqual("go test -race " in check, m["id"] in {"125", "126"})
+
     def test_contexts(self):
         import build_images as images
         import io,tarfile,tempfile,shutil

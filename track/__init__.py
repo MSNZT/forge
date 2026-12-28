@@ -4,12 +4,14 @@ import json
 from pathlib import Path
 from backend.spec import PG, REDIS, SCHEMA, write
 from .dispatch import chapters
+from .internals import chapters as internals
 
 TRAFFIC = """CREATE TABLE traffic(id int PRIMARY KEY, client_id int NOT NULL, status text NOT NULL);
 INSERT INTO traffic SELECT i,i%1000,CASE WHEN i%500=0 THEN 'new' ELSE 'paid' END FROM generate_series(1,60000) i;
 ANALYZE traffic;"""
 modules = json.loads(Path(__file__).with_name("compiled.json").read_text())
 modules.extend(chapters)
+modules.extend(internals)
 tasks = {}
 for m in modules:
     for t in m["items"]:

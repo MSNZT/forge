@@ -146,6 +146,7 @@ requirements = [
     "103", "105", "107", "108", "109", "90 109",
     "09", "80", "09",
     "07", "08", "10 81 116", "32 117", "14", "14 06",
+    "79", "35", "79 121", "34 123", "36", "36 125", "124", "127 37", "83 35",
 ]
 routes = [(name, ids, goal) for _, name, _, goal, ids in tracks]
 
@@ -153,6 +154,15 @@ def apply(modules, tasks):
     by = {int(m["id"]): m for m in modules}
     assert sorted(i for _, ids, _ in routes for i in ids) == sorted(by)
     extra = {
+        121: ["https://go.dev/ref/spec#Size_and_alignment_guarantees","https://pkg.go.dev/encoding/binary"],
+        122: ["https://pkg.go.dev/io#Reader","https://man7.org/linux/man-pages/man2/read.2.html"],
+        123: ["https://go.dev/doc/faq#stack_or_heap","https://go.dev/doc/gc-guide"],
+        124: ["https://go.dev/blog/slices-intro","https://go.dev/blog/swisstable"],
+        125: ["https://go.dev/src/runtime/proc.go","https://pkg.go.dev/runtime#GOMAXPROCS"],
+        126: ["https://go.dev/ref/mem","https://go.dev/doc/articles/race_detector"],
+        127: ["https://go.dev/doc/gc-guide"],
+        128: ["https://go.dev/doc/diagnostics","https://pkg.go.dev/testing#hdr-Benchmarks"],
+        129: ["https://go.dev/doc/faq#nil_error","https://pkg.go.dev/errors#As"],
         115: ["https://man7.org/linux/man-pages/man2/open.2.html","https://man7.org/linux/man-pages/man5/proc_pid_fd.5.html"],
         116: ["https://www.gnu.org/software/bash/manual/html_node/Pipelines.html"],
         117: ["https://curl.se/docs/manpage.html","https://curl.se/libcurl/c/libcurl-errors.html"],

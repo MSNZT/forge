@@ -10,7 +10,7 @@ customElements.define("forge-library",class extends HTMLElement {
     const groups = E("div","","courseGroups"),
       results = E("div", "", "results");
     const categories=[
-      ["Основы разработки",["go","linux","git","algo"]],
+      ["Основы разработки",["go","systems","linux","git","algo"]],
       ["Данные",["data","model","analytics"]],
       ["Сервисы и инфраструктура",["web","containers","ops","reliability"]],
       ["Архитектура и другие технологии",["design","events","python"]]
@@ -29,7 +29,7 @@ customElements.define("forge-library",class extends HTMLElement {
       const n = tasks.filter(done).length;
       const card = routing.link("", "/tracks/"+t.key, "trackCard");
       const badge = E("b", {
-        go:"Go",linux:">_",data:"SQL",containers:"◫",algo:"[ ]",web:"//",
+        go:"Go",systems:"CPU",linux:">_",data:"SQL",containers:"◫",algo:"[ ]",web:"//",
         design:"↳",model:"ER",analytics:"%",reliability:"↻",events:"⇄",ops:"↗",git:"±",python:"Py"
       }[t.key], "badge " + t.key);
       const title = E("div","","cardTitle");

@@ -177,14 +177,17 @@ function enrich(r, mode) {
         );
       r.querySelector(".goal").after(d);
     }
-    if (m.go && m.id !== "73" && !state.reading)
-      r.append(
-        box(
-          "Как проверить свой код",
-          "Сохрани solution.go и открой терминал.\n\ngofmt -w solution.go\ngo test -count=1 -v\ngo vet ./...\n\nДля обычных задач без изменения БД можно повторить тесты с детектором гонок.\n\ngo test -race -count=5\n\nДопиши собственный *_test.go в пакете lab и запускай его через go test. Кнопка проверки запускает только solution.go и восстановленный contract_test.go. После gofmt загрузи файл обратно в редактор.",
-        ),
+    if (m.go && m.id !== "73" && !state.reading) {
+      const guide = element("section", "", "referenceBlock");
+      const flags = m.env === "race" ? " -race" : "";
+      guide.append(
+        element("h3", "Как проверить свой код"),
+        element("p", "Сохрани solution.go. В терминале отформатируй файл, запусти тесты и проверь код с помощью go vet."),
+        element("pre", "$ gofmt -w solution.go\n$ go test" + flags + " -count=1 -v\n$ go vet ./...", "transcript"),
+        element("p", "После gofmt загрузи файл обратно в редактор. Свои тесты добавляй в отдельный файл с окончанием _test.go в пакете lab. Кнопка проверки использует только solution.go и восстановленный contract_test.go.")
       );
-
+      r.append(guide);
+    }
   }
 }
 async function transition(t, next) {

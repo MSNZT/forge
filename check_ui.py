@@ -73,6 +73,20 @@ window.addEventListener("load", async () => {
         expect($("#read [data-lab]")?.dataset.lab === m.id, "Схема урока " + m.id);
         expect($("#read [data-lab] output").textContent.length > 10, "Вывод опыта " + m.id);
       }
+      if (m.trace) {
+        const player = $("#read forge-trace");
+        const frames = m.trace.frames;
+        const slider = player.querySelector("input");
+        const output = player.querySelector("output");
+        expect(output.textContent===frames[0][3],"Старт модели "+m.id);
+        slider.value=frames.length-1;
+        slider.dispatchEvent(new Event("input"));
+        expect(output.textContent===frames.at(-1)[3],"Перемотка "+m.id);
+        player.querySelector('[aria-label="Шаг назад"]').click();
+        expect(output.textContent===frames.at(-2)[3],"Шаг назад "+m.id);
+        player.querySelector('[aria-label="Шаг вперёд"]').click();
+        expect(output.textContent===frames.at(-1)[3],"Шаг вперёд "+m.id);
+      }
       if (m.id === "117") {
         const flow=$("#read forge-flow");
         const result=flow.querySelector("output").textContent;

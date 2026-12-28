@@ -88,6 +88,12 @@ customElements.define("forge-flow",class extends HTMLElement {
   }
 });
 function lessonExperiment(m){
+  if(m.trace){
+    const player=E("forge-trace");
+    player.dataset.lab=m.id;
+    player.model=m.trace;
+    return player;
+  }
   if(serviceModels[m.id]){
     const flow=E("forge-flow","","rentalDemo");
     flow.dataset.lab=m.id;
