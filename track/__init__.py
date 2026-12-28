@@ -1,0 +1,34 @@
+"""Compiled Go modules and container-only, per-exercise tests."""
+
+import json
+from pathlib import Path
+from backend.spec import PG, REDIS, SCHEMA, write
+
+TRAFFIC = """CREATE TABLE traffic(id int PRIMARY KEY, client_id int NOT NULL, status text NOT NULL);
+INSERT INTO traffic SELECT i,i%1000,CASE WHEN i%500=0 THEN 'new' ELSE 'paid' END FROM generate_series(1,60000) i;
+ANALYZE traffic;"""
+modules = json.loads(Path(__file__).with_name("compiled.json").read_text())
+tasks = {}
+for m in modules:
+    for t in m["items"]:
+        test = t.pop("test")
+        boot = ["cp /opt/forge/go.mod /opt/forge/go.sum ."]
+        if m["env"] in ("pg", "both"):
+            boot += [
+                PG,
+                write(
+                    "schema.sql", SCHEMA + ("\n" + TRAFFIC if m["id"] == "52" else "")
+                ),
+                "psql -X -v ON_ERROR_STOP=1 -f schema.sql >/dev/null",
+            ]
+        if m["env"] in ("redis", "both"):
+            boot.append(REDIS)
+        boot += [write(t["file"], t["starter"]), write("contract_test.go", test)]
+        race = "-race " if m["env"] == "race" else ""
+        cmd = f"go test {race}-count=1 -timeout=12s solution.go contract_test.go"
+        tasks[t["id"]] = {
+            **t,
+            "setup": "\n".join(boot),
+            "check": write("contract_test.go", test) + "\n" + cmd,
+            "run": write("solution.go", t["answer"]),
+        }

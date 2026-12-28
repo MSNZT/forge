@@ -1,0 +1,94 @@
+"""Check the real frontend with a read-only fixture and an isolated browser profile."""
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from course import modules
+from school import school
+
+root = Path(__file__).parent / "static"
+browser = os.getenv("CHROME") or next((p for p in [
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Chromium.app/Contents/MacOS/Chromium",
+    shutil.which("google-chrome"), shutil.which("chromium"), shutil.which("chromium-browser")
+] if p and Path(p).is_file()), None)
+if not browser:
+    raise SystemExit("Для проверки интерфейса нужен Chrome или Chromium. Укажи путь в CHROME.")
+
+script = """
+<script>
+const errors = [];
+window.addEventListener("error", e => errors.push(e.message));
+window.addEventListener("unhandledrejection", e => errors.push(String(e.reason)));
+window.addEventListener("load", async () => {
+  const expect = (ok, msg) => {if (!ok) throw Error(msg)};
+  const finish = msg => {document.body.replaceChildren(document.createTextNode(msg))};
+  try {
+    expect(!document.querySelector("#myCourse"), "Лишняя вкладка");
+    expect(document.querySelectorAll(".trackCard").length === tracks.length, "Каталог");
+    const consoleNode = $(".console");
+    for (const m of state.modules) {
+      await learn(m);
+      expect($("#read").dataset.mode === "theory" && moduleNow === m, m.id);
+      const left = $("article").getBoundingClientRect();
+      const right = consoleNode.getBoundingClientRect();
+      expect(left.width && right.width && left.right <= right.left && right.height > 100, "Разметка " + m.id);
+      if (m.id === "01") {
+        expect($("#read .tok-prompt")?.textContent === "$", "Приглашение");
+        expect($("#read .tok-command")?.textContent === "pwd", "Команда");
+        expect($("#read .tok-output")?.textContent === "/lab", "Вывод");
+      }
+      const selectedTask = item;
+      for (const tab of ["task","notes","theory"]) {
+        $("#" + tab).click();
+        expect($("#read").dataset.mode === tab && selectedTask === item && $(".console") === consoleNode, m.id + tab);
+      }
+    }
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(!errors.length,errors.join(", "));
+    finish("FORGE_UI_OK");
+  } catch(e) {finish("UI_ERROR " + e.stack)}
+});
+</script>
+"""
+fixture = dict(modules=modules, school=school(modules), progress={}, current=None,
+               engine=True, kind=True, reading=False)
+page = (root / "index.html").read_text().replace("</body>", "<script>window.forgeBook=" +
+    json.dumps(fixture,ensure_ascii=False).replace("<",r"\u003c") + "</script>" + script + "</body>")
+files = {"/": ("text/html", page.encode())}
+for file in root.rglob("*"):
+    if file.suffix in (".js", ".css"):
+        files["/static/" + file.relative_to(root).as_posix()] = (
+            "text/javascript" if file.suffix == ".js" else "text/css", file.read_bytes())
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        if self.path not in files:
+            self.send_error(404)
+            return
+        kind, data = files[self.path]
+        self.send_response(200)
+        self.send_header("Content-Type", kind + "; charset=utf-8")
+        self.end_headers()
+        self.wfile.write(data)
+
+with tempfile.TemporaryDirectory() as profile, ThreadingHTTPServer(("127.0.0.1",0), Handler) as http:
+    threading.Thread(target=http.serve_forever, daemon=True).start()
+    try:
+        html = subprocess.check_output([browser, "--headless", "--no-first-run",
+            "--disable-background-networking", "--user-data-dir="+profile,
+            "--window-size=1366,860", "--virtual-time-budget=8000", "--dump-dom",
+            f"http://127.0.0.1:{http.server_port}/"], timeout=90, text=True)
+    finally:
+        http.shutdown()
+    if "<body>FORGE_UI_OK</body>" not in html and ">FORGE_UI_OK</body>" not in html:
+        raise SystemExit("Ошибка интерфейса. " + html[-600:])
+    print("Интерфейс проверен. Уроков:",len(modules))

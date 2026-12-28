@@ -1,0 +1,138 @@
+.primer {
+  margin: 1.35em 0 1.8em;
+  line-height: 1.64;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.primer h2,
+#read .primer h2,
+#book .primer h2 {
+  color: #172944;
+  font-size: 1.25em;
+  letter-spacing: -0.03em;
+  line-height: 1.26;
+  margin: 0.5em 0;
+}
+.primer pre,
+#read .primer pre,
+#book .primer pre {
+  padding: 1em 1.15em;
+  background: #172843;
+  color: #ddf6ff;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  border-radius: 12px;
+  font:
+    0.9em/1.6 ui-monospace,
+    Menlo,
+    monospace;
+}
+.quiz {
+  border-radius: 14px;
+  background: #eff5ff;
+  padding: 1.15em;
+  border: 1px solid #d6e5fd;
+  color: #142942;
+}
+.quiz small,
+#book .quiz small {
+  color: #2958ae;
+  font-weight: 750;
+  font-size: 0.7em;
+  letter-spacing: 0.13em;
+}
+.quiz strong {
+  display: block;
+  line-height: 1.4;
+  margin: 0.4em 0 1em;
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45em;
+}
+.quiz .choices button,
+#read .choices button,
+#book .choices button {
+  color: #254989;
+  background: white;
+  border: 1px solid #bacded;
+  border-radius: 9px;
+  padding: 0.65em 0.9em;
+  cursor: pointer;
+  font: 600 0.93em/1.36 system-ui;
+  white-space: normal;
+  text-align: left;
+  max-width: 100%;
+  margin: 0;
+  height: auto;
+}
+.choices button:hover {
+  box-shadow: 0 2px 6px #1e50a01c;
+}
+.quiz .choices .right,
+#book .choices .right,
+#read .choices .right {
+  background: #08775e;
+  color: white;
+  border-color: #08775e;
+}
+.quiz .choices .miss,
+#book .choices .miss,
+#read .choices .miss {
+  background: #fff1dc;
+  color: #874817;
+  border-color: #de9946;
+}
+.feedback:not(:empty) {
+  font-size: 0.95em;
+  margin-top: 1em;
+}
+.again {
+  margin-top: 0.6em;
+  color: #40546c;
+  font-size: 0.9em;
+}
+@media (min-width: 1000px) {
+  body.reading main {
+    grid-template-columns: clamp(235px, 20vw, 304px) minmax(0, 1fr);
+  }
+  body.reading main > .console {
+    display: none;
+  }
+  body.reading #read {
+    padding: 30px max(6%, calc((100% - 720px) / 2));
+    font-size: 17px;
+    line-height: 1.72;
+  }
+  body.reading article {
+    margin-right: 16px;
+  }
+}
+#read .reading-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 10px 0;
+}
+#read .reading-tools button {
+  font-size: 14px;
+  border: 1px solid #d8e1ee;
+  padding: 7px 12px;
+  border-radius: 9px;
+}
+.primer details {
+  border-bottom: 1px solid #dfe7ef;
+  padding: 0.45em 0;
+  margin: 0;
+}
+.primer details summary {
+  color: #264cba;
+  cursor: pointer;
+  font-size: 0.96em;
+}
+.primer details p {
+  margin: 0.65em 0;
+  font-size: 0.96em;
+}

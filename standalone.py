@@ -1,0 +1,72 @@
+"""Build the portable algorithms lab, with no external requests."""
+
+from pathlib import Path
+import json
+from course import modules
+
+base = Path(__file__).parent
+
+
+def read(name):
+    return (base / "static" / name).read_text()
+
+
+data = [m for m in modules if 42 <= int(m["id"]) <= 51]
+html = (
+    read("atlas.html")
+    .replace(
+        '<link rel="stylesheet" href="atlas.css">',
+        "<style>"
+        + read("atlas.css")
+        + """ 
+#book{border-top:1px solid #d5dfef;padding:20px 0;margin-top:24px}
+#book h2{letter-spacing:-.7px}#book h3{margin:24px 0 8px}#book p{line-height:1.75}
+#book select{width:100%}#book button{margin:5px 0 10px;color:#2453c6}
+#book pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#18253d;color:#eef6ff;padding:17px;border-radius:12px;line-height:1.55;font:14px/1.6 monospace}
+#book article{background:white;border:1px solid #dae1f0;border-radius:16px;padding:18px;margin:12px 0}#book summary{cursor:pointer;color:#2857cb;font-weight:600}
+#book details{margin:12px 0}#book label{display:flex;align-items:center;gap:8px}#book input{width:auto}#book small{color:#496180}
+#book h2{font-size:24px}#book a,header a{color:#2453c6}#book select{margin:6px 0}
+</style>""",
+    )
+    .replace('<script defer src="atlas.js"></script>', "")
+    .replace("ЛАБОРАТОРИЯ", '<a href="#book">60 ЗАДАЧ ↓</a>')
+)
+js = """
+const courseData=DATA;
+const book=document.createElement('div');book.id='book';document.querySelector("main").append(book);
+const make=(tag,s)=>{let d=document.createElement(tag);d.textContent=s;return d}
+const detail=(label,s,tag='p')=>{let d=make('details','');d.append(make('summary',label),make(tag,s));return d}
+const nav=make('select','');nav.setAttribute('aria-label','Раздел курса');
+courseData.forEach((m,i)=>nav.add(new Option((i+1)+' / '+courseData.length+' · '+m.title,i)));
+const chapter=make('div','');
+book.append(make('small','GO  /  10 ГЛАВ  /  60 ЗАДАЧ'),make('h2','От идеи к коду'),make('p','Прочитай разбор, сделай прогноз и проверь его в анимации. Напиши решение на Go и проверь крайние случаи. Для запуска тестов нужен полный проект Forge. Отметки в этом файле служат только для самопроверки.'),nav,chapter);
+function showChapter(i){
+ const m=courseData[i];nav.value=i;chapter.replaceChildren(make('h2',m.title),make('strong',m.summary));
+ chapter.append(prediction(m.intro),make('h3','Как это работает'));
+ for(let s of m.theory.split('\\n\\n'))chapter.append(make('p',s))
+ chapter.append(make('pre',m.example.code),make('p',m.example.why),detail(m.example.question,m.example.answer));
+ for(let [j,t] of m.items.entries()){
+ const a=make('article','');a.append(make('small','ЗАДАЧА  '+(i*6+j+1)+' / 60'),make('h3',t.title),make('p',t.goal));
+ if(t.visual){let b=make('button','▷  '+config[t.visual][0]);b.onclick=()=>{let s=document.querySelector('#algo');s.value=t.visual;s.dispatchEvent(new Event('change'));window.scrollTo(0,0)};a.append(b)}
+ a.append(make('pre',t.starter),detail('Подсказка',t.hint),detail('Разобрать подход',t.note),detail('Сравнить с решением',t.answer,'pre'));
+ let l=make('label','Решил самостоятельно'),c=make('input','');c.type='checkbox';try{c.checked=localStorage.getItem('independent-'+t.id)==='1'}catch{}c.onchange=()=>{try{localStorage.setItem('independent-'+t.id,c.checked?'1':'0')}catch{}};l.prepend(c);a.append(l);chapter.append(a)
+ }
+ if(i<courseData.length-1){let next=make('button','Следующая глава →');next.onclick=()=>{showChapter(i+1);book.scrollIntoView()};chapter.append(next)}
+}
+nav.onchange=()=>showChapter(+nav.value);
+showChapter(Math.max(0,courseData.findIndex(m=>m.items.some(t=>t.visual===location.hash.slice(1)&&t.visual))));
+""".replace("DATA", json.dumps(data, ensure_ascii=False).replace("<", r"\u003c"))
+(base / "Atlas.html").write_text(
+    html.replace(
+        "</body>",
+        "<style>"
+        + read("teach.css")
+        + "</style><script>"
+        + read("teach.js")
+        + "\n"
+        + read("atlas.js")
+        + "\n</script><script>"
+        + js
+        + "</script></body>",
+    )
+)

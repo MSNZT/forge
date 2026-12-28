@@ -1,0 +1,171 @@
+"""Names are fixed by the course, never by requests from the browser."""
+
+from pathlib import Path
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Service:
+    title: str
+    image: str
+    probe: str
+    memory: int
+    env: tuple = ()
+    config: str = ""
+    command: tuple = ()
+
+
+services = {
+    "keycloak": Service(
+        "Keycloak · OAuth 2.0",
+        "quay.io/keycloak/keycloak:26.3.2",
+        "http://127.0.0.1:8080/realms/forge/.well-known/openid-configuration",
+        1536,
+        ("JAVA_OPTS_APPEND=-XX:ActiveProcessorCount=2 -Xmx576m -Xms128m",),
+        command=(
+            "start-dev",
+            "--http-host=127.0.0.1",
+            "--http-port=8080",
+            "--import-realm",
+            "--hostname=http://127.0.0.1:8080",
+        ),
+    ),
+    "kafka": Service(
+        "Kafka · KRaft",
+        "apache/kafka:3.9.1",
+        "kafka",
+        1280,
+        (
+            "KAFKA_HEAP_OPTS=-Xms160m -Xmx448m -XX:ActiveProcessorCount=2",
+            "KAFKA_NODE_ID=1",
+            "KAFKA_PROCESS_ROLES=broker,controller",
+            "KAFKA_LISTENERS=PLAINTEXT://127.0.0.1:9092,CONTROLLER://127.0.0.1:9093",
+            "KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://127.0.0.1:9092",
+            "KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER",
+            "KAFKA_INTER_BROKER_LISTENER_NAME=PLAINTEXT",
+            "KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT",
+            "KAFKA_CONTROLLER_QUORUM_VOTERS=1@127.0.0.1:9093",
+            "KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1",
+            "KAFKA_OFFSETS_TOPIC_NUM_PARTITIONS=1",
+            "KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1",
+            "KAFKA_TRANSACTION_STATE_LOG_MIN_ISR=1",
+            "KAFKA_NUM_PARTITIONS=1",
+            "KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS=0",
+            "KAFKA_AUTO_CREATE_TOPICS_ENABLE=true",
+            "CLUSTER_ID=MkU3OEVBNTcwNTJENDM2Qk",
+        ),
+    ),
+    "rabbit": Service(
+        "RabbitMQ · AMQP",
+        "rabbitmq:4.1.4-management",
+        "rabbit",
+        768,
+        (
+            "RABBITMQ_NODENAME=rabbit@localhost",
+            "RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS=+S 2:2",
+        ),
+    ),
+    "prom": Service(
+        "Prometheus",
+        "prom/prometheus:v3.5.0",
+        "http://127.0.0.1:9090/-/ready",
+        448,
+        config="prometheus.yml",
+        command=(
+            "--config.file=/tmp/prometheus.yml",
+            "--storage.tsdb.path=/prometheus",
+            "--storage.tsdb.retention.time=1h",
+        ),
+    ),
+    "grafana": Service(
+        "Grafana",
+        "grafana/grafana:11.6.1",
+        "http://127.0.0.1:3000/api/health",
+        512,
+        (
+            "GF_ANALYTICS_REPORTING_ENABLED=false",
+            "GF_ANALYTICS_CHECK_FOR_UPDATES=false",
+            "GF_SECURITY_ADMIN_PASSWORD=localforge",
+            "GF_PLUGINS_PREINSTALL_DISABLED=true",
+        ),
+    ),
+    "jaeger": Service(
+        "Jaeger · OTLP",
+        "jaegertracing/all-in-one:1.68.0",
+        "http://127.0.0.1:16686/api/services",
+        448,
+        ("COLLECTOR_OTLP_ENABLED=true", "MEMORY_MAX_TRACES=500"),
+    ),
+    "k6": Service("k6", "grafana/k6:1.2.3", "binary", 256),
+}
+profiles = {
+    "64": ["kafka"],
+    "65": ["rabbit"],
+    "66": ["kafka"],
+    "67": ["prom", "grafana"],
+    "68": ["k6"],
+    "71": ["jaeger"],
+    "74": ["kafka"],
+    "75": ["keycloak"],
+}
+root = Path(__file__).parent
+
+
+def attach(modules, tasks):
+    for m in modules:
+        if m["id"] == "73":
+            m["go"] = True
+            for t in m["items"]:
+                for d in (t, tasks[t["id"]]):
+                    d.update(sdk=True, stack="Go · тесты с подменами")
+        if m["id"] == "72":
+            m["kind"] = True
+            for t in m["items"]:
+                for d in (t, tasks[t["id"]]):
+                    d.update(kind=True, backend=False, stack="Kubernetes · kind")
+        names = profiles.get(m["id"], [])
+        if not names:
+            continue
+        for t in m["items"]:
+            use = names
+            if m["id"] == "74" and t["id"].endswith(("-mail", "-poison")):
+                use = ["rabbit"]
+            if m["id"] == "67" and not t["id"].endswith(("-source", "-board")):
+                use = ["prom"]
+            if m["id"] == "66" and t["id"].endswith(("-inbox", "-retry")):
+                use = ["rabbit"]
+            t["services"] = use
+            t["stack"] = " + ".join(
+                [services[n].title for n in use]
+                + (["PostgreSQL"] if m["id"] == "66" else [])
+            )
+            data = tasks[t["id"]]
+            data.update(services=use, stack=t["stack"], sdk=True)
+            if data.get("go"):
+                data["check"] = data["check"].replace("-timeout=12s", "-timeout=45s")
+
+
+if __name__ == "__main__":
+    print("\n".join(x.image for x in services.values()))
+
+
+def realm_archive():
+    """Give Keycloak ownership of its ephemeral data directory, even on macOS."""
+    import io, tarfile
+
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w") as archive:
+        for path in ["data", "data/import", "data/import/forge-realm.json"]:
+            info = tarfile.TarInfo(path)
+            info.uid = 1000
+            info.gid = 0
+            if path.endswith(".json"):
+                body = (root / "import" / "forge-realm.json").read_bytes()
+                info.size = len(body)
+                info.mode = 0o640
+                archive.addfile(info, io.BytesIO(body))
+            else:
+                info.type = tarfile.DIRTYPE
+                info.mode = 0o750
+                archive.addfile(info)
+    return buf.getvalue()

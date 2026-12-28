@@ -1,0 +1,23 @@
+Linux~Файлы и каталоги~Подготовь дерево релиза без потери исходников.
+---
+Каталог связывает имена с объектами файловой системы. mkdir -p создаёт промежуточные каталоги и допускает повторный запуск. cp src dst создаёт копию, mv переносит или переименовывает. Если dst уже каталог, итоговый путь может оказаться на уровень глубже. Перед работой проверь дерево через tree -a, после — через diff -r old new.
+
+Маску *.log раскрывает оболочка ещё до запуска программы. Обычно она пропускает скрытые файлы. Конструкция cp -a source/. target/ переносит содержимое целиком с атрибутами. В find . -name '*.log' кавычки нужны, чтобы маску получил сам find. Для неизвестных имён надёжнее find … -exec команда {} +, чем разбирать текст ls.
+
+rm удаляет имя без корзины. Сначала выведи точный список через find, сузь тип и каталог и лишь затем выполняй удаление. Для пустой папки используй rmdir. Двойной дефис завершает разбор опций и позволяет работать с именами, начинающимися на дефис.
+---
+mkdir -p src/sub empty
+echo prod > src/.env
+echo v1 > src/main
+echo dev > src/sub/test
+touch a.log b.log note.txt src/sub/old.tmp ./-debug
+cp -a src baseline
+---
+dirs~Каркас релиза~Создай каталоги deploy/api/logs и deploy/api/config.~Общий префикс можно записать один раз. Bash раскрывает {a,b} в два аргумента.~mkdir -p принимает несколько путей.~mkdir -p deploy/api/{logs,config}~test -d deploy/api/logs && test -d deploy/api/config
+copy~Резервная копия~Скопируй src/main в main.bak, сохрани оригинал.~Два имени должны ссылаться на независимые файлы, иначе редактирование испортит резервную копию.~Примени cp и сравни через cmp.~cp src/main main.bak~cmp main.bak src/main && ! test main.bak -ef src/main && grep -qx v1 main.bak
+move~Переименование~Переименуй note.txt в README.md в текущем каталоге.~В пределах одной файловой системы mv обычно меняет запись каталога. Через границу разделов возможны копирование и удаление.~Проверь отсутствие старого имени.~mv note.txt README.md~test -f README.md && test ! -e note.txt
+tree~Полный снимок~Скопируй src в snapshot со всеми вложениями и скрытыми файлами. Исходник сохрани.~При создании снимка важны и пустые файлы. Звёздочка может пропустить .env.~Используй cp -a для каталога целиком.~cp -a src snapshot~diff -r baseline snapshot && diff -r baseline src && ! test snapshot/main -ef src/main
+glob~Сбор журналов~Перемести оба файла .log из /lab в logs. Оставь note.txt на месте.~Маска *.log захватывает только текущий уровень. Перед перемещением проверь printf '%s\n' *.log.~Создай logs до вызова mv.~mkdir logs↵mv *.log logs/~test -f logs/a.log && test -f logs/b.log && test ! -e a.log && test ! -e b.log && test -f note.txt
+find~Поиск в глубину~Запиши в tmp.txt путь к файлу .tmp под src, начиная с src/.~Первая часть find задаёт точку отсчёта для имён в выводе. -type f исключает каталоги.~Передай src и шаблон в кавычках.~find src -type f -name '*.tmp' > tmp.txt~test "$(cat tmp.txt)" = src/sub/old.tmp
+clean~Точная очистка~Удали под src только файлы .tmp. Сохрани остальные данные.~У find выражения применяются слева направо. Ставь -delete после всех условий отбора.~Сначала запусти тот же поиск без удаления.~find src -type f -name '*.tmp' -delete~test ! -e src/sub/old.tmp && cmp src/main baseline/main && cmp src/.env baseline/.env && cmp src/sub/test baseline/sub/test
+dash~Необычное имя~Удали файл -debug и пустую папку empty, оставив note.txt.~Путь ./-debug тоже устраняет двусмысленность с опцией.~Укажи -- перед именем файла.~rm -- -debug↵rmdir empty~test ! -e ./-debug && test ! -e empty && test -f note.txt

@@ -1,0 +1,113 @@
+"""Regression tests for the HTTP laboratory lifecycle. No Docker or persistent DB."""
+
+import json
+import sqlite3
+import unittest
+from unittest.mock import AsyncMock, patch
+
+from aiohttp import web
+from aiohttp.test_utils import make_mocked_request
+
+from runtime import Lab
+
+with patch("sqlite3.connect", return_value=sqlite3.connect(":memory:")):
+    import server
+
+
+class SessionChecks(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.lab = Lab(False)
+        self.lab.name = "instance-B"
+        self.lab.uid = "76-add"
+        for attr in ("start", "stop", "edit", "check"):
+            setattr(self.lab, attr, AsyncMock())
+        self.enterContext(patch.object(server, "lab", self.lab))
+        self.enterContext(patch.dict(server.os.environ, FORGE_READ="0"))
+        self.enterContext(patch.object(server, "db", sqlite3.connect(":memory:")))
+        self.addCleanup(server.db.close)
+        server.db.execute(
+            "CREATE TABLE progress(id TEXT PRIMARY KEY, attempts INTEGER, done INTEGER)"
+        )
+
+    async def request(self, op, uid="76-add", run="instance-B", body="", rev=""):
+        headers = {
+            "X-Run": run,
+            "X-Revision": rev,
+            "Host": server.HOST,
+            "Origin": "http://" + server.HOST,
+            "X-Forge": server.TOKEN,
+        }
+        req = make_mocked_request(
+            "POST",
+            "/" + op + "/" + uid,
+            headers=headers,
+            match_info={"op": op, "uid": uid},
+        )
+        req._read_bytes = body.encode()
+        response = await server.guard(req, server.action)
+        return response.status, json.loads(response.text)
+
+    async def test_old_tab_cannot_modify_or_replace_lab(self):
+        for op in ("reset", "stop", "start", "check", "save", "load", "overview"):
+            self.assertEqual((await self.request(op, run="instance-A"))[0], 409)
+            self.assertEqual((await self.request(op, uid="76-batch"))[0], 409)
+        for action in (self.lab.start, self.lab.stop, self.lab.check, self.lab.edit):
+            action.assert_not_awaited()
+
+    async def test_external_change_requires_current_revision(self):
+        self.lab.edit.return_value = "terminal edit"
+        status, data = await self.request(
+            "save", body="draft", rev=server.revision("original")
+        )
+        self.assertEqual(status, 409)
+        self.assertTrue(data["conflict"])
+        self.assertEqual(self.lab.edit.await_count, 1)
+        self.lab.edit.return_value = "later edit"
+        status, updated = await self.request("save", body="draft", rev=data["revision"])
+        self.assertEqual(status, 409)
+        status, result = await self.request(
+            "save", body="draft", rev=updated["revision"]
+        )
+        self.assertEqual(status, 200)
+        self.lab.edit.assert_awaited_with("solution.go", "draft")
+        self.assertEqual(result["revision"], server.revision("draft"))
+
+    async def test_expired_session(self):
+        self.lab.name = self.lab.uid = None
+        status, data = await self.request("check")
+        self.assertEqual(status, 409)
+        self.assertTrue(data["expired"])
+        self.lab.check.assert_not_awaited()
+
+    async def test_pass_retained_after_failure(self):
+        self.lab.check.side_effect = [(True, ""), (False, "wrong")]
+        for _ in range(2):
+            self.assertEqual((await self.request("check"))[0], 200)
+        self.assertEqual(
+            server.db.execute("SELECT * FROM progress").fetchall(), [("76-add", 2, 1)]
+        )
+
+    async def test_localhost_redirect_and_invalid_host(self):
+        with self.assertRaises(web.HTTPFound) as ctx:
+            await server.guard(
+                make_mocked_request("GET", "/", headers={"Host": "localhost:7840"}),
+                server.index,
+            )
+        self.assertEqual(ctx.exception.location, "http://127.0.0.1:7840/")
+        with self.assertRaises(web.HTTPForbidden):
+            await server.guard(
+                make_mocked_request("GET", "/", headers={"Host": "invalid.test"}),
+                server.index,
+            )
+
+    async def test_reserve_snapshot(self):
+        self.lab.uid = "60-reserve"
+        self.lab.check.return_value = (True, "")
+        self.lab.edit.return_value = "saved in terminal"
+        status, payload = await self.request("check", uid=self.lab.uid)
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["solution"], "saved in terminal")
+
+
+if __name__ == "__main__":
+    unittest.main()

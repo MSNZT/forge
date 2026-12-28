@@ -1,0 +1,197 @@
+from school import tracks
+from track.guide import notes
+from backend.spec import SCHEMA
+from backend.project import schema
+from track import TRAFFIC
+
+urls = [
+    "https://go.dev/blog/pipelines",
+    "https://go.dev/doc/articles/race_detector",
+    "https://www.postgresql.org/docs/15/using-explain.html",
+    "https://www.rabbitmq.com/docs/confirms",
+    "https://kafka.apache.org/documentation/",
+    "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/",
+    "https://prometheus.io/docs/practices/histograms/",
+    "https://opentelemetry.io/docs/languages/go/instrumentation/",
+    "https://www.rfc-editor.org/rfc/rfc9700.html",
+    "https://www.rfc-editor.org/rfc/rfc8725.html",
+    "https://grafana.com/docs/grafana/latest/dashboards/",
+    "https://sre.google/sre-book/monitoring-distributed-systems/",
+    "https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/",
+    "https://grpc.io/docs/guides/deadlines/",
+    "https://grafana.com/docs/k6/latest/using-k6/thresholds/",
+    "https://www.tbank.ru/career/it/interview/go/",
+    "https://yandex.ru/jobs/interview/backend",
+    "https://career.habr.com/vacancies/1000167228",
+    "https://www.amazon.jobs/content/en-gb/how-we-hire/interview-prep/software-development-topics",
+    "https://www.postgresql.org/docs/15/explicit-locking.html",
+    "https://www.postgresql.org/docs/15/indexes-multicolumn.html",
+    "https://kafka.apache.org/41/design/design/",
+    "https://grafana.com/docs/grafana/latest/dashboards/build-dashboards/view-dashboard-json-model/",
+    "https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/",
+    "https://go.dev/doc/database/execute-transactions",
+    "https://go.dev/doc/security/best-practices",
+    "https://www.rabbitmq.com/tutorials/tutorial-two-go",
+    "https://www.postgresql.org/docs/15/transaction-iso.html",
+    "https://sre.google/sre-book/being-on-call/",
+    "https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html",
+    "https://go.dev/ref/spec",
+    "https://www.postgresql.org/docs/15/using-explain.html",
+]
+requirements = [
+    "",
+    "1",
+    "2",
+    "2",
+    "4",
+    "2",
+    "1",
+    "4",
+    "2",
+    "1",
+    "",
+    "1",
+    "12",
+    "12 10",
+    "13 14",
+    "7 10",
+    "7 4",
+    "13 14",
+    "",
+    "19",
+    "11",
+    "21",
+    "19 22",
+    "19 10",
+    "24",
+    "19",
+    "19",
+    "19",
+    "23",
+    "24",
+    "26 09",
+    "10",
+    "23 25 28 29",
+    "",
+    "34",
+    "35",
+    "36",
+    "35 10",
+    "35 21",
+    "35",
+    "36 38",
+    "34",
+    "42",
+    "42 43",
+    "42 45",
+    "43 45",
+    "42",
+    "45",
+    "48",
+    "49 47",
+    "42 47",
+    "22 39",
+    "38 39",
+    "36 39",
+    "36",
+    "38",
+    "38",
+    "37 38 57",
+    "13 38",
+    "39 38 37 52",
+    "7 10 4",
+    "8 3",
+    "18",
+    "54",
+    "55",
+    "39 64 65",
+    "57",
+    "58",
+    "37",
+    "41",
+    "57",
+    "59",
+    "35 38",
+    "64 65",
+    "38 56",
+    "",
+    "76",
+    "77",
+    "78",
+]
+routes = [(name, ids, goal) for _, name, _, goal, ids in tracks]
+
+def apply(modules, tasks):
+    by = {int(m["id"]): m for m in modules}
+    assert sorted(i for _, ids, _ in routes for i in ids) == list(range(1, 80))
+    extra = {
+        64: [
+            "https://kafka.apache.org/39/quickstart/",
+            "https://pkg.go.dev/github.com/twmb/franz-go/pkg/kgo",
+        ],
+        65: ["https://pkg.go.dev/github.com/rabbitmq/amqp091-go"],
+        67: [
+            "https://prometheus.io/docs/prometheus/latest/querying/api/",
+            "https://grafana.com/docs/grafana/latest/developers/http_api/dashboard/",
+        ],
+        68: ["https://grafana.com/docs/k6/latest/using-k6/checks/"],
+        69: [
+            "https://go.dev/doc/gc-guide",
+            "https://go.dev/doc/diagnostics",
+            "https://pkg.go.dev/runtime/metrics",
+        ],
+        70: ["https://grpc.io/docs/guides/health-checking/"],
+        71: ["https://www.jaegertracing.io/docs/1.68/apis/"],
+        72: ["https://kind.sigs.k8s.io/docs/user/quick-start/"],
+        73: ["https://pkg.go.dev/testing"],
+        75: [
+            "https://www.keycloak.org/securing-apps/oidc-layers",
+            "https://www.keycloak.org/server/containers",
+            "https://pkg.go.dev/golang.org/x/oauth2/clientcredentials",
+        ],
+    }
+    for title, ids, goal in routes:
+        for i in ids:
+            m = by[i]
+            if i in notes:
+                name, why, q = notes[i]
+                m["theory"] += (
+                    "\n\n" + name + ". " + why + "\n\nПроверка рассуждения. " + q
+                )
+            m.update(route=title, routeGoal=goal)
+            m.setdefault("requires", [k.zfill(2) for k in requirements[i - 1].split()])
+            m["links"] = [
+                urls[n]
+                for n in m.get(
+                    "refs",
+                    {
+                        61: [28, 11],
+                        67: [6, 10, 22],
+                        68: [14],
+                        72: [5, 23],
+                        73: [30, 1],
+                        74: [28, 3, 21],
+                        22: [2, 20],
+                        23: [19, 27],
+                        29: [24],
+                        30: [11],
+                    }.get(i, []),
+                )
+            ]
+            m["links"] += extra.get(i, [])
+            if i == 11:
+                m["schema"] = (
+                    tasks[m["items"][0]["id"]]["setup"]
+                    .split('"')[1]
+                    .replace("; ", ";\n")
+                )
+            if m.get("env") in ("pg", "both"):
+                m["schema"] = SCHEMA + (
+                    {
+                        52: "\n" + TRAFFIC,
+                        33: "\n" + schema,
+                        23: "\n-- Проверка сбрасывает stock и оставляет заказы 1 и 2 с current_date.",
+                        29: "\n-- Перед проверкой набор данных восстанавливается.",
+                    }.get(i, "")
+                )
+    modules[:] = [by[i] for _, ids, _ in routes for i in ids]

@@ -1,0 +1,172 @@
+"""Static catalogue and lifecycle tests. No Docker daemon or shell exercises needed."""
+
+import unittest
+from unittest.mock import patch, AsyncMock
+import subprocess
+from course import tasks, modules
+from runtime import Lab, LabError
+
+
+class Catalogue(unittest.IsolatedAsyncioTestCase):
+    def test_introductions(self):
+        intros = [m["intro"] for m in modules]
+        self.assertEqual(len(intros), len(set(x["prompt"] for x in intros)))
+        self.assertEqual({x["correct"] for x in intros}, {0, 1})
+        for x in intros:
+            self.assertTrue(
+                all(
+                    x[k].strip()
+                    for k in ("title", "story", "example", "walk", "prompt", "why")
+                )
+            )
+            self.assertEqual(len(set(x["options"])), 2)
+            self.assertTrue(all(a.strip() for a in x["options"]))
+        self.assertEqual([m["id"] for m in modules[:5]], ["76", "77", "78", "79", "34"])
+
+    def test_independent_tracks(self):
+        from school import school
+        spec = school(modules)
+        ids = [i for track in spec["tracks"] for i in track["ids"]]
+        self.assertCountEqual(ids, [m["id"] for m in modules])
+        self.assertEqual(len(set(t["key"] for t in spec["tracks"])), len(spec["tracks"]))
+        self.assertTrue(all(track["ids"] for track in spec["tracks"]))
+        self.assertTrue(set(spec["coaching"]) <= set(ids))
+        self.assertTrue(all(all(c.values()) for c in spec["coaching"].values()))
+        self.assertCountEqual([t["id"] for m in modules for t in m["items"]], list(tasks))
+
+    def test_contexts(self):
+        import build_images as images
+        import io,tarfile,tempfile,shutil
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as work:
+            folder=Path(work)
+            (folder/".dockerignore").write_text("*")
+            for name,(tag,recipe,files) in images.SPECS.items():
+                for src in (recipe,*files):
+                    (folder/src).parent.mkdir(parents=True,exist_ok=True)
+                    shutil.copyfile(images.ROOT/src,folder/src)
+                self.assertEqual(images.args(name)[-1],"-")
+                with tarfile.open(fileobj=io.BytesIO(images.context(name,folder))) as tf:
+                    self.assertEqual(tf.getnames(),["Dockerfile",*files])
+                    for f in files:
+                        self.assertEqual(tf.extractfile(f).read(),(folder/f).read_bytes())
+            (folder/"backend-requirements.txt").unlink()
+            with self.assertRaisesRegex(ValueError,"backend-requirements.txt"):
+                images.context("backend",folder)
+
+    async def test_on_demand(self):
+        async def fake(*args,**kw):
+            return (1,"") if args[0]=="image" else (0,"")
+        with patch("runtime.docker",new=AsyncMock(side_effect=fake)) as mock:
+            import build_images as images
+            await Lab(False).start(tasks["76-add"])
+            builds=[c for c in mock.await_args_list if c.args[0]=="build"]
+            self.assertEqual(len(builds),3)
+            for name,call in zip(("linux","backend","go"),builds):
+                self.assertEqual(call.args,tuple(images.args(name)))
+                self.assertEqual(call.kwargs["payload"],images.context(name))
+
+    def test_graph(self):
+        index = {m["id"]: m for m in modules}
+        self.assertEqual(len(index), len(modules))
+
+        def walk(key, seen):
+            self.assertNotIn(key, seen)
+            for parent in index[key]["requires"]:
+                walk(parent, seen | {key})
+
+        for m in modules:
+            self.assertEqual(
+                len(set(t["title"] for t in m["items"])), len(m["items"]), m["id"]
+            )
+        for i in index:
+            walk(i, set())
+        ids = [t["id"] for m in modules for t in m["items"]]
+        self.assertEqual(len(set(ids)), len(ids))
+        self.assertEqual(set(ids), set(tasks))
+        for t in tasks.values():
+            self.assertTrue(
+                all(
+                    t.get(k)
+                    for k in ["goal", "answer", "check", "setup", "note", "hint"]
+                )
+            )
+
+    def test_syntax(self):
+        for uid, t in tasks.items():
+            for key in ("setup", "check", "run"):
+                if key in t:
+                    with self.subTest(id=uid, script=key):
+                        subprocess.run(["bash", "-n", "-c", t[key]], check=True)
+
+    async def test_editor(self):
+        with patch("runtime.docker", new=AsyncMock(return_value=(0, ""))):
+            lab = Lab(False)
+            for f in {t.get("file") for t in tasks.values()} - {None, ""}:
+                self.assertEqual(await lab.edit(f, "draft"), "draft")
+            with self.assertRaises(LabError):
+                await lab.edit("../x", "text")
+
+    async def test_commands(self):
+        for uid, t in tasks.items():
+            if int(uid[:2]) < 64:
+                continue
+            with (
+                self.subTest(uid=uid),
+                patch("runtime.docker", new=AsyncMock(return_value=(0, ""))) as mock,
+            ):
+                lab = Lab(False)
+                lab.allow_kind = True
+                lab.cluster = AsyncMock()
+                lab.transfer = AsyncMock()
+                await lab.start(t)
+                name = lab.name
+                self.assertEqual(lab.uid, uid)
+                main = next(c.args for c in mock.await_args_list if c.args[0] == "run")
+                if not t.get("kind"):
+                    self.assertIn("--network=none", main)
+                if t.get("sdk") or t.get("go"):
+                    self.assertIn("forge-go:4", main)
+                self.assertNotIn("--privileged", main)
+                calls = [c.args for c in mock.await_args_list if c.args[0] == "create"]
+                self.assertEqual(len(calls), len(t.get("services", [])))
+                for c in calls:
+                    self.assertIn("--network=container:" + name, c)
+                    self.assertNotIn("-p", c)
+                parts = lab.parts.copy()
+                await lab.stop()
+                removed = [
+                    c.args[-1] for c in mock.await_args_list if c.args[0] == "rm"
+                ]
+                self.assertEqual(removed[-len(parts) - 1 :], parts[::-1] + [name])
+                self.assertFalse(lab.parts or lab.name or lab.uid)
+                if t.get("kind"):
+                    self.assertEqual(
+                        [x.args[0] for x in lab.cluster.await_args_list],
+                        ["start", "stop"],
+                    )
+
+    async def test_failed_start(self):
+        async def cli(*args, **kwargs):
+            if args[0] == "start" and args[-1].endswith("-grafana"):
+                raise LabError("startup failed")
+            return 0, ""
+
+        with patch("runtime.docker", side_effect=cli) as mock:
+            lab = Lab(False)
+            with self.assertRaises(LabError):
+                await lab.start(tasks["67-board"])
+            self.assertFalse(lab.parts or lab.name or lab.uid)
+            self.assertEqual(sum(m.args[0] == "rm" for m in mock.await_args_list), 3)
+
+    async def test_opt_in(self):
+        lab = Lab(False)
+        lab.allow_kind = False
+        with self.assertRaises(LabError):
+            await lab.start(tasks["72-undo"])
+        with self.assertRaises(LabError):
+            await lab.start(next(t for t in tasks.values() if t["engine"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

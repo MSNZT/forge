@@ -1,0 +1,81 @@
+{
+  "realm": "forge",
+  "enabled": true,
+  "sslRequired": "none",
+  "clients": [
+    {
+      "clientId": "billing",
+      "protocol": "openid-connect",
+      "enabled": true,
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "secret": "demo-billing",
+      "clientAuthenticatorType": "client-secret",
+      "protocolMappers": [
+        {
+          "name": "orders",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "orders-api",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "reports",
+      "protocol": "openid-connect",
+      "enabled": true,
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "secret": "demo-reports",
+      "clientAuthenticatorType": "client-secret",
+      "protocolMappers": [
+        {
+          "name": "orders",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "orders-api",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "audit",
+      "protocol": "openid-connect",
+      "enabled": true,
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "secret": "demo-audit",
+      "clientAuthenticatorType": "client-secret"
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-billing",
+      "enabled": true,
+      "serviceAccountClientId": "billing"
+    },
+    {
+      "username": "service-account-reports",
+      "enabled": true,
+      "serviceAccountClientId": "reports"
+    },
+    {
+      "username": "service-account-audit",
+      "enabled": true,
+      "serviceAccountClientId": "audit"
+    }
+  ]
+}

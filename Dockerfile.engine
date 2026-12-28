@@ -1,0 +1,5 @@
+FROM docker:28-dind
+RUN apk add --no-cache bash coreutils nano grep && docker compose version
+ENV DOCKER_HOST=unix:///var/run/docker.sock DOCKER_TLS_CERTDIR="" TERM=xterm-256color
+WORKDIR /lab
+ENTRYPOINT ["dockerd","--host=unix:///var/run/docker.sock","--storage-driver=vfs"]

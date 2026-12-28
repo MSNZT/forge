@@ -1,0 +1,225 @@
+from .spec import module, task, write
+
+module(
+    62,
+    "Linux",
+    "Выпуск сервиса в Linux",
+    "Автоматизируй развёртывание без потери данных и диагностики.",
+    """Представь выпуск в каталог, из которого работающий процесс читает настройки. Если писать прямо в рабочий файл, читатель может увидеть половину JSON. Подготовь временный файл рядом, проверь и замени имя через rename. В пределах одной файловой системы читатель увидит старую или новую версию. Уже открытый дескриптор продолжает указывать на прежний файл. Это же объясняет, почему после удаления большого журнала место не всегда освобождается.
+
+Один путь не означает один процесс. Два запуска планировщика могут одновременно начать импорт. Для локального взаимодействия используй согласованную блокировку flock. Она защищает только от участников, которые тоже её берут. В контейнерах с отдельными файловыми системами такой файл не координирует разные реплики.
+
+В Bash результат конвейера обычно задаёт последняя команда. Если чтение исходника упало, сортировка пустого потока может успешно завершиться. Включай pipefail и проверяй ожидаемые отказы отдельно. Не доверяй именам файлов, содержащим пробелы, переносы или начальный дефис. Передавай аргументы в кавычках и используй -- там, где он предусмотрен.""",
+    (
+        "set -o pipefail\nif jq -e '.enabled == true' next.json >/dev/null; then\n  mv -T next.json active.json\nfi",
+        "При ошибке входа активный файл остаётся доступен. Для параллельных публикаций всё равно нужна координация.",
+    ),
+    "Гарантирует ли rename сохранность после отключения питания?",
+    "Атомарная видимость и устойчивость к сбою различаются. Для требований к записи на диск учитывай fsync файла и каталога.",
+    "linux",
+)
+
+
+def script(slug, name, goal, note, hint, answer, check, seed=":"):
+    task(
+        slug,
+        name,
+        goal + " Создай job.sh для запуска через bash job.sh из /lab.",
+        note,
+        hint,
+        write("job.sh", answer),
+        "test -f job.sh || exit 1\n" + check,
+        seed,
+    )
+
+
+script(
+    "publish",
+    "Неудачный выпуск",
+    "При валидном JSON с ненулевым положительным числовым port скопируй next в новый файл и атомарно замени live. Иначе верни ненулевой статус и сохрани live.",
+    "Запись поверх файла изменит его и через жёсткую ссылку.",
+    "jq -e и временная копия рядом.",
+    """set -e
+jq -e '(.port|type)=="number" and .port>0' next >/dev/null
+cp next pending
+mv -T pending live""",
+    """set -e
+echo old > live; rm -f previous; ln live previous
+echo '{"port":0}' >next
+if bash job.sh; then exit 1;fi
+grep -qx old live
+echo '{"port":80}' >next; bash job.sh; cmp next live; grep -qx old previous""",
+)
+script(
+    "umask",
+    "Закрытый файл",
+    "Создай новый credentials с правами 600 и содержимым переменной TOKEN. Не выводи значение на экран.",
+    "umask действует при создании.",
+    "Используй umask 077 и printf.",
+    'umask 077\nprintf "%s" "$TOKEN" > credentials',
+    """rm -f credentials; TOKEN="a b" bash job.sh > screen 2>&1 && test ! -s screen && test "$(cat credentials)" = "a b" && test "$(stat -c %a credentials)" = 600""",
+)
+script(
+    "pipe",
+    "Ложный успех",
+    "Отсортируй строки из имени файла в первом аргументе через cat и sort. При отсутствии файла заверши с ошибкой.",
+    "Проверка охватывает как результат, так и статус конвейера.",
+    "set -o pipefail",
+    'set -o pipefail\ncat -- "$1" | sort',
+    """printf "b\\na\\n" > "sample data"; ! bash job.sh missing && bash job.sh "sample data" | diff - <(printf "a\\nb\\n")""",
+)
+script(
+    "lock",
+    "Один импорт",
+    "Добавляй строку run в events только при свободной блокировке guard. Если блокировка занята, немедленно выйди с кодом 9.",
+    "Блокировка удерживается открытым дескриптором.",
+    "flock -n -E 9 guard команда",
+    """flock -n -E 9 guard sh -c 'echo run >> events' """,
+    """rm -f events; rc=0; flock guard bash job.sh || rc=$?; test $rc = 9 && test ! -s events && bash job.sh && grep -qx run events""",
+)
+script(
+    "names",
+    "Необычные имена",
+    "Скопируй все обычные файлы *.log из in в out без подкаталогов. Сохрани имена, в том числе скрытые.",
+    "Разделение по пробелам ломает имена.",
+    "find с -exec и cp -t.",
+    """find in -maxdepth 1 -type f -name '*.log' -exec cp -t out -- {} +""",
+    """rm -rf out; mkdir out; bash job.sh && cmp "in/a b.log" "out/a b.log" && cmp in/.x.log out/.x.log && test ! -e out/c.log && test ! -e out/tmp""",
+    'mkdir -p in/sub out; touch "in/a b.log" in/.x.log in/sub/c.log in/tmp',
+)
+script(
+    "trap",
+    "Уборка после сбоя",
+    "Создай work.tmp, вызови bash worker.sh, сохрани его код выхода и удали work.tmp при завершении.",
+    "Сигнал SIGKILL обработать невозможно.",
+    "trap на EXIT.",
+    """trap 'rm -f work.tmp' EXIT
+touch work.tmp
+bash worker.sh""",
+    """echo 'test -f work.tmp || exit 4; exit "$RC"' >worker.sh
+for n in 0 7;do rc=0; RC=$n bash job.sh || rc=$?; test $rc = "$n" && test ! -e work.tmp || exit 1;done""",
+)
+script(
+    "hash",
+    "Целостность артефакта",
+    "Проверь manifest формата sha256sum. Только при успехе скопируй build в release, иначе выйди с ошибкой.",
+    "Сам manifest должен поступать из доверенного источника.",
+    "sha256sum -c manifest.",
+    "sha256sum -c manifest && cp build release",
+    """rm -f release; echo v3 >build; sha256sum build >manifest; echo failed >build; ! bash job.sh && test ! -e release && echo v3 >build && bash job.sh && cmp build release""",
+)
+script(
+    "env",
+    "Обязательный параметр",
+    "Если переменная REGION отсутствует или пустая, верни ненулевой статус. Иначе напечатай значение одной строкой, сохраняя пробелы.",
+    "Дефолт для региона может направить данные в неверную среду.",
+    "Проверь длину строки через test -n.",
+    'test -n "$REGION" || exit 1\nprintf "%s\\n" "$REGION"',
+    '''! env -u REGION bash job.sh && ! REGION="" bash job.sh && test "$(REGION="west  zone" bash job.sh)" = "west  zone"''',
+)
+module(
+    63,
+    "Docker",
+    "Docker • выпуск и диагностика",
+    "Проверь поведение образа, конфигурацию и доступность файлов внутри контейнера.",
+    """Один и тот же образ даёт разные результаты с разными параметрами запуска. Начни с docker inspect. Config показывает настройки процесса, HostConfig отражает ограничения запуска, Mounts показывает реальные подключения. docker logs читает вывод приложения при поддерживаемом драйвере. После завершения смотри также State.ExitCode и OOMKilled. Один код 137 не доказывает нехватку памяти.
+
+При монтировании каталога прежнее содержимое пути в образе оказывается скрытым. Для неизменяемой конфигурации выбирай доступ только на чтение. Временные файлы можно хранить в tmpfs с ограничением размера. Для постоянных данных нужен отдельный том и проверяемое восстановление.
+
+ENTRYPOINT задаёт запускаемую программу, CMD часто используют для аргументов по умолчанию. Форма JSON передаёт аргументы напрямую. Оболочка полезна для подстановок, но её нужно учитывать при доставке SIGTERM. Приложение должно успеть завершить работу до принудительной остановки. Здесь команды выполняются во вложенном демоне с локальным busybox:1.36.""",
+    (
+        "docker inspect -f '{{.State.ExitCode}} {{.State.OOMKilled}}' api\ndocker logs --tail 20 api",
+        "Сначала проверь состояние контейнера. Выполнить exec в остановленном процессе нельзя.",
+    ),
+    "Почему файл из образа исчез после подключения тома?",
+    "Проверь точку монтирования. Просмотри образ в отдельном контейнере без подключения.",
+    "docker",
+)
+
+
+def opt(slug, title, goal, note, hint, flags, check):
+    task(
+        slug,
+        title,
+        "Запусти фоновый api из busybox:1.36 с командой sleep 3600. " + goal,
+        note,
+        hint,
+        "docker run -d --name api " + flags + " busybox:1.36 sleep 3600",
+        "test \"$(docker inspect -f '{{.State.Running}}' api)\" = true && " + check,
+    )
+
+
+opt(
+    "offline",
+    "Без сети",
+    "Оставь только loopback через режим none.",
+    "Статической обработке сеть может не требоваться.",
+    "Выбери --network.",
+    "--network none",
+    "docker inspect -f '{{.HostConfig.NetworkMode}}' api | grep -qx none",
+)
+opt(
+    "tmp",
+    "Временные файлы",
+    "Смонтируй tmpfs на /scratch.",
+    "После остановки эти данные пропадут.",
+    "Используй --tmpfs.",
+    "--tmpfs /scratch",
+    "docker exec api grep -q ' /scratch tmpfs ' /proc/mounts",
+)
+opt(
+    "log",
+    "Ротация вывода",
+    "Используй json-file с max-size=5m и max-file=3.",
+    "Оцени верхнюю границу расхода места для всех реплик.",
+    "Укажи --log-opt дважды.",
+    "--log-driver json-file --log-opt max-size=5m --log-opt max-file=3",
+    """docker inspect -f '{{.HostConfig.LogConfig.Type}} {{index .HostConfig.LogConfig.Config "max-size"}} {{index .HostConfig.LogConfig.Config "max-file"}}' api | grep -qx 'json-file 5m 3' """,
+)
+opt(
+    "limit",
+    "Дескрипторы",
+    "Установи soft и hard nofile равными 512.",
+    "Лимит учитывает также сокеты и журналы.",
+    "Передай --ulimit.",
+    "--ulimit nofile=512:512",
+    """docker exec api sh -c 'test "$(ulimit -Sn)" = 512 && test "$(ulimit -Hn)" = 512' """,
+)
+opt(
+    "grace",
+    "Время на завершение",
+    "Задай таймаут остановки 25 секунд.",
+    "Согласуй его со сроком завершения запросов.",
+    "Используй --stop-timeout.",
+    "--stop-timeout 25",
+    "docker inspect -f '{{.Config.StopTimeout}}' api | grep -qx 25",
+)
+opt(
+    "mount",
+    "Неизменяемый том",
+    "Подключи именованный том settings к /cfg только для чтения.",
+    "Права проверяются на границе подключения.",
+    "Укажи :ro в -v.",
+    "-v settings:/cfg:ro",
+    """docker inspect -f '{{range .Mounts}}{{.Name}} {{.Destination}} {{.RW}}{{end}}' api | grep -qx 'settings /cfg false' """,
+)
+task(
+    "exit",
+    "След завершения",
+    "Сохрани в report сначала код выхода завершённого api, затем его единственную строку вывода. Контейнер сохрани.",
+    "Осмотри остановленный контейнер до удаления.",
+    "Сопоставь inspect и logs.",
+    "docker inspect -f '{{.State.ExitCode}}' api > report\ndocker logs api >> report",
+    '''docker inspect api >/dev/null && test "$(cat report)" = "$(printf '42\\nbad config')"''',
+    """docker run --name api busybox:1.36 sh -c 'echo bad config; exit 42' || test $? = 42""",
+)
+task(
+    "args",
+    "Контракт образа",
+    "Собери local:1 из busybox:1.36 с ENTRYPOINT в JSON для echo и аргументом CMD default. При передаче аргумента custom должен выводиться только custom.",
+    "Аргументы run заменяют CMD.",
+    "Отдели исполняемый файл от дефолта.",
+    write("Dockerfile", 'FROM busybox:1.36\nENTRYPOINT ["echo"]\nCMD ["default"]')
+    + "\ndocker build -t local:1 .",
+    """test "$(docker run --rm local:1)" = default && test "$(docker run --rm local:1 custom)" = custom && docker image inspect -f '{{json .Config.Entrypoint}}' local:1 | grep -Fxq '["echo"]' """,
+)

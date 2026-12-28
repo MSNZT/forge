@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Forge · Инженерный практикум</title>
+    <link rel="stylesheet" href="/static/vendor/xterm.css" />
+    <link rel="stylesheet" href="/static/style.css" />
+    <script defer src="/static/vendor/xterm.js"></script>
+    <script defer src="/static/vendor/addon-fit.js"></script>
+    <script defer src="/static/app.js"></script>
+    <link rel="stylesheet" href="/static/studio.css" />
+    <script defer src="/static/studio.js"></script>
+    <link rel="stylesheet" href="/static/teach.css" />
+    <script defer src="/static/teach.js"></script>
+    <link rel="stylesheet" href="/static/campus.css" />
+    <script defer src="/static/campus.js"></script>
+  </head>
+  <body class="portal">
+    <div id="bar">
+      <div class="wrap">
+        <button id="brand" aria-label="Forge, на главную">
+          <svg
+            width="32"
+            height="32"
+            viewBox="0 0 32 32"
+            fill="#6048db"
+            aria-hidden="true"
+          >
+            <path
+              d="M1 8 16 1l15 7-15 7zM1 13l15 7 15-7v5l-15 7L1 18zM1 22l15 7 15-7v3l-15 7-15-7z"
+            /></svg
+          >forge
+        </button>
+        <button id="topics">Направления</button>
+        <div class="space"></div>
+        <button
+          id="more"
+          aria-label="Дополнительные режимы"
+          aria-expanded="false"
+        >
+          •••
+        </button>
+        <div id="drawer" hidden></div>
+      </div>
+    </div>
+    <div id="campus" class="wrap"><p>Загружаем курс…</p></div>
+    <header>
+      <button id="menu" aria-label="Задания направления">Задания направления</button
+      ><span class="crumb" id="crumb"></span><span class="space"></span
+      ><span id="total"></span><progress id="progress"></progress
+      ><button id="help" title="Как работать">?</button>
+    </header>
+    <main>
+      <aside>
+        <div class="modes">
+          <button id="path">Все связи тем <span>↗</span></button>
+          <button id="atlas">Алгоритмы <span>▷</span></button>
+          <button id="practice">Практика</button
+          ><button id="shift">Дежурство</button>
+          <button id="interview">Собеседование <span>↗</span></button>
+        </div>
+        <input
+          id="search"
+          type="search"
+          placeholder="Поиск по заданиям"
+          aria-label="Поиск"
+        />
+        <nav></nav>
+      </aside>
+      <article>
+        <div class="tabs">
+          <button id="theory">Урок</button><button class="selected" id="task">Задание</button><button id="notes">Заметки</button>
+        </div>
+        <section id="read"></section>
+        <footer>
+          <button id="prev" title="Предыдущее">←</button
+          ><span id="position"></span><button id="next">Далее →</button>
+        </footer>
+      </article>
+      <section class="console">
+        <div class="bar">
+          <span class="lamp"></span><b>bash</b
+          ><span id="status">Остановлен</span><span class="space"></span
+          ><button id="overview" title="Контейнеры этой задачи">Стенд</button
+          ><button id="clear" title="Очистить экран">Очистить</button
+          ><button id="zoom" title="Развернуть терминал">⛶</button>
+        </div>
+        <div id="codebar" hidden>
+          <button id="edit"></button><button id="shell">Терминал</button
+          ><span class="space"></span> <button id="save">Записать</button>
+        </div>
+        <div class="screen">
+          <div id="editor" hidden>
+            <textarea
+              id="source"
+              aria-label="Код решения"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              wrap="off"
+            ></textarea>
+            <div>
+              <button id="load">Из контейнера</button
+              ><button id="undo">Шаблон</button
+              ><button id="export" title="Скачать текущий текст">Скачать</button
+              ><span id="saved"></span>
+            </div>
+          </div>
+          <div id="terminal"></div>
+          <div id="welcome">
+            <svg
+              width="176"
+              height="144"
+              viewBox="0 0 176 144"
+              fill="none"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <defs>
+                <pattern
+                  id="dots"
+                  width="12"
+                  height="12"
+                  patternUnits="userSpaceOnUse"
+                >
+                  <circle cx="6" cy="6" r="1" fill="#435068" />
+                </pattern>
+              </defs>
+              <rect width="176" height="144" fill="url(#dots)" />
+              <g stroke="#7DA0FF" stroke-width="1.5">
+                <path d="M25 92l63-29 63 29v11l-63 30-63-30z" fill="#1f3261" />
+                <path d="M25 92l63 30 63-30M88 122v11" />
+                <path d="M25 68l63-29 63 29v11l-63 30-63-30z" fill="#2949a3" />
+                <path d="M25 68l63 30 63-30M88 98v11" />
+                <path d="M25 43l63-30 63 30v12L88 85 25 55z" fill="#365bd1" />
+                <path d="M25 43l63-30 63 30-63 30z" fill="#527aff" />
+                <path d="M88 73v12" />
+              </g>
+              <path
+                stroke="white"
+                stroke-width="4"
+                d="M82 32v11l-22 1m21 9 23-11"
+              />
+            </svg>
+            <h2>Запусти лабораторию</h2>
+            <p id="desc"></p>
+            <button class="primary" id="start">Запустить лабораторию</button>
+          </div>
+        </div>
+        <div id="result" hidden></div>
+        <div class="tools">
+          <button id="reset">↻　Сбросить</button
+          ><button id="stop">Остановить</button><span class="space"></span
+          ><button class="primary" id="check">Проверить　↵</button>
+        </div>
+      </section>
+    </main>
+    <dialog>
+      <button id="close">Закрыть ×</button>
+      <h2>Как заниматься</h2>
+      <p>
+        Для задач с кодом открой вкладку файла над терминалом. Черновик хранится
+        в браузере. «Записать» или Ctrl+S переносит его в контейнер. При
+        проверке открытого редактора файл записывается автоматически. В режиме
+        терминала проверяется файл на диске. Нажми «Из контейнера» после правок
+        в nano. «Шаблон» восстанавливает исходную заготовку в редакторе.
+      </p>
+      <p>
+        Прочитай теорию модуля и открой задание. Нажми «Запустить». Вводи
+        команды в терминале справа, каждую подтверждай Enter. В примере <code>$ pwd</code> вводи только <code>pwd</code>.
+      </p>
+      <p>
+        Все пути в условии отсчитываются от /lab. Проверка запускается в новой
+        оболочке в том же контейнере. Она видит файлы и фоновые процессы, но не
+        твои временные переменные и текущую папку. Нажми «Проверить» или
+        Ctrl+Enter.
+      </p>
+      <p>
+        Ctrl+C прерывает команду, Ctrl+L очищает экран, Tab дополняет имя. Для
+        вставки на Mac используй ⌘V. Чтобы создать файл, набери nano имя. Запись
+        через Ctrl+O, Enter, выход через Ctrl+X.
+      </p>
+      <p>
+        Смена активного задания, остановка, сброс и час бездействия удаляют
+        контейнер. Перезагрузка страницы открывает новую оболочку. Прогресс
+        хранится на сервере, заметки в этом браузере. Работай в одной вкладке.
+      </p>
+      <p>
+        Не вводи секреты и не выполняй непроверенные команды. Вложенный Docker и Kubernetes запускай только в учебной виртуальной машине.
+      </p>
+    </dialog>
+    <dialog id="map">
+      <div class="topline">
+        <b>FORGE　/　GO BACKEND</b><button id="closeMap">Закрыть ×</button>
+      </div>
+      <div id="hub"></div>
+    </dialog>
+    <dialog id="viewer">
+      <div class="topline">
+        <b>РАЗБОР ПО ШАГАМ</b><button id="back">К заданию ×</button>
+      </div>
+      <div id="screen"></div>
+    </dialog>
+  </body>
+</html>

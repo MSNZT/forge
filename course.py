@@ -1,0 +1,71 @@
+from pathlib import Path
+
+import backend
+
+examples = {}
+for example in Path(__file__).with_name("examples.txt").read_text().splitlines():
+    k, name, code, why, question, answer = example.split("~")
+    examples[k] = {
+        "name": name,
+        "code": code.replace("↵", "\n"),
+        "why": why,
+        "question": question,
+        "answer": answer,
+    }
+modules = []
+tasks = {}
+for path in sorted(Path(__file__).with_name("lessons").glob("*.txt")):
+    head, theory, setup, rows = path.read_text().strip().split("\n---\n")
+    section, title, summary = head.split("~")
+    key = path.stem
+    module = {
+        "example": examples[key],
+        "id": key,
+        "section": section,
+        "title": title,
+        "summary": summary,
+        "theory": theory,
+        "items": [],
+        "engine": section == "Docker",
+    }
+    modules.append(module)
+    for row in rows.splitlines():
+        if not row.strip():
+            continue
+        slug, name, goal, note, hint, answer, check, *extra = row.split("~")
+        uid = key + "-" + slug
+        assert (
+            uid not in tasks
+            and len(extra) <= 1
+            and all([name, goal, note, hint, answer, check])
+        ), uid
+        task = {
+            "id": uid,
+            "title": name,
+            "goal": goal,
+            "note": note,
+            "hint": hint,
+            "answer": answer.replace("↵", "\n"),
+            "check": check,
+            "setup": setup + "\n" + (extra[0] if extra else "").replace("↵", "\n"),
+            "engine": module["engine"],
+        }
+        tasks[uid] = task
+        module["items"].append(
+            {k: v for k, v in task.items() if k not in ("setup", "check")}
+        )
+modules.extend(backend.modules)
+tasks.update(backend.tasks)
+import track, curriculum, live
+
+modules.extend(track.modules)
+tasks.update(track.tasks)
+live.attach(modules, tasks)
+curriculum.apply(modules, tasks)
+import primer
+
+primer.attach(modules)
+if __name__ == "__main__":
+    print(len(modules), len(tasks))
+    for m in modules:
+        print(m["title"], len(m["items"]))

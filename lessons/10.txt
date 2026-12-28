@@ -1,0 +1,23 @@
+Автоматизация~Сети и HTTP~Отличи проблемы адресации, порта и ответа приложения.
+---
+Начинай диагностику с адреса. Имя localhost разрешается через настройки системы, включая /etc/hosts. IPv4-адрес 127.0.0.1 ведёт на петлевой интерфейс текущего сетевого пространства. Даже без интернета процессы одной лаборатории могут общаться по нему. Соседний контейнер обычно имеет свой localhost.
+
+TCP-соединению нужны адрес и порт. В ss -ltn ключ l выбирает слушающие сокеты, t ограничивает TCP, n показывает числа. Если соединение отвергнуто, проверь порт и привязку. Если пришёл HTTP 404, соединение уже установлено и ответил HTTP-сервер. Проверяй путь и корень сайта.
+
+curl -sS скрывает индикатор прогресса и сохраняет ошибки. -i включает заголовки, -I запрашивает только метаданные методом HEAD. -o пишет тело в файл, -w печатает выбранные показатели. Для автоматизации укажи --max-time и -f, иначе получение 404 обычно считается успешным обменом. Здесь запущен временный учебный сервер на 127.0.0.1:8765, корень — www.
+---
+mkdir www
+echo healthy > www/health
+echo '{"version":"2.4","ready":true}' > www/status.json
+nohup python3 -m http.server 8765 -b 127.0.0.1 -d www </dev/null >http.log 2>&1 & echo $! > http.pid
+for i in {1..40}; do if curl -fs http://127.0.0.1:8765/health >/dev/null; then break; fi; sleep .1; done
+curl -fs http://127.0.0.1:8765/health >/dev/null
+---
+loop~Адрес интерфейса~Запиши IPv4 петлевого интерфейса lo вместе с длиной префикса в addr.~ip -o показывает каждую запись на одной строке, -4 оставляет только IPv4. Префикс определяет число старших битов сети.~Посмотри четвёртое поле ip -o -4 addr show lo.~ip -o -4 addr show lo | awk '{print $4}' > addr~test "$(cat addr)" = 127.0.0.1/8
+port~Поиск слушателя~Через ss найди локальный адрес с портом учебного HTTP-сервера. Запиши в listen в виде IP:порт.~Слушающий сокет ожидает подключений. Заголовок ss можно отключить через -H.~В выводе ss -Hltn нужен четвёртый столбец.~ss -Hltn | awk '$4=="127.0.0.1:8765"{print $4}' > listen~test "$(cat listen)" = 127.0.0.1:8765
+body~Проверка здоровья~Сохрани тело ответа GET /health в body без заголовков.~URL состоит из схемы, адреса, необязательного порта и пути. Здесь используется обычный HTTP.~Задай имя файла через -o.~curl -fsS http://127.0.0.1:8765/health -o body~cmp body www/health && grep -q 'GET /health ' http.log
+code~Ресурс потерян~Запроси /missing и запиши в code только трёхзначный HTTP-код.~Убери HTML из вывода, отправив его в /dev/null. Статус HTTP доступен через формат curl.~Используй -w '%{http_code}'.~curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8765/missing > code~test "$(cat code)" = 404 && grep -q 'GET /missing ' http.log
+head~Тип ответа~Сделай HEAD /status.json, сохрани все заголовки вместе со строкой статуса в headers.~Content-Type подсказывает клиенту формат тела. У строк HTTP обычно есть символ возврата каретки перед переводом строки.~Примени curl -I.~curl -sSI http://127.0.0.1:8765/status.json > headers~grep -qi '^Content-Type: application/json' headers && grep -q '^HTTP/.* 200' headers && grep -q 'HEAD /status.json ' http.log
+api~Версия по API~Получи GET /status.json и запиши значение поля version без кавычек в release.~Передай тело прямо из curl в jq. В сценарии включи pipefail, чтобы не потерять ошибку HTTP.~Выбери .version.~curl -fsS http://127.0.0.1:8765/status.json | jq -r .version > release~test "$(cat release)" = 2.4 && grep -q 'GET /status.json ' http.log
+probe~Проверка для CI~Напиши probe для запуска bash probe URL. Верни 0 для /health и ненулевой статус для /missing. Ограничь ожидание двумя секундами.~Для конвейера развёртывания важнее статус завершения, чем текст ответа. -f преобразует HTTP-ошибку в ошибку curl.~Передай URL через "$1".~echo 'curl -fsS --max-time 2 -o /dev/null "$1"' > probe~bash probe http://127.0.0.1:8765/health && ! bash probe http://127.0.0.1:8765/missing && grep -Eq 'max-time|-m ?2' probe
+publish~Новый маршрут~Сделай доступным GET /ready с JSON-объектом {"ready":true} на текущем сервере.~Сервер превращает путь после / в путь относительно www. Перезапуск при изменении статического файла не нужен.~Создай файл без расширения в www и проверь curl.~echo '{"ready":true}' > www/ready↵curl -fsS http://127.0.0.1:8765/ready~curl -fsS http://127.0.0.1:8765/ready | jq -es 'length==1 and .[0]=={"ready":true}'
