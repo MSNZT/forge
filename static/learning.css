@@ -1,0 +1,62 @@
+/* Catalogue and reading components. Keep the workbench independent of page navigation. */
+#campus .studyPlan, #campus .modelMap {
+  margin:22px 0 28px; padding:22px 24px; background:white;
+  border:1px solid #e3e5ee; border-radius:20px;
+}
+#campus .studyPlan .planHeader {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#campus .studyPlan h2,#campus .modelMap h2 {margin:0;font-size:21px}
+#campus .studyPlan .back {margin:0;padding:9px 13px}
+.studyPlan ol,.modelMap ol {list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0 0}
+#campus .studyPlan li button,.modelMap li {
+  width:100%;height:100%;display:flex;flex-direction:column;align-items:start;
+  text-align:left;padding:16px;gap:6px;border-radius:13px;
+  background:#f7f8fb;white-space:normal;overflow-wrap:anywhere;color:#192342;
+}
+#campus .studyPlan li button:hover {background:#eeebff}
+#campus .studyPlan .onPath button {background:#e5f6ef;color:#114c41}
+#campus .studyPlan .onPath button:hover {background:#d4f1e7}
+#campus .studyPlan small {font-size:11px;letter-spacing:.07em;color:inherit;text-transform:uppercase}
+#campus .studyPlan b,.modelMap strong {font-size:17px}
+#campus .studyPlan li span,.modelMap li span {font:14px/1.5 system-ui;color:#515e72}
+.modelMap ol {grid-template-columns:repeat(4,minmax(0,1fr));margin:15px 0}
+.modelMap li {border-left:3px solid #7962d2}
+.modelMap li:nth-child(3){background:#e5f6ef;border-color:#33947c}
+.modelMap code {font:600 13px/1.6 ui-monospace,monospace;color:#483788}
+#campus .modelMap p {font-size:16px;line-height:1.55;margin:10px 0 0}
+#campus .trackCard {box-shadow:0 3px 8px #22316104;transition:box-shadow .16s,border-color .16s}
+#campus .trackCard:hover {box-shadow:0 6px 16px #2c275510;border-color:#ac9ee5}
+#read .rentalDemo {background:#f5f8fc;border:1px solid #dfe7ef;border-radius:17px;padding:clamp(12px,1.3vw,20px);margin:24px 0;color:#1b324a}
+#read .rentalDemo small {font-size:11px;font-weight:750;color:#286c66;letter-spacing:.1em}
+#read .rentalDemo h3 {margin:5px 0 16px;font-size:18px;line-height:1.35}
+.demoControls {display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
+#read .demoControls label {display:flex;gap:8px;align-items:center;cursor:pointer;font:550 14px/1.45 system-ui;padding:9px 11px;background:white;border-radius:10px;border:1px solid #dce5ed}
+#read .demoControls label:hover {border-color:#6e8fa6}
+#read .demoControls input {margin:0;width:17px;height:17px;flex:none;accent-color:#147565}
+#read .demoControls .demoScale {display:grid;grid-template-columns:1fr auto;width:100%;padding:12px}
+#read .demoScale input {width:100%;grid-column:1/-1}
+#read .demoScale b {font-variant-numeric:tabular-nums;color:#12695c}
+.demoGrid {overflow:auto;border-radius:10px;border:1px solid #e0e7f0}
+.demoGrid table {border-collapse:collapse;width:100%;background:white;font:14px/1.5 system-ui;font-variant-numeric:tabular-nums}
+.demoGrid th,.demoGrid td {text-align:left;padding:9px 10px;border-bottom:1px solid #e5ecf1}
+.demoGrid th {font-size:13px;color:#445974;background:#ebf0f7}
+.demoGrid td.changed {background:#d9f5e9;color:#115e50;font-weight:700}
+#read .rentalDemo output {display:block;margin:12px 0 0;color:#254561;line-height:1.6;font-size:15px}
+#read .referenceBlock pre {white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:740px) {
+  #campus .studyPlan,#campus .modelMap {padding:15px}
+  .studyPlan ol {grid-template-columns:1fr}
+  .modelMap ol {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #campus .studyPlan li button {padding:12px;gap:4px}
+}
+#read .gitDemo button {background:white;color:#314764;padding:9px 13px;font-size:14px;line-height:1.4;border:1px solid #d5deeb;border-radius:10px;white-space:normal}
+#read .gitDemo button:hover {background:#e2edfa}
+#read .gitDemo button[aria-pressed=true] {background:#22595a;color:#fff}
+#read .gitDemo button:disabled {opacity:.55}
+.gitLane {display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:13px/1.35 ui-monospace,monospace;margin:8px 0}
+.gitLane strong {min-width:66px}
+.gitLane span {padding:7px;background:#dfe9f8;color:#28476a;border-radius:6px}
+.bisectStrip {display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px}
+.bisectStrip span {text-align:center;padding:8px 0;border-radius:6px;background:#e6e9f1;font:600 14px/1.4 ui-monospace,monospace}
+.bisectStrip .ok {background:#d6f1e7;color:#19543d}
+.bisectStrip .bad {background:#ffe5de;color:#8e3422}
+.bisectStrip .midpoint,.bisectStrip .firstBad {outline:2px solid #544bc0}

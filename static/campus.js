@@ -216,6 +216,7 @@ function catalog(key) {
       banner.append(info,art);
       campus.append(banner);
     }
+    if(!session) campus.append(studyPlan(savedRole || roleBy("backend")));
     const row = E("div","","sectionTitle");
     row.append(E("h2","Направления"),input);
     campus.append(row, results, grid);
@@ -225,6 +226,7 @@ function catalog(key) {
     B("← Все направления", () => catalog(), "back"),
     heading(g.title, g.name, g.description),trackGuide(g),
   );
+  if(g.key==="model") campus.append(modelMap());
   const [last, step, tid] = saved(g.key),
     prev = g.ids.includes(last) && moduleBy(last);
   const next =
@@ -424,7 +426,13 @@ function lessonBody(root, m) {
   const parts = m.theory.split("\n\n");
   const example = [E("pre",x.code), E("p",x.why)];
   if (Number(m.id) <= 16 || ["98","99","100","101","104"].includes(m.id)) example[0].dataset.commands = "true";
-  if (m.id==="01") {
+  if (m.readingSections) {
+    m.readingSections.forEach(([heading,body],index)=>{
+      root.append(E("h2",heading),E("p",body));
+      if(index===0) root.append(m.section==="Git" ? gitDemo(m.id) : rentalDemo(m.id));
+      if(index===1) root.append(...example);
+    });
+  } else if (m.id==="01") {
     root.append(...terms, E("h2","Папки и пути"),E("p",parts[1]),E("p",parts[2]),
       E("h2","Как записать ответ в файл"),E("p",parts[0]),
       E("pre","$ echo hello > greeting.txt\n$ cat greeting.txt\nhello","transcript"),

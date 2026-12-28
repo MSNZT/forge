@@ -49,6 +49,20 @@ window.addEventListener("load", async () => {
       expect($("#read").dataset.mode === "theory" && moduleNow === m, m.id);
       const study = $("#read .caseStudy .explanation");
       expect(study && !$("#read details") && study.textContent === m.caseStudy.explanation, "Разбор " + m.id);
+      if (m.readingSections) {
+        expect($("#read [data-lab]")?.dataset.lab === m.id, "Схема урока " + m.id);
+        expect($("#read [data-lab] output").textContent.length > 10, "Вывод опыта " + m.id);
+      }
+      if (m.id === "110") {
+        const flags = document.querySelectorAll("#read .demoControls input");
+        flags[0].click();
+        expect($("#read .rentalDemo output").textContent.includes("минимальный ключ"), "Замыкание");
+      }
+      if (m.id === "114") {
+        const nextStep = $("#read .gitDemo button");
+        for (let i=0;i<3;i++) nextStep.click();
+        expect($("#read .firstBad")?.textContent === "5" && nextStep.disabled, "Граница регрессии");
+      }
       if (m.id === "102") {
         const next = $("#read .queryDemo button");
         for (const n of [4,4,2,6]) {

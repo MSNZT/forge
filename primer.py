@@ -5,7 +5,7 @@ import hashlib
 
 
 def attach(modules):
-    agenda = {m["id"]: m for m in modules}
+    agenda = {m["id"]: m for m in modules if "intro" not in m}
     for line in (
         Path(__file__).with_suffix(".txt").read_text(encoding="utf-8").splitlines()
     ):
@@ -37,7 +37,8 @@ def attach(modules):
             raise ValueError(f"Два разбора для урока {key}")
         cases[key] = dict(title=title, prompt=prompt, explanation=explanation)
     for key, lesson in index.items():
-        lesson["caseStudy"] = cases.pop(key)
+        if "caseStudy" not in lesson:
+            lesson["caseStudy"] = cases.pop(key)
     if cases:
         raise ValueError(f"Неизвестные уроки в cases.txt: {list(cases)}")
 

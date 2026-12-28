@@ -143,6 +143,8 @@ requirements = [
     "",
     "102",
     "", "89",
+    "103", "105", "107", "108", "109", "90 109",
+    "09", "80", "09",
 ]
 routes = [(name, ids, goal) for _, name, _, goal, ids in tracks]
 
@@ -150,6 +152,15 @@ def apply(modules, tasks):
     by = {int(m["id"]): m for m in modules}
     assert sorted(i for _, ids, _ in routes for i in ids) == sorted(by)
     extra = {
+        112: ["https://git-scm.com/docs/git-reflog", "https://git-scm.com/docs/git-restore"],
+        113: ["https://git-scm.com/docs/git-cherry-pick", "https://git-scm.com/docs/git-rebase"],
+        114: ["https://git-scm.com/docs/git-bisect"],
+        106: ["https://www.postgresql.org/docs/15/sql-createview.html"],
+        107: ["https://www.postgresql.org/docs/15/functions-array.html"],
+        108: ["https://www.postgresql.org/docs/15/ddl-constraints.html"],
+        109: ["https://www.postgresql.org/docs/15/queries-union.html"],
+        110: ["https://www.cs.rpi.edu/~sibel/csci4380/fall2026/lecture_notes/lecture7.html"],
+        111: ["https://www.postgresql.org/docs/15/functions-comparison.html"],
         105: ["https://www.postgresql.org/docs/15/indexes-partial.html"],
         104: ["https://sre.google/workbook/canarying-releases/"],
         98: ["https://redis.io/docs/latest/commands/ttl/", "https://redis.io/docs/latest/commands/set/"],
@@ -234,7 +245,7 @@ def apply(modules, tasks):
                     .replace("; ", ";\n")
                 )
             if m.get("env") in ("pg", "both"):
-                if m.get("extra_schema"):
+                if "extra_schema" in m:
                     m["schema"] = m["extra_schema"]
                     continue
                 m["schema"] = SCHEMA + (

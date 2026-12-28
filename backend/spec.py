@@ -182,3 +182,18 @@ orders = {1: {"id": 1, "amount": 500}, 2: {"id": 2, "amount": 300}}
         "from fastapi.testclient import TestClient\nclient = TestClient(app)\n" + tests,
         **kwargs,
     )
+
+
+def chapter(number, title, summary, start, prediction, worked, sections, recall, case, *, subject, env, setup=":"):
+    module(number, subject, title, summary,
+           "\n\n".join(text for _, text in sections), worked, *recall, env=env, setup=setup)
+    title, story, example, walk = start
+    prompt, answer, alternative, why = prediction
+    modules[-1].update(
+        intro=dict(title=title, story=story, example=example, walk=walk,
+                   prompt=prompt, options=[answer, alternative], correct=0, why=why),
+        caseStudy=dict(title=case[0], prompt=case[1], explanation=case[2]),
+        readingSections=sections, extra_schema="",
+    )
+
+
