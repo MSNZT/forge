@@ -1,9 +1,11 @@
 """Model behaviour is checked with writes to a disposable PostgreSQL transaction."""
-from .spec import module, task
+from .spec import module, task, modules
 
 
-def design(slug, title, rule, note, hint, table, columns, ddl, valid, invalid, pk, before=""):
+def design(slug, title, rule, note, hint, table, columns, ddl, valid, invalid, pk, before="", after=""):
     answer = f"CREATE TABLE {table} (\n    " + ",\n    ".join(ddl) + "\n);"
+    if after:
+        answer += "\n" + after
     check = f"""python3 - <<'CHECK'
 from pathlib import Path
 import psycopg
@@ -128,3 +130,79 @@ with psycopg.connect() as c:
 CHECK""",
      setup="""psql -v ON_ERROR_STOP=1 -c "CREATE TABLE raw_sales(order_id int,sku text,name text,qty int,price int); INSERT INTO raw_sales VALUES (1,'a','Чай',1,90),(1,'b','Кофе',2,200),(2,'a','Чай',3,100);" """,
      file="migration.sql",starter="-- Сначала создай таблицы, затем перенеси данные\n")
+
+module(105,"Проектирование БД","От правил кинотеатра к связям",
+       "Определи, какие связи обязательны, и запрети двойную продажу места на один сеанс.",
+       """Кинотеатр продаёт билеты. В субботу и воскресенье показывают один фильм. Место 7 можно продать в оба дня. Что именно должно быть уникально? Если запретить повтор номера места, после первой продажи это кресло навсегда исчезнет из продажи. Если запретить повтор фильма, в зал попадёт только один зритель.
+
+Начни со слов владельца. «У фильма может не быть показов. У каждого сеанса ровно один фильм». Здесь две сущности — фильм и конкретный показ. У фильма есть название. У показа есть время начала. Фильм сохраняет свой номер, даже если изменилось расписание. Для каждой связи задай два вопроса в обе стороны. Сколько объектов допустимо как минимум? А как максимум? У фильма от нуля до многих показов, у показа от одного до одного фильма.
+
+На схеме связей, или ER-диаграмме, такая связь называется «один ко многим». В таблицах идентификатор фильма хранится на стороне множества, в строке сеанса. Ограничение REFERENCES проверяет существование фильма, NOT NULL делает ссылку обязательной. Для необязательного покупателя у гостевого билета ссылку на клиента можно оставить пустой.
+
+Теперь правило «у билета не более одного штрихкода, а каждый штрихкод принадлежит одному билету». Для отдельной таблицы штрихкодов номер билета можно сделать её первичным ключом и одновременно ссылкой на билет. Пока код не выпущен, строки ещё нет. Это вариант связи «один к одному» с необязательной стороной. Выделять отдельную таблицу стоит, когда у записи есть собственная жизнь или особый порядок доступа.
+
+Клиент может посетить много показов. На один показ придёт много клиентов. Связь «многие ко многим» раскрывается через билет. Теперь можно хранить место и цену конкретной покупки. Один клиент вправе купить два места на тот же сеанс, поэтому пара клиент и сеанс не подходит для ограничения продажи. Уникальной должна быть пара сеанс и место.
+
+Как сохранить отменённый билет и продать кресло повторно? Запрети повтор места только среди действующих билетов. В PostgreSQL для этого подходит частичный уникальный индекс. Он применяет проверку к строкам, которые подходят под условие WHERE. При изменении статуса запись может выйти из этого набора или вернуться в него. Проверь оба перехода.
+
+Во всех заданиях создавай только указанную таблицу и её ограничения в migration.sql. Идентификаторы и номера мест целые. Коды и состояния текстовые. Данные для каждого задания подготовлены отдельно. Удалять родительские записи с зависимыми строками нельзя. В условии последнего задания отменённые билеты сохраняются.""",
+       ("""CREATE UNIQUE INDEX one_current_pass
+ON passes (visitor_id)
+WHERE state = 'active';""",
+        "Пример из проката. Можно хранить все прежние пропуска посетителя, но активным разрешён только один. Для кресла в кинотеатре вместо одного visitor_id понадобятся два поля."),
+       "Если у билета уже есть уникальный id, почему можно случайно продать место дважды?",
+       "Два разных номера билетов прекрасно уживаются в таблице. Проверить нужно ещё одно правило — совпадение сеанса и места у действующих билетов.",env="pg")
+
+films = """psql -v ON_ERROR_STOP=1 -c "CREATE TABLE films(id int PRIMARY KEY); INSERT INTO films VALUES(1),(2);" """
+shows = """psql -v ON_ERROR_STOP=1 -c "CREATE TABLE shows(id int PRIMARY KEY); INSERT INTO shows VALUES(1),(2);" """
+design("shows","Кто хранит номер фильма",
+       "Каждый сеанс обязательно ссылается на один films(id). У фильма может быть несколько сеансов или ни одного. Первичный ключ сеанса — id. Есть фильмы 1 и 2.",
+       "Значение film_id может повторяться.","Добавь NOT NULL REFERENCES films(id).",
+       "shows","id, film_id",["id int PRIMARY KEY","film_id int NOT NULL REFERENCES films(id)"],
+       ["10,1","11,1"],["12,NULL","13,99","DELETE FROM films WHERE id=1"],["id"],films)
+design("guest","Билет без регистрации",
+       "Первичный ключ id. Каждый билет относится к существующему shows(id). Клиента из clients(id) можно указать или оставить NULL. Один клиент вправе взять два билета на сеанс. Есть сеансы 1 и 2.",
+       "Пустая ссылка и ссылка на несуществующего человека имеют разный смысл.","Не добавляй NOT NULL к client_id.",
+       "tickets","id, show_id, client_id",["id int PRIMARY KEY","show_id int NOT NULL REFERENCES shows(id)","client_id int REFERENCES clients(id)"],
+       ["10,1,NULL","11,1,1","12,1,1","13,2,1"],["14,99,1","14,NULL,1","14,1,999","DELETE FROM shows WHERE id=1"],["id"],shows)
+design("code","Штрихкод для билета",
+       "В tickets есть билеты 1, 2, 3. Для каждого билета разрешён максимум один штрихкод. Используй ticket_id как первичный ключ и ссылку на tickets(id). code обязателен и уникален во всей системе.",
+       "Один и тот же билет нельзя зарегистрировать дважды, код тоже нельзя выдать двум билетам.","Для второго правила используй UNIQUE.",
+       "barcodes","ticket_id, code",["ticket_id int PRIMARY KEY REFERENCES tickets(id)","code text NOT NULL UNIQUE"],
+       ["1,'A'","2,'B'"],["1,'C'","3,'A'","3,NULL","4,'D'","DELETE FROM tickets WHERE id=1"],["ticket_id"],
+       """psql -v ON_ERROR_STOP=1 -c "CREATE TABLE tickets(id int PRIMARY KEY); INSERT INTO tickets VALUES(1),(2),(3);" """)
+design("seats","Одно кресло в разные дни",
+       "Есть сеансы 1 и 2 в shows. Номер кресла seat положителен. Составной ключ из show_id и seat допускает повтор номера кресла на другом сеансе. Обязательна ссылка на shows(id).",
+       "Сначала проверь, что кресло 7 можно занять на обоих сеансах.","Ограничь всю пару одним PRIMARY KEY.",
+       "reserved","show_id, seat",["show_id int REFERENCES shows(id)","seat int CHECK(seat>0)","PRIMARY KEY(show_id,seat)"],
+       ["1,7","2,7","1,8"],["1,7","2,0","2,-1","3,2","DELETE FROM shows WHERE id=1"],["show_id","seat"],shows)
+design("resale","Продать место после отмены",
+       "Первичный ключ id. Обязательны show_id со ссылкой на shows(id), положительный seat и state со значением active или cancelled. Сохрани любое число отменённых билетов, но максимум один активный на место и сеанс. Есть сеансы 1 и 2.",
+       "Проверь, что попытка снова активировать старый билет тоже нарушит правило.","Создай таблицу и отдельный UNIQUE INDEX с WHERE state='active'.",
+       "tickets","id, show_id, seat, state",["id int PRIMARY KEY","show_id int NOT NULL REFERENCES shows(id)","seat int NOT NULL CHECK(seat>0)","state text NOT NULL CHECK(state IN ('active','cancelled'))"],
+       ["1,1,7,'cancelled'","2,1,7,'active'","3,1,7,'cancelled'","4,2,7,'active'","5,1,8,'active'"],
+       ["6,1,7,'active'","6,1,9,'other'","6,1,9,NULL","6,3,1,'active'","6,2,0,'cancelled'","6,2,NULL,'active'","6,NULL,3,'active'","UPDATE tickets SET state='active' WHERE id=1","DELETE FROM shows WHERE id=1"],
+       ["id"],shows,after="CREATE UNIQUE INDEX active_seat ON tickets(show_id,seat) WHERE state='active';")
+
+# Only show the inputs relevant to this migration, never the full shop fixture.
+clients = "clients(id int PRIMARY KEY, name text NOT NULL)"
+orders = "orders(id int PRIMARY KEY, …)"
+sessions = "shows(id int PRIMARY KEY)  —  1, 2"
+sources = {
+    "89-sku": "",
+    "89-owner": clients,
+    "89-line": orders,
+    "89-once": orders,
+    "90-snapshot": orders + "\nproducts(sku text PRIMARY KEY, price int NOT NULL)",
+    "90-pair": "variants(sku text, size text, PRIMARY KEY(sku,size))",
+    "90-split": "raw_sales(order_id int, sku text, name text, qty int, price int)",
+    "105-shows": "films(id int PRIMARY KEY)  —  1, 2",
+    "105-guest": sessions + "\n" + clients,
+    "105-code": "tickets(id int PRIMARY KEY)  —  1, 2, 3",
+    "105-seats": sessions,
+    "105-resale": sessions,
+}
+for chapter in modules:
+    for exercise in chapter["items"]:
+        if exercise["id"] in sources:
+            exercise["inputSchema"] = sources[exercise["id"]]

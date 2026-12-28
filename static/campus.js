@@ -46,7 +46,7 @@ function workspace(mode) {
 function remember(m, step) {
   draftStore.setItem(
     "campus:" + scope,
-    JSON.stringify([m.id, step, step === 2 ? item?.id : null]),
+    JSON.stringify([m.id, step, item?.id]),
   );
 }
 function saved(key) {
@@ -178,7 +178,12 @@ function catalog(key) {
     const lastTrack = tracks.find(t => t.key === draftStore.getItem("campusLab")) || tracks[0];
     const [lastLesson,lastMode,lastTask] = saved(lastTrack.key);
     const selected = lastTrack.ids.includes(lastLesson) && moduleBy(lastLesson);
-    const start = selected && !selected.items.every(done) ? selected :
+    const savedRole = roleBy(draftStore.getItem("career:"+(lastTask || draftStore.getItem("forge-last"))));
+    const sequence = savedRole?.blocks.flatMap(blockModules) || [];
+    const resumeIndex = sequence.indexOf(selected);
+    const start = resumeIndex >= 0 ?
+        sequence.slice(resumeIndex).concat(sequence.slice(0,resumeIndex)).find(m=>!m.items.every(done)) :
+        selected && !selected.items.every(done) ? selected :
         lastTrack.ids.map(moduleBy).find(m => !m.items.every(done));
     const focusTask = selected === start && start && lastMode === 2 &&
       start.items.includes(byID(lastTask)) && !done(byID(lastTask)) ? byID(lastTask) : null;
@@ -189,13 +194,19 @@ function catalog(key) {
       const banner = E("section","","resumeCard");
       const info = E("div");
       const t = trackFor(lesson);
-      info.append(E("small", t.name + "   /   Урок " + (t.ids.indexOf(lesson.id)+1)),
+      if (!current && !selected && !session && !state.modules.some(m=>m.items.some(done))) {
+        info.append(E("small","Рекомендуемый маршрут · Go-бэкенд"),
+          E("h1","Начни с первой функции на Go"),
+          E("p","Посчитай стоимость билетов в редакторе справа. Параллельно осваивай терминал Linux и Git. Базы данных понадобятся, когда начнёшь сохранять заказы."),
+          B("Начать первый урок →",()=>{career=roleBy("backend");learn(moduleBy("76"));},"cta"),
+          B("Программа Go-бэкенда",()=>showRole(roleBy("backend")),"back"));
+      } else info.append(E("small", t.name + "   /   Урок " + (t.ids.indexOf(lesson.id)+1)),
         E("h1",current ? current.title : lesson.title),
         E("p",current ? lesson.title : lesson.summary),
         B(active ? "Вернуться в лабораторию →" : selected ? "Продолжить →" : "Начать урок →",
           () => {
             const target=current || lesson.items.find(t=>!done(t));
-            career=roleBy(session?.assessment?.role || draftStore.getItem("career:"+target?.id)) || null;
+            career=roleBy(session?.assessment?.role) || (savedRole?.blocks.some(b=>b[2].includes(Number(lesson.id))) ? savedRole : roleBy(draftStore.getItem("career:"+target?.id))) || null;
             if(active) return read($("#read").dataset.mode || "task");
             return focusTask ? launch(focusTask) : enterLesson(lesson);
           }, "cta"));
@@ -212,7 +223,7 @@ function catalog(key) {
   }
   campus.append(
     B("← Все направления", () => catalog(), "back"),
-    heading(g.title, g.name, g.description),
+    heading(g.title, g.name, g.description),trackGuide(g),
   );
   const [last, step, tid] = saved(g.key),
     prev = g.ids.includes(last) && moduleBy(last);
@@ -236,8 +247,8 @@ function catalog(key) {
     );
   for (const id of g.ids) {
     const m = moduleBy(id),
-      d = E("details", "", "phase"),
-      s = E("summary");
+      d = E("section", "", "phase"),
+      s = E("div","","phaseTitle");
     const txt = E("div");
     txt.append(E("b", m.title), E("span", m.summary));
     s.append(
@@ -363,18 +374,18 @@ function recap(page, m, a, g) {
   own.value = draftStore.getItem("recall:" + m.id) || "";
   own.oninput = () => draftStore.setItem("recall:" + m.id, own.value);
   page.append(own, E("small", "Заметка остаётся в этом браузере"));
-  const d = E("details");
-  d.append(E("summary", "Сверить своё объяснение"), E("p", x.answer));
-  page.append(d);
+  page.append(E("h3","Разбор"),E("p",x.answer));
   if (todo.length && !state.reading)
     page.append(B("Продолжить практику →", () => launch(todo[0]), "cta"));
-  const destination = next ? moduleBy(next) : null;
+  const following=block && career.blocks[career.blocks.indexOf(block)+1];
+  const destination = next ? moduleBy(next) : following ? blockModules(following)[0] : null;
+  if(block && !next && following) page.append(B("Программа и экзамен блока",returnToOutline,"back"));
   if (destination)
     page.append(E("p", "Дальше · " + destination.summary, "upNext"));
   page.append(
     B(
-      next ? "Дальше · " + destination.title + " →" : block ? "К экзамену блока" : "К направлению",
-      () => next ? enterLesson(destination) : returnToOutline(),
+      destination ? "Дальше · " + destination.title + " →" : block ? "К экзамену блока" : "К направлению",
+      () => destination ? enterLesson(destination) : returnToOutline(),
       todo.length && !state.reading ? "back" : "cta",
     ),
   );
@@ -384,34 +395,25 @@ function recap(page, m, a, g) {
 function lessonBody(root, m) {
   const x = m.example;
   const intro = prediction(m.intro);
-  const quiz = intro.querySelector(".quiz");
-  const key = "prediction:" + m.id;
-  const options = quiz.querySelectorAll("button");
-  const old = draftStore.getItem(key);
-  if (old !== null) options[Number(old)]?.click();
-  options.forEach((b,i) => b.addEventListener("click", () => draftStore.setItem(key,String(i))));
-  const fold = (label,...children) => {
-    const d = E("details");
-    d.append(E("summary",label),...children);
-    return d;
+  const terms=[...intro.querySelectorAll(".concept")];
+  const reasoning=intro.querySelector(".reasoning");
+  reasoning.remove();
+  for(const term of terms)term.remove();
+  const deps=session?[]:missing(m);
+  const section=(title,...nodes)=>{
+    const part=E("section","","lessonSectionBlock");
+    part.append(E("h3",title),...nodes);
+    return part;
   };
-  const terms = [...intro.querySelectorAll("details")];
-  intro.querySelector("h3")?.remove();
-  quiz.remove();
-  for (const d of terms) d.remove();
-  const deps = session ? [] : missing(m);
-  if (deps.length) {
-    root.append(fold("Пригодятся темы · " + deps.length, ...deps.map(pre =>
-      B(trackFor(pre).name + " / " + pre.title + " →", () => learn(pre), "topicLink"))));
-  }
+  const course=trackFor(m);
+  if(course.ids[0]===m.id) root.append(trackGuide(course,true));
   intro.querySelector("p").classList.add("goal");
-  const b=careerBlock(m);
-  const brief=b && draftStore.getItem("format:"+blockKey(career,b))==="brief";
-  if(brief) {
-    root.append(E("p",m.summary,"goal"),fold("Вводный пример",intro));
-  } else root.append(intro);
-  if(terms.length) root.append(fold("Словарь урока",...terms));
-  if(m.id === "76" && !brief) root.append(traceTicket());
+  root.append(intro);
+  if(m.id==="32") root.append(section("Зачем ставить Nginx перед приложением",E("p","Nginx принимает запрос клиента и может ответить файлом или передать запрос дальше, например в Go-сервис. Во втором случае он работает как обратный прокси. Если запрос напрямую проходит, а через Nginx возвращает 404, сравни путь, который отправил клиент, с путём, который увидел обработчик.")));
+  if(m.id==="59") root.append(section("Зачем нужен Kubernetes",E("p","Когда копий сервиса несколько, приходится заменять упавшие экземпляры и обновлять их по очереди. В Kubernetes ты описываешь желаемое состояние. Pod объединяет один или несколько контейнеров, Deployment управляет развёртыванием и заменой копий, Service даёт им общий адрес. Начни с описания в YAML.")));
+  if(m.id==="72") root.append(section("Что меняется в кластере",E("p","Здесь kind запускает локальный Kubernetes в Docker. Принятый манифест ещё не означает, что приложение отвечает. Проверь состояние Pod, события запуска и доступность через Service. Для этой лаборатории используй отдельную учебную виртуальную машину.")));
+  if(m.id==="76") root.append(traceTicket());
+  root.append(reasoning);
   if(m.id === "81") root.append(hostDiagram());
   if(["85","86"].includes(m.id)) root.append(loadExperiment(m.id));
   if(m.id==="102") root.append(queryDemo());
@@ -421,38 +423,38 @@ function lessonBody(root, m) {
   if(m.id==="96") root.append(sagaDemo());
   const parts = m.theory.split("\n\n");
   const example = [E("pre",x.code), E("p",x.why)];
-  if (Number(m.id) <= 16 || ["98","99","100","101"].includes(m.id)) example[0].dataset.commands = "true";
-  if (m.id === "01") {
-    root.append(E("h2","Как записать ответ в файл"), E("pre","$ echo hello > greeting.txt\n$ cat greeting.txt\nhello","transcript"), E("p",parts[0]),
-      fold("Папки и пути",E("p",parts[1]),E("p",parts[2])),
-      fold("Если команда ничего не вывела",E("p",parts[3])),
-      fold(x.name,...example));
+  if (Number(m.id) <= 16 || ["98","99","100","101","104"].includes(m.id)) example[0].dataset.commands = "true";
+  if (m.id==="01") {
+    root.append(...terms, E("h2","Папки и пути"),E("p",parts[1]),E("p",parts[2]),
+      E("h2","Как записать ответ в файл"),E("p",parts[0]),
+      E("pre","$ echo hello > greeting.txt\n$ cat greeting.txt\nhello","transcript"),
+      E("h3","Если команда ничего не вывела"),E("p",parts[3]),E("h2",x.name),...example);
   } else {
-    root.append(E("h2",m.id === "76" ? "Как прочитать функцию" : x.name),
-      E("p",parts[0]),...example);
-    if(parts.length > 1) root.append(E("p",parts[1]));
-    const further=[];
-    for (const [i,paragraph] of parts.slice(2).entries()) {
-      const heading=m.headings?.[i];
-      if(heading) further.push(E("h3",heading,"lessonSection"));
-      further.push(E("p",paragraph));
+    root.append(E("h2",m.id==="76"?"Как прочитать функцию":x.name),E("p",parts[0]));
+    for(let i=0;i<parts.length;i++){
+      if(i>0) {
+        const heading=m.headings?.[i-2];
+        if(heading)root.append(E("h3",heading,"lessonSection"));
+        root.append(E("p",parts[i]));
+      }
+      if(terms[i])root.append(terms[i]);
+      if(i===0) root.append(...example);
     }
-    if (further.length) {
-      if(brief) root.append(fold("Подробный разбор", ...further));
-      else root.append(...further);
-    }
+    root.append(...terms.slice(parts.length));
   }
-  root.append(brief ? fold("Самопроверка",quiz) : quiz,fold(x.question,E("p",x.answer)));
+  root.append(section(x.question,E("p",x.answer)));
   if(m.caseStudy) {
     const c=m.caseStudy;
     const story=E("section","","caseStudy");
     story.append(E("small","СИТУАЦИЯ ИЗ ПРАКТИКИ"),E("h2",c.title),
-      E("p",c.prompt),fold("Показать ход решения", E("p",c.explanation)));
-    root.append(brief ? fold("Разобрать ситуацию",story) : story);
+      E("p",c.prompt),E("p",c.explanation,"explanation"));
+    root.append(story);
   }
   const coach = state.school.coaching[m.id];
-  if(coach) root.append(fold("Ещё пример · " + coach.title, E("p",coach.intro), E("pre",coach.code), E("p",coach.why)));
-  if(m.links.length) root.append(fold("Документация", ...m.links.map(url=>{
+  if(coach) root.append(section(coach.title, E("p",coach.intro), E("pre",coach.code), E("p",coach.why)));
+  if(deps.length) root.append(section("Связанные темы",...deps.map(pre =>
+    B(trackFor(pre).name+" / "+pre.title+" →",()=>learn(pre),"topicLink"))));
+  if(m.links.length) root.append(section("Документация", ...m.links.map(url=>{
     const a=E("a", new URL(url).hostname + " / " + url.split("/").filter(Boolean).pop(),"reference");
     a.href=url;
     a.target="_blank";
@@ -494,3 +496,26 @@ divider.onkeydown = e => {
   const old = Number(divider.getAttribute("aria-valuenow"));
   resizeLesson({ArrowLeft:old-3,ArrowRight:old+3,Home:32,End:63,Enter:45}[e.key]);
 };
+
+const introductions = {
+  go:["Что делает программа","Покупатель выбрал три билета. Серверу нужно посчитать сумму, проверить скидку и вернуть результат. Начнём с одной функции — именованного фрагмента программы, которому можно передать данные и получить ответ. Позже вызовем такую функцию из обработчика запроса."],
+  linux:["Где работает сервис","Программа читает настройки из файлов и пишет сообщения в журнал. На сервере часто доступен только терминал. В нём ты вводишь текст, а оболочка Bash выполняет команды. Для начала выясни, в какой папке ты находишься и что в ней лежит."],
+  data:["Как вернуть заказ после перезапуска","Память процесса исчезнет при остановке. PostgreSQL хранит данные в связанных таблицах на диске. SQL — язык запросов к этим таблицам. Сначала научимся выбирать нужные строки, затем разберёмся, как менять их, когда с одним заказом работают двое."],
+  model:["Какие данные считать допустимыми","Два билета с разными номерами могут указывать на одно кресло. Чтобы заметить ошибку до продажи, сформулируй правило и придумай две строки, которые вместе его нарушают. Так станет понятно, какие поля база должна проверять вместе."],
+  analytics:["Почему цифры расходятся","Один клиент трижды открыл корзину и оформил один заказ. Получилась одна покупка на три открытия или один покупатель из одного? Прежде чем писать SQL, реши, кого считаешь и за какой период."],
+  containers:["Зачем упаковывать приложение","На ноутбуке программа работает, а на сервере ей не хватает библиотеки. В Docker можно собрать образ — шаблон с программой и её зависимостями. Контейнер — запущенный из образа экземпляр с собственным окружением. Начни с одного процесса, затем проверь, что останется от данных после его замены."],
+  algo:["Как выбрать способ хранения","Чтобы найти один заказ, можно просмотреть список целиком или заранее составить указатель по номеру. Второй способ требует памяти, зато экономит время при повторном поиске. Будем считать, как растёт число действий при увеличении входных данных."],
+  web:["Как запрос доходит до кода","Браузер должен найти адрес сервера, установить соединение и запросить страницу. HTTP задаёт правила обмена запросами и ответами. Если страница не открывается, сначала выясни, дошёл ли запрос до приложения."],
+  reliability:["Сколько ждать ответ","Если банк замолчал, каждый ожидающий заказ всё ещё занимает ресурсы сервера. Научимся ограничивать время ожидания и отличать безопасный повтор от риска списать деньги дважды. Здесь пригодятся функции и горутины Go."],
+  design:["Где должно жить правило","Заказы приходят с сайта и из очереди. Если проверку остатка написать только в обработчике сайта, второй путь её обойдёт. Выделим общее правило и проверим его отдельно от сети и базы."],
+  events:["Когда работу можно отложить","Покупатель уже оплатил заказ, а почта временно недоступна. Сообщение о покупке можно оставить у посредника — брокера. Другой процесс заберёт его и отправит чек. Разберём, когда сообщение может прийти повторно и как не превратить это в повторную покупку."],
+  ops:["Что проверять на дежурстве","После обновления сервер отвечает, но у покупателей пустая витрина. Выбери одно действие покупателя и проверь его до и после исправления. Затем разберись, какой сигнал помог бы заметить проблему раньше."],
+  git:["Почему одного сохранения мало","В одном файле ты исправил расчёт цены и начал менять скидки. Выпустить нужно только исправление. Git хранит историю проекта. В индекс ты отбираешь правки, а коммит фиксирует подготовленное состояние. Научимся отделять готовое изменение от черновика."],
+  python:["Когда пригодится FastAPI","Если команда пишет сервисы на Python, FastAPI помогает связать адрес и метод HTTP с функцией и проверить входные данные. Сначала освой вычисления и коллекции самого языка. Для маршрута Go этот раздел можно пропустить."]
+};
+function trackGuide(track,inline=false) {
+  const [title,why]=introductions[track.key] || [track.title,track.description];
+  const box=E("section","",inline?"topicIntro":"guide");
+  box.append(E("h2",title),E("p",why));
+  return box;
+}

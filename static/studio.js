@@ -61,8 +61,8 @@ function picker(entries) {
   return s;
 }
 function box(title, txt) {
-  let d = element("details", "");
-  d.append(element("summary", title), element("pre", txt));
+  let d = element("section", "", "referenceBlock");
+  d.append(element("h3", title), element("pre", txt));
   return d;
 }
 function markCheck(ok) {
@@ -98,15 +98,13 @@ function enrich(r, mode) {
   }
   if (mode === "task") {
     let goal = r.querySelector(".goal");
-    if (m.schema) goal.after(box("Схема и данные стенда", m.schema));
+    const schema = item.inputSchema ?? m.schema;
+    if (schema) goal.after(box(item.inputSchema ? "Исходные таблицы" : "Схема и данные стенда",schema));
     if (item.visual && (!session?.blind || session.passed[item.id]))
       goal.after(
         button("▷　Посмотреть по шагам", () => watch(item.visual), "demo"),
       );
     if (session?.blind && (session.assessment || !session.passed[item.id])) {
-      for (let e of r.querySelectorAll(".note,details"))
-        if (!e.matches(".previousWork") && !e.querySelector("summary")?.textContent.startsWith("Схема"))
-          e.remove();
       if ((session.kind === "Дежурство" || session.assessment) && m.id === "61") {
         goal.after(
           element(
@@ -147,8 +145,7 @@ function enrich(r, mode) {
         .split("\n")
         .filter((line) => line.startsWith("func "))
         .at(-1);
-      const starter = box("Шаблон solution.go", item.starter);
-      goal.after(starter);
+      if(state.reading) goal.after(box("Шаблон solution.go", item.starter));
       if (signature && !item.id.endsWith("-final"))
         goal.after(
           element("pre", signature.replace(/\s*\{$/, ""), "signature"),
@@ -179,7 +176,7 @@ function enrich(r, mode) {
         );
       r.querySelector(".goal").after(d);
     }
-    if (m.go && m.id !== "73")
+    if (m.go && m.id !== "73" && !state.reading)
       r.append(
         box(
           "Как проверить свой код",
@@ -542,13 +539,13 @@ function cases() {
     ),
   );
   for (let [i, [name, problem, extra, review]] of prompts.entries()) {
-    let d = element("details", "", "case"),
+    let d = element("section", "", "case"),
       a = element("textarea", "");
     a.placeholder = "Требования, оценка нагрузки, решение, компромиссы, отказ…";
     a.value = draftStore.getItem("oral-" + i) || "";
     a.oninput = () => draftStore.setItem("oral-" + i, a.value);
     d.append(
-      element("summary", name),
+      element("h3", name),
       element("p", problem),
       a,
       box("Уточнение интервьюера", extra),

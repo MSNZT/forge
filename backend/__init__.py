@@ -28,6 +28,7 @@ for section in (
     "first_sql",
     "storage",
     "storefront",
+    "release_intro",
 ):
     import_module("." + section, __name__)
 for m in modules:

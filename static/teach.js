@@ -6,63 +6,26 @@ function prediction(x) {
     el.textContent = text;
     return el;
   };
-  const wrap = node("div", "", "primer"),
-    box = node("div", "", "quiz"),
-    choices = node("div", "", "choices"),
-    response = node("div", "", "feedback");
-  response.setAttribute("role", "status");
-  wrap.append(
-    node("h2", x.title),
-    node("p", x.story),
-    node("pre", x.example),
-    node("p", x.walk),
-    box,
-  );
-  box.append(
-    node("small", "ПРОВЕРЬ ИДЕЮ"),
-    node("strong", x.prompt),
-    choices,
-    response,
-  );
-  for (const [i, label] of x.options.entries()) {
-    const b = node("button", label);
-    b.type = "button";
-    b.onclick = () => {
-      for (const c of choices.children) {
-        c.className = "";
-        c.setAttribute("aria-pressed", String(c === b));
-      }
-      const ok = i === x.correct;
-      b.className = ok ? "right" : "miss";
-      response.replaceChildren(
-        node("b", ok ? "Верно. " : "Разберём по шагам. "),
-        document.createTextNode(x.why),
-      );
-      if (!ok)
-        response.append(
-          node("div", "Попробуй выбрать ответ ещё раз.", "again"),
-        );
-    };
-    choices.append(b);
+  const wrap=node("div","","primer");
+  wrap.append(node("h2",x.title),node("p",x.story),node("pre",x.example),node("p",x.walk));
+  for (const [name,text] of x.bridges||[]) {
+    const term=node("section","","concept");
+    term.append(node("h3",name),node("p",text));
+    wrap.append(term);
   }
-  if (x.bridges) {
-    wrap.append(node("h3", "Если термин встретился впервые"));
-    for (const [name, text] of x.bridges) {
-      const d = node("details", "");
-      d.append(node("summary", name), node("p", text));
-      wrap.append(d);
-    }
-  }
+  const reasoning=node("section","","reasoning");
+  reasoning.append(node("h3",x.prompt),node("p",x.options[x.correct]+". "+x.why));
+  wrap.append(reasoning);
   return wrap;
 }
 
 // Tokenize text nodes only. Never interpret lesson contents as HTML.
 function colorExamples(root, m) {
   const commands = /^(?:pwd|cd|ls|cat|echo|printf|mkdir|touch|cp|mv|rm|diff|git|curl|docker|kubectl|go|psql|pg_dump|pg_restore|createdb|sqlite3|redis-cli|chmod|chown|ps|tar|find|grep|awk|sed|sort|uniq|sleep|kill|wait|nano|whoami|head|tail|readlink|set|export|bash|sh|id|wc|jq|true|false|test|ss|ip|env|python3?|pip|make|k6)$/;
-  const tokens = /"[^"\n]*"|'[^'\n]*'|\/\/.*|\$[?!\w]+|--?[\w-]+|[\w.]+|>>|&&|\|\||[>|<;]|\s+|./gu;
+  const tokens = /\.\/release|"[^"\n]*"|'[^'\n]*'|\/\/.*|\$[?!\w]+|--?[\w-]+|[\w.]+|>>|&&|\|\||[>|<;]|\s+|./gu;
   function paint(node,line) {
     for(const word of line.match(tokens) || []) {
-      const cls = commands.test(word) ? "command" :
+      const cls = (commands.test(word) || word==="./release") ? "command" :
         /^['"]/.test(word) ? "literal" : /^--?\w/.test(word) ? "flag" :
         /^[|><&;$]/.test(word) ? "operator" :
         /^(func|return|package|import|var|int|string|if|else|for|range|type|struct|select|from|where|join|order|by|group|as|limit|with|distinct|create|table|primary|key|references|update|insert|into|null|not|check|unique|having|count|avg|sum|filter|def|class)$/i.test(word) ? "keyword" :
@@ -75,7 +38,7 @@ function colorExamples(root, m) {
     const primer = !!pre.closest(".primer");
     const transcript = pre.classList.contains("transcript") ||
       (primer && /^(?:student \/lab )?\$ /m.test(raw));
-    const shell = transcript || /^(?:\(?[\w-]+\s+)?(?:docker|kubectl|curl|printf|git|psql|mkdir|cd|cat|ls|echo|go test)\b/m.test(raw) ||
+    const shell = transcript || raw.startsWith("./release ") || /^(?:\(?[\w-]+\s+)?(?:docker|kubectl|curl|printf|git|psql|mkdir|cd|cat|ls|echo|go test)\b/m.test(raw) ||
       commands.test(raw.trim().split(/\s/)[0]) || (+m.id <= 16 && !pre.closest(".primer") && !pre.classList.contains("signature") && !/^(?:CREATE|SELECT|UPDATE|INSERT|DELETE) /i.test(raw));
     const sql = /^(SELECT|WITH|CREATE|INSERT|ALTER|UPDATE|DELETE|EXPLAIN)\b/i.test(raw.trim());
     if(!shell && !sql && !/\b(func|return|SELECT|def|package|select|defer|type)\b/.test(raw)) continue;

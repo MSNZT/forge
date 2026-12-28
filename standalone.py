@@ -35,7 +35,7 @@ js = """
 const courseData=DATA;
 const book=document.createElement('div');book.id='book';document.querySelector("main").append(book);
 const make=(tag,s)=>{let d=document.createElement(tag);d.textContent=s;return d}
-const detail=(label,s,tag='p')=>{let d=make('details','');d.append(make('summary',label),make(tag,s));return d}
+const detail=(label,s,tag='p')=>{let d=make('div','');d.append(make('h3',label),make(tag,s));return d}
 const nav=make('select','');nav.setAttribute('aria-label','Раздел курса');
 courseData.forEach((m,i)=>nav.add(new Option((i+1)+' / '+courseData.length+' · '+m.title,i)));
 const chapter=make('div','');

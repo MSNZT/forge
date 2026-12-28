@@ -142,6 +142,7 @@ requirements = [
     "10 98 102",
     "",
     "102",
+    "", "89",
 ]
 routes = [(name, ids, goal) for _, name, _, goal, ids in tracks]
 
@@ -149,6 +150,8 @@ def apply(modules, tasks):
     by = {int(m["id"]): m for m in modules}
     assert sorted(i for _, ids, _ in routes for i in ids) == sorted(by)
     extra = {
+        105: ["https://www.postgresql.org/docs/15/indexes-partial.html"],
+        104: ["https://sre.google/workbook/canarying-releases/"],
         98: ["https://redis.io/docs/latest/commands/ttl/", "https://redis.io/docs/latest/commands/set/"],
         99: ["https://www.postgresql.org/docs/15/app-pgdump.html", "https://www.postgresql.org/docs/15/app-pgrestore.html"],
         100: ["https://redis.io/docs/latest/commands/type/", "https://www.postgresql.org/docs/15/sql-copy.html"],

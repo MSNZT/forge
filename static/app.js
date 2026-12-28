@@ -159,7 +159,7 @@ function read(mode = "task") {
   workspace(mode);
   const r = $("#read");
   if (r.dataset.mode === "theory" && r.clientHeight) lessonOffsets.set(r.dataset.lesson, {
-    top:r.scrollTop, open:[...r.querySelectorAll("details")].map(el => el.open)
+    top:r.scrollTop
   });
   r.dataset.lesson = moduleNow.id;
   if (mode !== "theory") document.body.classList.remove("reading");
@@ -202,9 +202,9 @@ function read(mode = "task") {
         draftStore.getItem("forge-passed-60-reserve") ||
         draftStore.getItem("forge-code-60-reserve");
       if (prev) {
-        const d = element("details", "", "previousWork");
+        const d = element("section", "", "previousWork");
         d.append(
-          element("summary", "Моё решение предыдущего шага"),
+          element("h3", "Моё решение предыдущего шага"),
           element("pre", prev),
         );
         r.append(d);
@@ -228,24 +228,13 @@ function read(mode = "task") {
           "filetip",
         ),
       );
-    const note = element("details", "", "note");
-    note.append(
-      element("summary", "Как это работает"),
-      element("p", item.note),
-      button("Читать теорию →", () => read("theory")),
-    );
-    r.append(note);
-    for (const [label, body] of [
-      ["Подсказка", item.hint],
-      ["Разбор решения", item.answer],
-    ]) {
-      const d = element("details", "");
+    const blind=session?.blind && (session.assessment || !session.passed[item.id]);
+    if (!blind) {
+      r.append(element("p",item.note,"taskReason"),element("p",item.hint,"taskHint"));
+      const body=item.answer;
+      const d=element("section","","workedAnswer");
+      d.append(element("h3","Разбор решения"),element("pre",body));
       d.append(
-        element("summary", label),
-        element(label === "Подсказка" ? "p" : "pre", body),
-      );
-      if (body === item.answer)
-        d.append(
           button(
             item.file ? "Скопировать код" : "Скопировать команды",
             async (ev) => {
@@ -290,10 +279,6 @@ function read(mode = "task") {
   enrich(r, mode);
   colorExamples(r, moduleNow);
   if (!session) setNextLabel();
-  if (mode === "theory") {
-    const offsets = lessonOffsets.get(moduleNow.id);
-    if (offsets) r.querySelectorAll("details").forEach((el,i) => el.open = !!offsets.open[i]);
-  }
   r.scrollTop = mode === "theory" ? lessonOffsets.get(moduleNow.id)?.top || 0 : 0;
 }
 function result(msg, ok = false) {
@@ -342,6 +327,9 @@ function update() {
     };
     $("#desc").textContent =
       ({
+        89:"PostgreSQL · /lab/migration.sql",
+        90:"PostgreSQL · /lab/migration.sql",
+        105:"PostgreSQL · /lab/migration.sql",
         98:"Redis · redis-cli в терминале",
         99:"PostgreSQL · pg_dump и pg_restore",
         100:"Витрина · HTTP, PostgreSQL и Redis",
@@ -426,6 +414,7 @@ async function select(t, restore = false) {
     fileRevision = "";
     $("#edit").textContent = item.file || "Код";
     $("#source").value = draftStore.getItem(codeKey()) ?? item.starter ?? "";
+    refreshSource(item.file || "");
     $("#saved").textContent = "Черновик";
     $("#editor").hidden = true;
   }
@@ -522,6 +511,7 @@ async function fileRequest(op, expected = fileRevision) {
   fileRevision = data.revision;
   if (op === "load") {
     $("#source").value = data.text;
+    refreshSource();
     draft();
   }
   $("#saved").textContent = "В контейнере";
@@ -530,10 +520,12 @@ $("#edit").onclick = () => showCode(true);
 $("#shell").onclick = () => showCode(false);
 $("#source").oninput = draft;
 $("#source").onkeydown = (e) => {
+  if(e.defaultPrevented || e.target.readOnly)return;
   if (e.key === "Tab" && !e.shiftKey) {
     e.preventDefault();
     const p = e.target;
     p.setRangeText("    ", p.selectionStart, p.selectionEnd, "end");
+    refreshSource();
     draft();
   }
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
@@ -544,6 +536,7 @@ $("#source").onkeydown = (e) => {
 $("#undo").onclick = () => {
   if (!busy && confirm("Заменить черновик исходным шаблоном?")) {
     $("#source").value = item.starter;
+    refreshSource();
     draft();
   }
 };
@@ -557,6 +550,7 @@ async function action(op) {
   const editorOpen = !$("#editor").hidden;
   if (preparing || op === "stop") {
     $("#editor").hidden = true;
+    refreshSource(item.file || "");
     $("#saved").textContent = "Черновик";
   }
   let polling = preparing,

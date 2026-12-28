@@ -35,7 +35,7 @@ window.addEventListener("load", async () => {
     expect(document.querySelectorAll(".roleCard").length === 2, "Профессии");
     for (const role of professions) {
       showRole(role);
-      expect(document.querySelectorAll(".phase").length === role.blocks.length,role.key);
+      expect(!$("#campus details") && document.querySelectorAll(".phase").length === role.blocks.length,role.key);
       for (const block of role.blocks) {
         const ids=[...assessmentIds(block,false),...assessmentIds(block,true)];
         expect(new Set(ids).size === ids.length, "Повтор задачи "+block[0]);
@@ -47,8 +47,8 @@ window.addEventListener("load", async () => {
     for (const m of state.modules) {
       await learn(m);
       expect($("#read").dataset.mode === "theory" && moduleNow === m, m.id);
-      const study = $("#read .caseStudy details");
-      expect(study && !study.open && study.querySelector("p").textContent === m.caseStudy.explanation, "Разбор " + m.id);
+      const study = $("#read .caseStudy .explanation");
+      expect(study && !$("#read details") && study.textContent === m.caseStudy.explanation, "Разбор " + m.id);
       if (m.id === "102") {
         const next = $("#read .queryDemo button");
         for (const n of [4,4,2,6]) {
@@ -107,6 +107,14 @@ window.addEventListener("load", async () => {
       if (m.id === "88") expect($("#start").closest("#welcome"), "Терминал проекта");
       if (m.id === "76") {
         expect($("#source").getBoundingClientRect().height > 0, "Редактор до запуска Docker");
+        const source = $("#source");
+        expect($("#editor samp").textContent.trim().split(/\\s+/).length === source.value.split("\\n").length, "Номера строк");
+        expect($("#editor .syntax-key"), "Подсветка Go");
+        source.setSelectionRange(0,0);
+        source.dispatchEvent(new KeyboardEvent("keydown",{code:"Space",key:" ",ctrlKey:true,cancelable:true}));
+        expect(!$("#codeOptions").hidden && $("#codeOptions li"), "Подсказки Go");
+        source.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}));
+        expect($("#codeOptions").hidden, "Закрытие списка");
         expect($("#start").closest("#draftDock"), "Запуск из черновика");
       }
       if (m.id === "01") {

@@ -10,13 +10,13 @@ const professions = [
       ["Командная разработка","Проведи изменение через ветку и разреши конфликт.",[9,80]],
       ["Проект на Go","Собери программу из нескольких пакетов и поймай ошибку в расчёте скидки.",[88]],
       ["Данные и ошибки Go","Разбери поток ввода, не потеряв данные и причину ошибки.",[34,83,84,35]],
-      ["Алгоритмы для сервиса","Выбери структуру для поиска, очереди и кеша. Обоснуй стоимость.",[42,43,44,45,46,47]],
-      ["Конкурентность","Ограничь число обработчиков, останови их и найди узкое место.",[36,37,69]],
-      ["HTTP от клиента до обработчика","Найди нужный хост, реализуй API и проверь обработчик.",[10,81,38,73]],
-      ["Надёжность сервиса","Ограничь повторы и параллельную нагрузку. Заверши принятые запросы перед выпуском.",[85,86,87]],
       ["Первые запросы и кеш","Собери выборку на SQL, найди клиентов без покупок и прочитай ключи Redis.",[102,103,98]],
+      ["Проектирование БД","Проверь связи и перенеси продажи без потери истории цен.",[89,105,90]],
+      ["Конкурентность","Ограничь число обработчиков, останови их и найди узкое место.",[36,37,69]],
+      ["HTTP от клиента до обработчика","Найди нужный хост, реализуй API и проверь обработчик за Nginx.",[10,81,38,73,32]],
       ["Хранение заказов","Свяжи Go с PostgreSQL, разбери блокировки и обновление кеша.",[11,21,22,39,52,40]],
-      ["Проектирование БД","Проверь связи и перенеси продажи без потери истории цен.",[89,90]],
+      ["Надёжность сервиса","Ограничь повторы и параллельную нагрузку. Заверши принятые запросы перед выпуском.",[85,86,87]],
+      ["Алгоритмы для сервиса","Выбери структуру для поиска, очереди и кеша. Обоснуй стоимость.",[42,43,44,45,46,47]],
       ["Контракты и доступ","Свяжи сервисы по gRPC и проверь права клиента.",[41,70,56,75]],
       ["Обмен событиями","Пройди путь от записи в БД до доставки события и повторной обработки.",[53,54,64,55,65,66]],
       ["Упаковка и выпуск","Собери образ и запусти несколько сервисов с общей конфигурацией.",[12,13,14,82,15]],
@@ -29,6 +29,7 @@ const professions = [
   {
     key:"platform", name:"DevOps для разработчика", result:"Пройди путь от терминала до выпуска в локальный Kubernetes и восстановления сервиса.",
     blocks:[
+      ["Зачем команде DevOps","Узнай, почему после выпуска пропал каталог, и верни магазин в рабочее состояние.",[104]],
       ["Среда Linux","Найди файлы сервиса и восстанови доступ с минимальными правами.",[1,2,3]],
       ["Журналы и резервные копии","Извлеки данные из логов и проверь восстановление.",[4,5,6]],
       ["Процессы и Bash","Разберись с зависшим процессом и обработай сбой команды.",[7,8,17]],
@@ -89,28 +90,23 @@ function showRole(role, index) {
   const active=index ?? (first<0 ? 0 : first);
   campus.append(B("← Все профессии",showProfessions,"back"),
     heading("Экзамены · "+passed+" / "+role.blocks.length,role.name,role.result));
-  const info=E("details","","guide");
-  info.append(E("summary","Как проходить программу"),
-    E("p","С нуля открывай уроки по порядку. Если тема знакома, начни с проверки уровня. По результату увидишь, что повторить. Для зачёта блока реши все задания экзамена в одной серии. Обычная практика и входная проверка не заменяют экзамен."),
-    E("p","Проверки используют задачи курса без подсказок. Зачёты блоков сохраняются в этом браузере. Docker и kind запускай в отдельной учебной виртуальной машине."));
+  const info=E("section","","guide");
+  const go=role.key==="backend";
+  const nextLesson=role.blocks.flatMap(blockModules).find(m=>!m.items.every(done));
+  info.append(E("h2",go?"Что происходит после нажатия «Купить»":"Как доставить изменение до покупателя"),
+    E("p",go?"Бэкенд принимает запрос, проверяет условия покупки и сохраняет заказ. Если последнее место выбрали двое, именно сервер с базой должны решить, кому оно достанется. К этому примеру вернёмся в итоговом проекте.":"DevOps — подход к совместной работе разработки и эксплуатации. Команда договаривается, как проверить изменение, выпустить его, заметить сбой и восстановить сервис. Начнём с магазина, у которого после обновления перестал открываться каталог."),
+    E("p",go?"Начни с функций. Как только расчёт заработает, попробуй найти файл в Linux и сохранить правку в Git. Эти два блока можно проходить параллельно с Go. После первых запросов SQL спроектируй таблицы, затем подключай базу к обработчику.":"Сначала разберись со сбоем на модели в Bash. Затем научись читать журналы Linux и проверять, куда Nginx отправляет запрос. Docker понадобится для упаковки версии, Kubernetes — для управления запущенными копиями. Для вложенного Docker и kind подготовь учебную виртуальную машину."),
+    E("p","Уроки открыты в любом порядке. Экзамен нужен только для зачёта блока. В нём и во входной проверке нет подсказок."));
+  if(nextLesson) info.append(B("К уроку · "+nextLesson.title+" →",()=>learn(nextLesson),"cta"));
   campus.append(info);
   role.blocks.forEach((block,i)=>{
-    const lessons=blockModules(block), key=blockKey(role,block);
+    const lessons=blockModules(block);
     const total=lessons.flatMap(m=>m.items), solved=total.filter(done).length;
-    const next=lessons.find(m=>!m.items.every(done));
-    const box=E("details","","phase"+(i===active?" focus":""));
-    box.open=i===active;
-    const label=E("summary"), desc=E("div");
+    const box=E("section","","phase"+(i===active?" focus":""));
+    const label=E("div","","phaseTitle"), desc=E("div");
     desc.append(E("b",block[0]),E("span",block[1]));
     label.append(E("i",examPassed(role,block)?"✓":String(i+1)),desc,E("em",solved+" / "+total.length));
     const content=E("div","","blockBody");
-    const format=picker([["guided","С нуля"],["brief","Кратко"],["practice","Сразу к задаче"]]);
-    format.setAttribute("aria-label","Подача материала · "+block[0]);
-    format.value=draftStore.getItem("format:"+key)||"guided";
-    format.onchange=()=>draftStore.setItem("format:"+key,format.value);
-    const tools=E("div","","blockActions");
-    tools.append(B(next ? (solved ? "Продолжить" : "Начать блок") : "Повторить",()=>enterLesson(next||lessons[0]),"cta"),format);
-    content.append(tools);
     for(const m of lessons) {
       const row=B("",()=>enterLesson(m),"lessonLink");
       row.append(E("span",m.items.every(done)?"✓":"○"),E("b",m.title),E("em",m.items.filter(done).length+" / "+m.items.length));
@@ -130,10 +126,6 @@ function showRole(role, index) {
 }
 
 function enterLesson(m) {
-  const block=careerBlock(m);
-  if (!block) return learn(m);
-  const mode=draftStore.getItem("format:"+blockKey(career,block));
-  if (mode==="practice") return launch(m.items.find(t=>!done(t))||m.items[0]);
   return learn(m);
 }
 
@@ -193,7 +185,7 @@ const assessmentPairs = {
   79:"lookup freq",80:"review merge",81:"admin probe",82:"env verify",
   83:"subtotal batch",84:"last index",85:"budget fetch",86:"offer limit",87:"health drain",89:"sku line",90:"snapshot split",91:"base daily",92:"first weighted",
   93:"length exchange",94:"snapshot claim",95:"rule decorator",96:"timeout history",97:"lock apply",
-  98:"read once",99:"inventory repair",100:"format missing",101:"body conditional",102:"names latest",103:"receipt revenue"
+  98:"read once",99:"inventory repair",100:"format missing",101:"body conditional",102:"names latest",103:"receipt revenue",104:"inspect restore",105:"guest resale"
 };
 function assessmentIds(block,exam) {
   return blockModules(block).flatMap(m => {

@@ -210,7 +210,7 @@ a:focus-visible {
   border-color: #b7a9fa;
   box-shadow: 0 3px 13px #41259608;
 }
-.phase summary {
+.phase .phaseTitle {
   display: flex;
   align-items: center;
   gap: 20px;
@@ -218,21 +218,20 @@ a:focus-visible {
   border-radius: 13px;
   transition: background 0.15s;
 }
-.phase summary:hover,
 .lessonLink:hover,
 .sheet summary:hover {
   background: #f6f5fd;
 }
-.phase summary > div {
+.phase .phaseTitle > div {
   flex: 1;
 }
-.phase summary b {
+.phase .phaseTitle b {
   font-size: 18px;
   letter-spacing: -0.015em;
   display: block;
   margin-bottom: 3px;
 }
-.phase summary:after {
+.phase .phaseTitle:after {
   float: none;
   color: #827e97;
   font-size: 22px;
@@ -737,17 +736,17 @@ body.preview:not(.portal) article {
   .sectionTitle span {
     font-size: 12px;
   }
-  .phase summary {
+  .phase .phaseTitle {
     padding: 12px 9px;
     gap: 10px;
   }
-  .phase summary b {
+  .phase .phaseTitle b {
     font-size: 16px;
   }
-  .phase summary span {
+  .phase .phaseTitle span {
     font-size: 13px;
   }
-  .phase summary em {
+  .phase .phaseTitle em {
     display: none;
   }
   .phase i {
@@ -1027,7 +1026,7 @@ body:not(.portal) .tabs button,body:not(.portal) footer button { padding:8px 13p
 #campus.program { max-width:900px }
 .program .heading { margin-bottom:16px }
 .program .phase { scroll-margin-top:16px }
-.program .phase summary span { line-height:1.55 }
+.program .phase .phaseTitle span { line-height:1.55 }
 .guide { background:#eeeafa; border-radius:13px; margin-bottom:22px }
 .guide summary { padding:15px 20px; border-radius:13px }
 #campus .guide p { padding:0 20px 14px; margin:0; font-size:15px }
@@ -1047,8 +1046,8 @@ body:not(.portal) .tabs button,body:not(.portal) footer button { padding:8px 13p
 @media(max-width:470px) {
   #bar #brand,body:not(.portal) #bar #brand {font-size:0;gap:0;padding:4px}
   #bar #topics,#bar #professions,#bar header #menu {font-size:12px;padding:10px 6px}
-  .program .phase summary {gap:9px;padding:12px}
-  .program .phase summary span {display:none}
+  .program .phase .phaseTitle {gap:9px;padding:12px}
+  .program .phase .phaseTitle span {display:block}
   #campus .blockActions button {font-size:13px}
 }
 .hostDemo { padding:16px; background:#f3f1fc; border-radius:14px; margin:16px 0 }
@@ -1092,3 +1091,46 @@ body:not(.portal) .tabs button,body:not(.portal) footer button { padding:8px 13p
 #read .queryDemo code { display:block; white-space:pre-wrap; overflow-wrap:anywhere; padding:14px; margin:14px 0; border-radius:10px; background:#1b2036; color:#d5efff; line-height:1.55 }
 #read .queryDemo table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; background:white }
 #read .queryDemo td,#read .queryDemo th { text-align:left; padding:7px 10px; border-bottom:1px solid #e4e0f3; font-size:14px }
+
+/* Exactly the same text metrics for the native editor and its paint layer. */
+#editor .codeSurface { position:relative; flex:1; min-height:0; overflow:hidden; background:#10192b; --rail:3.6rem }
+#editor .codeSurface :is(textarea,pre,samp) {
+  position:absolute; top:0; left:var(--rail); margin:0; border:0; border-radius:0;
+  box-sizing:border-box; width:calc(100% - var(--rail)); max-width:none; height:100%;
+  padding:12px; font:14px/23px ui-monospace,Menlo,Consolas,monospace;
+  letter-spacing:0; font-variant-ligatures:none; tab-size:4; white-space:pre; text-align:left;
+  word-break:normal; overflow-wrap:normal; background:transparent; color:#e4ecfc; overflow:hidden;
+}
+#editor .codeSurface samp { left:0; width:var(--rail); color:#8a9dbb; border-right:1px solid #293852; text-align:right; padding-inline:4px 10px }
+#editor .codeSurface #source { color:transparent; -webkit-text-fill-color:transparent; caret-color:#a1ffe7; overflow:auto; box-shadow:none }
+#editor #source::selection { background:rgba(104,155,255,.4) }
+#editor .codeSurface :is(pre,samp) { pointer-events:none; user-select:none }
+.syntax-key { color:#c6a5ff }.syntax-comment { color:#93a9c1 }.syntax-number { color:#ffc488 }
+.syntax-type { color:#77ddec }.syntax-literal { color:#9de8b3 }.syntax-call { color:#89bfff }.syntax-op { color:#f6a4c0 }
+#codeOptions { list-style:none; position:absolute; left:calc(var(--rail) + 10px); z-index:4; padding:5px; background:#22304a; color:white; border:1px solid #566783; margin:0; border-radius:10px; max-height:95%; overflow:auto; box-shadow:0 6px 24px #0005 }
+#codeOptions li { font:14px/1.5 ui-monospace,monospace; padding:4px 12px; cursor:pointer }
+#codeOptions li:hover,#codeOptions li[aria-selected=true] { background:#435da6; border-radius:5px }
+#codeInfo { color:#bbc8de; background:#192438; padding:7px 12px; font-size:12px }
+@media(forced-colors:active){ #editor .codeSurface pre{visibility:hidden} #editor .codeSurface #source{-webkit-text-fill-color:CanvasText;color:CanvasText} }
+
+/* The page reads from top to bottom, including narrow windows. */
+#campus .guide {padding:19px 0 4px; background:#f0effb; margin:16px 0 24px}
+#campus .guide h2 {margin:0 20px 10px;font-size:21px}
+#campus .guide .cta {margin:0 20px 16px; max-width:calc(100% - 40px); white-space:normal}
+#campus .phase .phaseTitle span {display:block;line-height:1.55}
+#campus .phase .phaseTitle > div {min-width:0;overflow-wrap:anywhere}
+#campus .phase .bankTask {white-space:normal;text-align:left;padding:10px 18px}
+#campus .resumeCard .back {margin:6px 0;padding:12px}
+#read .lessonSectionBlock,#read .workedAnswer {border-top:1px solid #e6e5ef;padding:18px 0 0;margin-top:24px}
+#read .concept,#read .reasoning,#read .topicIntro {margin:20px 0;padding:4px 0 4px 16px;border-left:3px solid #8a75dd}
+#read .reasoning {border-color:#349681}
+#read :is(.reasoning,.concept,.lessonSectionBlock,.topicIntro,.workedAnswer) :is(h2,h3) {font-size:18px;line-height:1.4;margin:0 0 7px}
+#read :is(.reasoning,.concept,.topicIntro) p {margin:0;line-height:1.65}
+#read .workedAnswer pre {max-width:100%; overflow:auto}
+#read .taskHint {color:#51468f}
+#read .topicLink {display:block;padding:10px 14px;text-align:left;white-space:normal}
+@media(min-width:760px){
+  .program .blockBody {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px}
+  .program .blockActions {grid-column:1/-1}
+  .program .lessonLink {min-width:0;white-space:normal;overflow-wrap:anywhere}
+}
