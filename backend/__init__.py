@@ -20,6 +20,7 @@ for section in (
     "kubernetes",
     "quality",
     "incidents",
+    "foundation",
 ):
     import_module("." + section, __name__)
 for m in modules:

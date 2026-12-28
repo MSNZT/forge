@@ -1,0 +1,113 @@
+"""Small work situations using real Git, local HTTP and the Compose parser."""
+from .spec import module, task, write
+
+module(80, "Git", "Две ветки, один файл",
+       "Разреши конфликт и сохрани намерения обеих сторон.",
+       """В main увеличили число обработчиков. Ветка feature меняет ту же строку, чтобы включить журналирование. Git видит два разных текста. Какой результат нужен сервису, знаешь только ты.
+
+Сначала сравни ветки. После неудачного слияния git status покажет конфликт, а git show :2:app.conf и git show :3:app.conf — версии текущей и входящей веток. Собери итоговый файл, убери маркеры, выполни git add app.conf и проверь git diff --cached. Команда git commit завершит слияние.
+
+Если сомневаешься в решении, git merge --abort отменит незавершённое слияние. Начинай с чистым рабочим деревом, чтобы не рисковать своими незаписанными правками.""",
+       ("git log --oneline --graph --all\ngit diff main...feature -- app.conf",
+        "Три точки сравнивают общего предка с feature. Так видно, что добавил автор ветки."),
+       "Почему нельзя просто взять файл целиком из feature?",
+       "В нём нет изменения количества обработчиков из main.", "linux",
+       """git init -q -b main
+git config user.name Student
+git config user.email student@example.test
+echo 'workers=1 log=off' > app.conf
+git add app.conf && git commit -qm base
+git switch -qc feature
+echo 'workers=1 log=on' > app.conf && git commit -qam logging
+git switch -q main
+echo 'workers=4 log=off' > app.conf && git commit -qam capacity
+git tag before""")
+conflict = "git merge --no-edit feature || test -f .git/MERGE_HEAD"
+task("base","Общий предок","Запиши полный хеш общего предка main и feature в файл base.id.",
+     "Здесь две ветки расходятся после одного коммита.","Посмотри git merge-base.",
+     "git merge-base main feature > base.id",'test "$(cat base.id)" = "$(git merge-base before feature)"')
+task("review","Изменения коллеги","Запиши в incoming только содержимое app.conf из feature. Останься в main и не меняй рабочий файл.",
+     "Git умеет читать файл в другой ревизии без переключения веток.","Укажи ветку и путь через двоеточие.",
+     "git show feature:app.conf > incoming",
+     'test "$(git branch --show-current)" = main && git diff --quiet before -- app.conf && git show feature:app.conf | cmp - incoming')
+task("abort","Отмена незавершённого слияния","В репозитории конфликт. Отмени слияние и верни чистую main без нового коммита.",
+     "Не удаляй каталог .git, в нём хранится история.","У merge есть параметр --abort.",
+     "git merge --abort",
+     'test "$(git branch --show-current)" = main && test ! -f .git/MERGE_HEAD && test "$(git rev-parse HEAD)" = "$(git rev-parse before)" && test -z "$(git status --porcelain)"',conflict)
+task("merge","Сохранить обе правки","Заверши начатое слияние feature в main. В app.conf должна остаться одна строка workers=4 log=on. Создай коммит слияния и оставь чистое дерево.",
+     "У коммита слияния здесь два родителя.","Исправь файл, добавь в индекс, затем создай коммит.",
+     "echo 'workers=4 log=on' > app.conf\ngit add app.conf\ngit commit -m combine",
+     """test "$(git branch --show-current)" = main && test -z "$(git status --porcelain)" &&
+test "$(git show -s --format=%P HEAD)" = "$(git rev-parse before) $(git rev-parse feature)" &&
+test "$(git show HEAD:app.conf)" = 'workers=4 log=on'""",conflict)
+
+module(81, "Сети", "Куда попал запрос",
+       "Различай адрес, порт, имя сайта и ответ приложения.",
+       """На одном адресе работают два сайта. Балансировщик видит IP и порт, а HTTP-сервер выбирает сайт по заголовку Host. Поэтому даже успешное подключение к нужному адресу не гарантирует, что ты попал в нужное приложение.
+
+На стенде есть два виртуальных узла, api.test и admin.test. Оба слушают 127.0.0.1:8080. Вызов curl --resolve задаёт адрес для конкретной пары имени и порта на один запуск. Имя в URL сохраняется, и сервер увидит правильный Host.
+
+HTTP 404 означает, что сервер ответил и не нашёл ресурс. HTTP 503 означает, что сервис сейчас недоступен. Если порт закрыт, до HTTP дело вообще не дойдёт. Различай код выхода curl и код HTTP.""",
+       ("curl -i --resolve api.test:8080:127.0.0.1 http://api.test:8080/health",
+        "Ключ -i показывает заголовки вместе с телом. Сравни с запросом по IP без имени."),
+       "У сервиса 503. Есть ли смысл начинать с поиска закрытого порта?",
+       "Сервер уже ответил по HTTP. Уточни, кто вернул 503 и какие зависимости ему нужны.", "linux",
+       write("sites.py",'''from http.server import BaseHTTPRequestHandler, HTTPServer
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        site = self.headers.get("Host", "").split(":")[0]
+        code, body = {
+          ("api.test","/health"):(200,"ready"),
+          ("api.test","/orders"):(503,"busy"),
+          ("admin.test","/health"):(200,"admin-ready"),
+        }.get((site,self.path),(404,"missing"))
+        print(site, self.path, code, flush=True)
+        self.send_response(code)
+        self.send_header("X-Site", site)
+        self.end_headers()
+        self.wfile.write((body+"\\n").encode())
+HTTPServer(("127.0.0.1",8080), Handler).serve_forever()''')+"""
+nohup python3 sites.py </dev/null >http.log 2>&1 &
+for n in {1..40}; do curl -sS http://127.0.0.1:8080/startup >/dev/null && break; sleep .1; done
+curl -sS http://127.0.0.1:8080/startup >/dev/null""")
+for slug,title,site,path,target,opts,expected in [
+    ("api","Проверка API","api","health","api.txt","-sS","ready"),
+    ("admin","Соседний сайт","admin","health","admin.txt","-sS","admin-ready"),
+    ("status","Отказ приложения","api","orders","code","-sS -o /dev/null -w '%{http_code}'","503")]:
+    goal="только код HTTP" if slug=="status" else "только тело ответа"
+    task(slug,title,f"Запроси http://{site}.test:8080/{path}. Запиши {goal} в {target}. Адрес стенда — 127.0.0.1.",
+         "Имя сайта нужно передать в Host.","Используй --resolve. Код ответа доступен через -w '%{http_code}'.",
+         f"curl {opts} --resolve {site}.test:8080:127.0.0.1 http://{site}.test:8080/{path} > {target}",
+         f"""test "$(cat {target})" = '{expected}' && grep -Fxq '{site}.test /{path} {200 if path=="health" else 503}' http.log""")
+task("probe","Проверка перед выпуском","Создай probe.sh для запуска bash probe.sh URL. Возвращай 0 только при HTTP 200, включая проверку обоих сайтов. При 404, 503 и невозможности подключения верни ненулевой код. Имена разрешай локально в 127.0.0.1.",
+     "Скрипт будет вызван с разными адресами.","curl принимает несколько --resolve. Сравни код из -w с 200.",
+     write("probe.sh", '''status=$(curl -sS --max-time 2 --resolve api.test:8080:127.0.0.1 --resolve admin.test:8080:127.0.0.1 -o /dev/null -w '%{http_code}' "$1") || exit 1
+test "$status" = 200'''),
+     """test -s probe.sh && bash probe.sh http://api.test:8080/health &&
+bash probe.sh http://admin.test:8080/health && ! bash probe.sh http://api.test:8080/orders &&
+! bash probe.sh http://admin.test:8080/missing && ! bash probe.sh http://127.0.0.1:8081/health""")
+
+module(82,"Docker","YAML для Compose","Прочитай конфигурацию сервиса и проверь её до запуска.",
+       """В YAML отступы показывают, кому принадлежит настройка. Под services идут имена сервисов. Под каждым именем лежат его параметры. Для отступов используй пробелы. Два ключа на одной глубине относятся к одному уровню.
+
+Словарь связывает имя со значением. Список задаёт последовательность. В примере environment — словарь, а command — список из программы и аргумента. Значения вроде «true» бери в кавычки, когда приложению нужна строка.
+
+Вспомогательный сервис с profiles: [debug] включается через docker compose --profile debug up -d. Для запрета записи в корневую файловую систему задай read_only: true.
+
+Проверь итог через docker compose config. Compose сначала подставляет переменные из окружения и .env. Для обязательного значения можно написать ${TAG:?задай TAG}. Не публикуй вывод с настоящими секретами.""",
+       ('services:\n  api:\n    image: busybox:1.36\n    command: ["sleep", "60"]\n    environment:\n      DEBUG: "false"',
+        "DEBUG относится к api. Если сдвинуть environment на уровень api, Compose воспримет его как имя второго сервиса."),
+       "Гарантирует ли корректный YAML запуск приложения?",
+       "Нет. Нужно проверить схему Compose, доступность образа и фактическую работу процесса.",
+       "docker", write("compose.yaml","services:\n  api:\n    image: busybox:1.36\n    command: [sleep, '60']"))
+for slug,title,goal,extra,check in [
+    ("env","Строка или флаг","Передай api строковую переменную DEBUG со значением false.",'    environment:\n      DEBUG: "false"',"""docker compose config --format json | tr -d '[:space:]' | grep -Fq '"DEBUG":"false"' """),
+    ("service","Профиль отладки","Добавь worker с образом busybox:1.36 и командой sleep 120 только в профиль debug. Запусти оба сервиса.",'  worker:\n    profiles: [debug]\n    image: busybox:1.36\n    command: ["sleep", "120"]',"""test "$(docker compose config --services)" = api && docker compose --profile debug config --services | grep -qx worker && test "$(docker inspect -f '{{.Config.Image}} {{.Path}} {{join .Args " "}}' "$(docker compose --profile debug ps -q worker)")" = 'busybox:1.36 sleep 120' && test -n "$(docker compose ps -q api)" """),
+    ("readonly","Файлы образа","Сделай корневую файловую систему api доступной только для чтения. Запусти сервис.",'    read_only: true',"""test "$(docker inspect -f '{{.HostConfig.ReadonlyRootfs}}' "$(docker compose ps -q api)")" = true"""),
+    ("verify","Версия по умолчанию","Вынеси тег образа api в переменную TAG. При отсутствии TAG используй 1.36. Не запускай контейнер.",'    image: busybox:${TAG:-1.36}',"""test "$(TAG=1.35 docker compose config --images)" = busybox:1.35 && test "$(TAG= docker compose config --images)" = busybox:1.36""")]:
+    config = "services:\n  api:\n" + ("" if slug=="verify" else "    image: busybox:1.36\n") + '    command: ["sleep", "60"]\n' + extra
+    task(slug,title,goal+" Измени compose.yaml и сохрани команду api.",
+         "Для отступов используй только пробелы.",
+         {"env":"Добавь environment под api.","service":"У worker укажи profiles: [debug]. Активируй профиль через --profile debug.","readonly":"Параметр read_only принимает логическое значение.","verify":"Синтаксис значения по умолчанию — ${TAG:-1.36}."}[slug],
+         write("compose.yaml",config)+("\ndocker compose up -d" if slug=="readonly" else "\ndocker compose --profile debug up -d" if slug=="service" else ""),
+         "docker compose config -q && docker compose config --services | grep -qx api && docker compose config --format json | tr -d '[:space:]' | grep -Fq '\"command\":[\"sleep\",\"60\"]' && "+check)

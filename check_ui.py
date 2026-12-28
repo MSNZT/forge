@@ -31,6 +31,18 @@ window.addEventListener("load", async () => {
   try {
     expect(!document.querySelector("#myCourse"), "Лишняя вкладка");
     expect(document.querySelectorAll(".trackCard").length === tracks.length, "Каталог");
+    $("#professions").click();
+    expect(document.querySelectorAll(".roleCard").length === 2, "Профессии");
+    for (const role of professions) {
+      showRole(role);
+      expect(document.querySelectorAll(".phase").length === role.blocks.length,role.key);
+      for (const block of role.blocks) {
+        const ids=[...assessmentIds(block,false),...assessmentIds(block,true)];
+        expect(new Set(ids).size === ids.length, "Повтор задачи "+block[0]);
+        for (const id of ids) expect(byID(id) && blockModules(block).includes(locate(byID(id))), id);
+      }
+    }
+    catalog();
     const consoleNode = $(".console");
     for (const m of state.modules) {
       await learn(m);

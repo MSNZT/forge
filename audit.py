@@ -109,7 +109,7 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
 
     async def test_commands(self):
         for uid, t in tasks.items():
-            if int(uid[:2]) < 64:
+            if int(uid[:2]) < 64 or t["engine"]:
                 continue
             with (
                 self.subTest(uid=uid),

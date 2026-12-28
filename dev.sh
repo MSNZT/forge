@@ -16,7 +16,7 @@ case "$mode" in
  check)
   bash dev.sh audit
   "$PY" check_ui.py
-  FORGE_MODULES=01,76 exec bash dev.sh test ;;
+  FORGE_MODULES=01,76,80,81 exec bash dev.sh test ;;
  audit) "$PY" build_images.py --check; exec "$PY" -m unittest audit test_sessions test_launch ;;
  smoke|test)
   if [[ $mode == smoke ]]; then export FORGE_SMOKE=1; fi

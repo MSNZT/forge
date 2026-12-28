@@ -53,7 +53,7 @@ requirements = [
     "1",
     "12",
     "12 10",
-    "13 14",
+    "13 14 82",
     "7 10",
     "7 4",
     "13 14",
@@ -118,12 +118,15 @@ requirements = [
     "76",
     "77",
     "78",
+    "9",
+    "10",
+    "12",
 ]
 routes = [(name, ids, goal) for _, name, _, goal, ids in tracks]
 
 def apply(modules, tasks):
     by = {int(m["id"]): m for m in modules}
-    assert sorted(i for _, ids, _ in routes for i in ids) == list(range(1, 80))
+    assert sorted(i for _, ids, _ in routes for i in ids) == sorted(by)
     extra = {
         64: [
             "https://kafka.apache.org/39/quickstart/",

@@ -69,6 +69,8 @@ function markCheck(ok) {
   if (!session) return;
   session.attempts++;
   if (ok) session.passed[item.id] = true;
+  if (session.assessment?.exam && session.ids.every(id=>session.passed[id]))
+    draftStore.setItem("exam:"+session.assessment.key,"passed");
   storeRound();
 }
 function clock() {
@@ -101,11 +103,11 @@ function enrich(r, mode) {
       goal.after(
         button("▷　Посмотреть по шагам", () => watch(item.visual), "demo"),
       );
-    if (session?.blind && !session.passed[item.id]) {
+    if (session?.blind && (session.assessment || !session.passed[item.id])) {
       for (let e of r.querySelectorAll(".note,details"))
-        if (!e.querySelector("summary")?.textContent.startsWith("Схема"))
+        if (!e.matches(".previousWork") && !e.querySelector("summary")?.textContent.startsWith("Схема"))
           e.remove();
-      if (session.kind === "Дежурство" && m.id === "61") {
+      if ((session.kind === "Дежурство" || session.assessment) && m.id === "61") {
         goal.after(
           element(
             "p",
@@ -236,6 +238,7 @@ function summary() {
       Math.floor((Date.now() - session.start) / 1000) +
       " с. Выбери задачу, чтобы вернуться к ней.",
   );
+  if(session.assessment) blockReport();
   for (let [pos, id] of session.ids.entries())
     panel.append(
       button(
@@ -247,6 +250,7 @@ function summary() {
         "line",
       ),
     );
+  if (session.assessment) return;
   panel.append(
     button(
       "Завершить и удалить черновики серии",

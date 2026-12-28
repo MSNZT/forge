@@ -1018,3 +1018,40 @@ body:not(.portal) .tabs button,body:not(.portal) footer button { padding:8px 13p
   #read { padding:14px }
   #source { font-size:14px; padding:10px }
 }
+
+.roleCards { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr)); gap:18px }
+#campus .roleCard { padding:clamp(22px,3vw,36px); border:1px solid #dcd7f7; border-radius:20px; text-align:left; background:linear-gradient(125deg,#fff,#eeeaff); display:flex; flex-direction:column; align-items:start }
+#campus .roleCard + .roleCard { background:linear-gradient(125deg,#fff,#e1f3f5); border-color:#cfe4eb }
+#campus .roleCard:hover { border-color:#8e7ce8; box-shadow:0 6px 21px #3b2e6810 }
+.roleCard b { margin-top:auto; color:#5138bb }
+#campus.program { max-width:900px }
+.program .heading { margin-bottom:16px }
+.program .phase { scroll-margin-top:16px }
+.program .phase summary span { line-height:1.55 }
+.guide { background:#eeeafa; border-radius:13px; margin-bottom:22px }
+.guide summary { padding:15px 20px; border-radius:13px }
+#campus .guide p { padding:0 20px 14px; margin:0; font-size:15px }
+.blockBody { padding:0 14px 12px }
+.blockActions { display:flex; align-items:center; gap:9px; flex-wrap:wrap; padding:12px 6px }
+.blockActions select { padding:11px; font:inherit; border:1px solid var(--line); background:white; border-radius:10px; color:var(--ink) }
+#campus .blockActions button { background:#efedff; color:#4c39ad; padding:11px 15px; font-size:15px }
+#campus .blockActions button.cta { background:#5840c4; color:white }
+#campus .blockActions button:hover { background:#422e9e; color:white }
+.program .lessonLink { border-top:1px solid var(--line); border-radius:0 }
+.program .lessonLink:hover { border-radius:10px }
+@media(max-width:860px) {
+  body:not(.portal) #bar #topics {display:none}
+  #bar .wrap {gap:4px}
+  #bar #brand {margin-right:0}
+}
+@media(max-width:470px) {
+  #bar #brand,body:not(.portal) #bar #brand {font-size:0;gap:0;padding:4px}
+  #bar #topics,#bar #professions,#bar header #menu {font-size:12px;padding:10px 6px}
+  .program .phase summary {gap:9px;padding:12px}
+  .program .phase summary span {display:none}
+  #campus .blockActions button {font-size:13px}
+}
+.hostDemo { padding:16px; background:#f3f1fc; border-radius:14px; margin:16px 0 }
+.hostDemo b,.hostDemo output { display:block; line-height:1.55 }
+.hostDemo select { font:inherit; border:1px solid #d5d0e8; border-radius:8px; padding:8px; color:var(--ink); background:white; margin:10px 6px 0 0 }
+#read .hostDemo pre { margin:12px 0; background:#1b2036; color:#d5efff; white-space:pre-wrap }

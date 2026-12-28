@@ -25,6 +25,7 @@ function openPage(kind) {
   campus.className = "wrap " + kind;
   campus.replaceChildren();
   window.scrollTo(0, 0);
+  $("#professions").classList.remove("current");
   $("#topics").classList.add("current");
   closeDrawer();
 }
@@ -32,8 +33,10 @@ function workspace(mode) {
   document.body.classList.remove("portal");
   closeDrawer();
   $("#topics").classList.remove("current");
+  $("#professions").classList.toggle("current",!!careerBlock(moduleNow));
   if (!session) {
     draftStore.setItem("campusLab", scope);
+    draftStore.setItem("career:"+item.id,careerBlock(moduleNow) ? career.key : "");
     remember(moduleNow, mode === "theory" ? 1 : mode === "recap" ? 3 : 2);
   }
   requestAnimationFrame(() => {
@@ -83,8 +86,14 @@ function bootCampus(data) {
     if (ev.key === "Escape") closeDrawer();
   });
   $("#brand").onclick = $("#topics").onclick = () => catalog();
+  $("#professions").onclick = () => {
+    const b=moduleNow && careerBlock(moduleNow);
+    if (b && !document.body.classList.contains("portal")) return showRole(career,career.blocks.indexOf(b));
+    showProfessions();
+  };
   const resume = byID(data.current || session?.ids[session.pos]);
   if (resume) {
+    career=roleBy(session?.assessment?.role || draftStore.getItem("career:"+resume.id)) || null;
     useBank(resume);
     select(resume, !!data.current);
   } else catalog();
@@ -107,6 +116,7 @@ function lessonLink(m, key, ok, active = false) {
 }
 const moduleByItems = id => moduleBy(id).items;
 function catalog(key) {
+  career=null;
   openPage("tracks");
   const g = tracks.find((t) => t.key === key);
   if (!g) {
@@ -183,7 +193,12 @@ function catalog(key) {
         E("h1",current ? current.title : lesson.title),
         E("p",current ? lesson.title : lesson.summary),
         B(active ? "Вернуться в лабораторию →" : selected ? "Продолжить →" : "Начать урок →",
-          () => active ? read($("#read").dataset.mode || "task") : focusTask ? launch(focusTask) : learn(lesson), "cta"));
+          () => {
+            const target=current || lesson.items.find(t=>!done(t));
+            career=roleBy(session?.assessment?.role || draftStore.getItem("career:"+target?.id)) || null;
+            if(active) return read($("#read").dataset.mode || "task");
+            return focusTask ? launch(focusTask) : enterLesson(lesson);
+          }, "cta"));
       const art = E("img");
       art.src = "/static/workshop.svg";
       art.alt = "";
@@ -317,7 +332,9 @@ async function learn(m, step=0) {
 function recap(page, m, a, g) {
   const todo = a.filter((t) => !done(t)),
     x = state.school.coaching[m.id] || m.example;
-  const next = g.ids[g.ids.indexOf(m.id) + 1];
+  const block=careerBlock(m);
+  const sequence=block ? blockModules(block).map(x=>x.id) : g.ids;
+  const next=sequence[sequence.indexOf(m.id)+1];
   page.append(
     E(
       "h2",
@@ -356,8 +373,8 @@ function recap(page, m, a, g) {
     page.append(E("p", "Дальше · " + destination.summary, "upNext"));
   page.append(
     B(
-      next ? "Дальше · " + destination.title + " →" : "К направлению",
-      () => (next ? learn(destination, 0) : catalog(g.key)),
+      next ? "Дальше · " + destination.title + " →" : block ? "К экзамену блока" : "К направлению",
+      () => next ? enterLesson(destination) : returnToOutline(),
       todo.length && !state.reading ? "back" : "cta",
     ),
   );
@@ -388,8 +405,13 @@ function lessonBody(root, m) {
       B(trackFor(pre).name + " / " + pre.title + " →", () => learn(pre), "topicLink"))));
   }
   intro.querySelector("p").classList.add("goal");
-  root.append(intro);
-  if(m.id === "76") root.append(traceTicket());
+  const b=careerBlock(m);
+  const brief=b && draftStore.getItem("format:"+blockKey(career,b))==="brief";
+  if(brief) {
+    root.append(E("p",m.summary,"goal"),fold("Вводный пример",intro));
+  } else root.append(intro);
+  if(m.id === "76" && !brief) root.append(traceTicket());
+  if(m.id === "81") root.append(hostDiagram());
   const parts = m.theory.split("\n\n");
   const example = [E("pre",x.code), E("p",x.why)];
   if (Number(m.id) <= 16) example[0].dataset.commands = "true";
@@ -405,7 +427,7 @@ function lessonBody(root, m) {
     if(parts.length > 2) root.append(fold("Подробнее · " + m.title,
       ...parts.slice(2).map(p=>E("p",p))));
   }
-  root.append(quiz,fold(x.question,E("p",x.answer)));
+  root.append(brief ? fold("Самопроверка",quiz) : quiz,fold(x.question,E("p",x.answer)));
   const coach = state.school.coaching[m.id];
   if(coach) root.append(fold("Ещё пример · " + coach.title, E("p",coach.intro), E("pre",coach.code), E("p",coach.why)));
   if(terms.length) root.append(fold("Словарь урока",...terms));

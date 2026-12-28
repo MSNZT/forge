@@ -1,0 +1,217 @@
+"use strict";
+
+// Blocks reference canonical lessons. A task has the same ID across both paths.
+const professions = [
+  {
+    key:"backend", name:"Go-бэкенд", result:"Собери API бронирования и проверь, что два клиента не купят последнее место.",
+    blocks:[
+      ["Язык Go","Посчитай стоимость заказа, обработай скидку и сгруппируй позиции.",[76,77,78,79]],
+      ["Рабочая среда","Найди данные в журнале, проверь права и автоматизируй обработку.",[1,2,3,4,5,6,7,8]],
+      ["Командная разработка","Проведи изменение через ветку и разреши конфликт.",[9,80]],
+      ["Данные и ошибки Go","Разбери поток ввода, не потеряв данные и причину ошибки.",[34,35]],
+      ["Алгоритмы для сервиса","Выбери структуру для поиска, очереди и кеша. Обоснуй стоимость.",[42,43,44,45,46,47]],
+      ["Конкурентность","Ограничь число обработчиков, останови их и найди узкое место.",[36,37,69]],
+      ["HTTP от клиента до обработчика","Найди нужный хост, реализуй API и проверь обработчик.",[10,81,38,73]],
+      ["Хранение заказов","Свяжи Go с PostgreSQL, разбери блокировки и обновление кеша.",[11,21,22,39,52,40]],
+      ["Контракты и доступ","Свяжи сервисы по gRPC и проверь права клиента.",[41,70,56,75]],
+      ["Обмен событиями","Пройди путь от записи в БД до доставки события и повторной обработки.",[53,54,64,55,65,66]],
+      ["Упаковка и выпуск","Собери образ и запусти несколько сервисов с общей конфигурацией.",[12,13,14,82,15]],
+      ["Наблюдаемость","От запроса с высокой задержкой доберись до конкретного участка кода.",[57,67,71,58,68]],
+      ["Проект · бронирование","Прими заказ один раз даже при повторах и конкурирующих запросах.",[60]]
+    ]
+  },
+  {
+    key:"platform", name:"DevOps для разработчика", result:"Пройди путь от терминала до выпуска в локальный Kubernetes и восстановления сервиса.",
+    blocks:[
+      ["Среда Linux","Найди файлы сервиса и восстанови доступ с минимальными правами.",[1,2,3]],
+      ["Журналы и резервные копии","Извлеки данные из логов и проверь восстановление.",[4,5,6]],
+      ["Процессы и Bash","Разберись с зависшим процессом и обработай сбой команды.",[7,8,17]],
+      ["Изменения в Git","Собери коммит, разреши конфликт и отмени ошибочную правку.",[9,80]],
+      ["Сеть и прокси","Отличи недоступный порт от ошибки маршрута в Nginx.",[10,81,32]],
+      ["Образы и данные","Подготовь образ и сохрани состояние при замене контейнера.",[12,13,14]],
+      ["YAML и Compose","Проверь итоговую конфигурацию и разверни группу сервисов.",[82,15,18,63]],
+      ["Выпуск и откат","Останови конвейер при ошибке и переключи версию без потери данных.",[31,62]],
+      ["Kubernetes","Проверь манифесты и восстанови выпуск в локальном кластере kind.",[59,72]],
+      ["Метрики и трассировка","Найди причину замедления по метрикам и трассе запроса.",[57,67,71]],
+      ["Практикум · дежурство","Локализуй поломку, восстанови ответ API и проверь результат.",[16,61]]
+    ]
+  }
+];
+const blockModules = block => block[2].map(n=>moduleBy(String(n).padStart(2,"0")));
+const blockKey = (role,block) => role.key + "-" + block[2][0];
+const examPassed = (role,block) => draftStore.getItem("exam:"+blockKey(role,block)) === "passed";
+const roleBy = key => professions.find(p=>p.key===key);
+let career = null;
+
+function careerBlock(m) {
+  return career?.blocks.find(b=>b[2].includes(Number(m.id)));
+}
+
+function returnToOutline() {
+  const block=careerBlock(moduleNow);
+  if(block) showRole(career,career.blocks.indexOf(block));
+  else catalog(scope);
+}
+function roleNavigation() {
+  $("#topics").classList.remove("current");
+  $("#professions").classList.add("current");
+}
+function showProfessions() {
+  career=null;
+  openPage("professions");
+  roleNavigation();
+  campus.append(heading("Профессии","Чему хочешь научиться?","Выбери маршрут или открой отдельную тему в направлениях. Решённые задания сохраняются в обоих маршрутах."));
+  const cards = E("div","","roleCards");
+  for (const role of professions) {
+    const n=role.blocks.filter(b=>examPassed(role,b)).length;
+    const card=B("",()=>showRole(role),"roleCard");
+    card.append(E("small", role.blocks.length+" блоков"),E("h2",role.name),
+      E("p",role.result),E("b",n ? "Сдано блоков · "+n+" →" : "Смотреть программу →"));
+    cards.append(card);
+  }
+  campus.append(cards);
+}
+
+function showRole(role, index) {
+  openPage("program");
+  roleNavigation();
+  career=role;
+  const passed=role.blocks.filter(b=>examPassed(role,b)).length;
+  const first=role.blocks.findIndex(b=>!examPassed(role,b));
+  const active=index ?? (first<0 ? 0 : first);
+  campus.append(B("← Все профессии",showProfessions,"back"),
+    heading("Экзамены · "+passed+" / "+role.blocks.length,role.name,role.result));
+  const info=E("details","","guide");
+  info.append(E("summary","Как проходить программу"),
+    E("p","С нуля открывай уроки по порядку. Если тема знакома, начни с проверки уровня. По результату увидишь, что повторить. Для зачёта блока реши все задания экзамена в одной серии. Обычная практика и входная проверка не заменяют экзамен."),
+    E("p","Проверки используют задачи курса без подсказок. Зачёты блоков сохраняются в этом браузере. Docker и kind запускай в отдельной учебной виртуальной машине."));
+  campus.append(info);
+  role.blocks.forEach((block,i)=>{
+    const lessons=blockModules(block), key=blockKey(role,block);
+    const total=lessons.flatMap(m=>m.items), solved=total.filter(done).length;
+    const next=lessons.find(m=>!m.items.every(done));
+    const box=E("details","","phase"+(i===active?" focus":""));
+    box.open=i===active;
+    const label=E("summary"), desc=E("div");
+    desc.append(E("b",block[0]),E("span",block[1]));
+    label.append(E("i",examPassed(role,block)?"✓":String(i+1)),desc,E("em",solved+" / "+total.length));
+    const content=E("div","","blockBody");
+    const format=picker([["guided","С нуля"],["brief","Кратко"],["practice","Сразу к задаче"]]);
+    format.setAttribute("aria-label","Подача материала · "+block[0]);
+    format.value=draftStore.getItem("format:"+key)||"guided";
+    format.onchange=()=>draftStore.setItem("format:"+key,format.value);
+    const tools=E("div","","blockActions");
+    tools.append(B(next ? (solved ? "Продолжить" : "Начать блок") : "Повторить",()=>enterLesson(next||lessons[0]),"cta"),format);
+    content.append(tools);
+    for(const m of lessons) {
+      const row=B("",()=>enterLesson(m),"lessonLink");
+      row.append(E("span",m.items.every(done)?"✓":"○"),E("b",m.title),E("em",m.items.filter(done).length+" / "+m.items.length));
+      content.append(row);
+    }
+    const checks=E("div","","blockActions");
+    if(!state.reading) {
+      checks.append(B("Проверить уровень",()=>assessment(role,block,false)),
+        B(examPassed(role,block)?"Пересдать экзамен":"Экзамен",()=>assessment(role,block,true)));
+    }
+    if(lessons.some(m=>m.engine||m.kind)) checks.append(E("span","Нужна учебная VM"));
+    content.append(checks);
+    box.append(label,content);
+    campus.append(box);
+    if(index===i) requestAnimationFrame(()=>box.scrollIntoView({block:"start"}));
+  });
+}
+
+function enterLesson(m) {
+  const block=careerBlock(m);
+  if (!block) return learn(m);
+  const mode=draftStore.getItem("format:"+blockKey(career,block));
+  if (mode==="practice") return launch(m.items.find(t=>!done(t))||m.items[0]);
+  return learn(m);
+}
+
+function assessment(role,block,exam) {
+  if(session) {
+    summary();
+    return;
+  }
+  const ids=assessmentIds(block,exam);
+  const kind=exam?"Экзамен":"Проверка уровня";
+  show(kind+" · "+block[0], "Заданий без подсказок — "+ids.length+". "+(exam ?
+    "Для зачёта реши все за одну серию. Можно повторять проверки." :
+    "В конце увидишь, какие уроки стоит повторить. Зачёт экзамена не выставляется."));
+  for(const id of ids) panel.append(E("p",byID(id).title));
+  panel.append(B("Начать",()=>transition(byID(ids[0]),{
+    kind,ids,pos:0,start:Date.now(),attempts:0,passed:{},blind:true,
+    assessment:{role:role.key,key:blockKey(role,block),exam}
+  }),"primary"));
+}
+
+function blockReport() {
+  const a=session.assessment;
+  const role=roleBy(a.role);
+  const i=role.blocks.findIndex(b=>blockKey(role,b)===a.key);
+  const gaps=[...new Set(session.ids.filter(id=>!session.passed[id]).map(id=>locate(byID(id))))];
+  panel.append(E("h2",gaps.length?"Повтори перед следующей попыткой":a.exam?"Блок сдан":"Можно переходить к экзамену"));
+  for(const m of gaps) panel.append(B(m.title+" · открыть урок →",async()=>{
+    if(!confirm("Завершить серию и перейти к уроку? Черновики серии удалятся.")) return;
+    await transition(item,null);
+    if(!session) {
+      career=role;
+      await learn(m);
+    }
+  },"line"));
+  const advance=!gaps.length && a.exam && i+1<role.blocks.length;
+  panel.append(B(advance?"Закончить серию и открыть следующий блок":"Закончить серию и вернуться в блок",async()=>{
+    if(!confirm("Завершить серию? Её черновики удалятся. Зачёты сохранятся.")) return;
+    await transition(item,null);
+    if(!session) showRole(role,advance?i+1:i);
+  },"primary"));
+}
+
+// Entry probes and exit tasks are intentionally different. Never pick by list order.
+const assessmentPairs = {
+  1:"pwd append",2:"copy find",3:"exec audit",4:"count status",5:"port tsv",6:"list compare",
+  7:"pid env",8:"default pipeline",9:"stage revert",10:"body probe",11:"pick join",
+  12:"once log",13:"cmd script",14:"read http",15:"config scale",16:"logs atomic",
+  17:"fd term",18:"pids health",21:"missing cursor",22:"qty unique",31:"lint canary",
+  32:"health host",34:"snapshot dedup",35:"wrap limit",36:"send deadline",37:"count pool",
+  38:"parse middleware",39:"rows race",40:"present aside",41:"codes stream",42:"prefix diff",
+  43:"two sub",44:"fixed chars",45:"balance fifo",46:"heap lru",47:"lower capacity",
+  52:"plan locked",53:"peak pool",54:"key commit",55:"ack retry",56:"auth owner",
+  57:"counter budget",58:"p95 gate",59:"probe roll",61:"link port",62:"pipe publish",
+  63:"log grace",64:"seek group",65:"routing dlx",66:"relay inbox",67:"fraction board",
+  68:"smoke threshold",69:"metric retain",70:"unary watch",71:"child error",72:"service undo",
+  73:"copy handler",75:"token policy",76:"add batch",77:"limit debit",78:"count filter",
+  79:"lookup freq",80:"review merge",81:"admin probe",82:"env verify"
+};
+function assessmentIds(block,exam) {
+  return blockModules(block).flatMap(m => {
+    if(m.id==="60") return exam ? ["60-reserve","60-final"] : ["60-input","60-stock"];
+    const slug=assessmentPairs[Number(m.id)].split(" ")[Number(exam)];
+    return [m.id+"-"+slug];
+  });
+}
+
+// A prediction aid only. HTTP lab checks still run against the local server.
+function hostDiagram() {
+  const box=E("section","","hostDemo");
+  const host=picker(["api.test","admin.test","127.0.0.1"].map(h=>[h,h]));
+  const path=picker(["/health","/orders","/missing"].map(p=>[p,p]));
+  host.setAttribute("aria-label","Имя сайта");
+  path.setAttribute("aria-label","Путь запроса");
+  const code=E("pre"), answer=E("output");
+  answer.setAttribute("aria-live","polite");
+  function paint() {
+    code.textContent="GET "+path.value+" HTTP/1.1\nHost: "+host.value+":8080";
+    const key=host.value+path.value;
+    answer.textContent={
+      "api.test/health":"200 · ready — приложение готово.",
+      "admin.test/health":"200 · admin-ready — ответила панель.",
+      "api.test/orders":"503 · busy — маршрут найден, сервис занят."
+    }[key] || "404 · missing — у этого сайта нет такого маршрута.";
+  }
+  host.onchange=path.onchange=paint;
+  box.append(E("b","Прогноз для 127.0.0.1:8080"),host,path,code,answer);
+  paint();
+  return box;
+}

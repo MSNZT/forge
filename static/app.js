@@ -97,10 +97,12 @@ const done = (t) => !!state.progress[t.id]?.[1];
 function nav() {
   const n = $("nav"),
     q = $("#search").value.toLowerCase().trim();
+  const block = careerBlock(moduleNow);
   const groupModules = session ? [...new Set(session.ids.map(id => locate(byID(id))))] :
-    trackFor(moduleNow).ids.map(moduleBy);
+    block ? blockModules(block) : trackFor(moduleNow).ids.map(moduleBy);
+  $("#progress").setAttribute("aria-label",session ? "Задачи серии" : block ? "Задачи блока" : "Задачи направления");
   const subset = session ? session.ids.map(byID) : groupModules.flatMap(m => m.items);
-  const total = subset.filter(done).length;
+  const total = subset.filter(t=>session ? session.passed[t.id] : done(t)).length;
   $("#total").textContent = total + " из " + subset.length;
   $("#progress").max = subset.length;
   $("#progress").value = total;
@@ -151,7 +153,7 @@ function nav() {
 }
 const lessonOffsets = new Map();
 function read(mode = "task") {
-  if (session?.blind && !session.passed[item.id] && mode === "theory")
+  if (session?.blind && (session.assessment || !session.passed[item.id]) && mode === "theory")
     mode = "task";
   if (!session) useBank(item);
   workspace(mode);
@@ -195,12 +197,12 @@ function read(mode = "task") {
       if (item.file && item.starter && item.file !== "solution.go")
         r.append(box("Шаблон " + item.file, item.starter));
     }
-    if (!session && item.id === "60-final") {
-      const prev =
+    if (item.id === "60-final") {
+      const prev = session ? session.reserve :
         draftStore.getItem("forge-passed-60-reserve") ||
         draftStore.getItem("forge-code-60-reserve");
       if (prev) {
-        const d = element("details", "");
+        const d = element("details", "", "previousWork");
         d.append(
           element("summary", "Моё решение предыдущего шага"),
           element("pre", prev),
@@ -303,7 +305,7 @@ function result(msg, ok = false) {
 function update() {
   const live = ws?.readyState === 1;
   $("#bar").inert = busy;
-  $("#theory").hidden = !!(session?.blind && !session.passed[item.id]);
+  $("#theory").hidden = !!(session?.blind && (session.assessment || !session.passed[item.id]));
   $(".console").classList.toggle("live", live);
   $("#status").textContent = busy
     ? "Выполняется…"
@@ -423,7 +425,7 @@ async function select(t, restore = false) {
   moduleNow = state.modules.find((m) => m.items.includes(t));
   expanded = moduleNow.id;
   draftStore.setItem("forge-last", item.id);
-  $("#crumb").textContent = trackFor(moduleNow).name + "   /   " + moduleNow.title;
+  $("#crumb").textContent = (careerBlock(moduleNow)?.[0] || trackFor(moduleNow).name) + "   /   " + moduleNow.title;
   $("#position").textContent = taskPosition();
   nav();
   read();
@@ -656,7 +658,7 @@ $("#search").oninput = nav;
 for (let id of ["task", "theory", "notes"])
   $("#" + id).onclick = () => read(id);
 $("#prev").onclick = () => {
-  if (readingTheory()) return catalog(scope);
+  if (readingTheory()) return returnToOutline();
   if (!session && $("#read").dataset.mode === "recap") return read();
   move(-1);
 };
@@ -667,12 +669,12 @@ function setNextLabel() {
   $("#next").classList.toggle("optional", !state.reading && !done(item));
   const recapOpen = $("#read").dataset.mode === "recap";
   $("#prev").title = readingTheory() ? "К направлению" : "Назад";
-  $("#next").textContent = readingTheory() ? "К заданию →" : recapOpen ? "К направлению →" : nextCaption();
+  $("#next").textContent = readingTheory() ? "К заданию →" : recapOpen ? (careerBlock(moduleNow) ? "К блоку →" : "К направлению →") : nextCaption();
   $("#next").disabled = busy;
 }
 $("#next").onclick = () => {
   if (readingTheory()) return read();
-  if (!session && $("#read").dataset.mode === "recap") return catalog(scope);
+  if (!session && $("#read").dataset.mode === "recap") return returnToOutline();
   move(1);
 };
 $("#zoom").onclick = () => {
