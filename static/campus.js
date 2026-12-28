@@ -327,8 +327,7 @@ function lessonBody(root, m) {
     part.append(E("h3",title),...nodes);
     return part;
   };
-  const course=trackFor(m);
-  if(course.ids[0]===m.id) root.append(trackGuide(course,true));
+
   intro.querySelector("p").classList.add("goal");
   root.append(intro);
   if(m.id==="32") root.append(section("Зачем ставить Nginx перед приложением",E("p","Nginx принимает запрос клиента и может ответить файлом или передать запрос дальше, например в Go-сервис. Во втором случае он работает как обратный прокси. Если запрос напрямую проходит, а через Nginx возвращает 404, сравни путь, который отправил клиент, с путём, который увидел обработчик.")));
@@ -336,11 +335,15 @@ function lessonBody(root, m) {
   if(m.id==="72") root.append(section("Что меняется в кластере",E("p","Здесь kind запускает локальный Kubernetes в Docker. Принятый манифест ещё не означает, что приложение отвечает. Проверь состояние Pod, события запуска и доступность через Service. Для этой лаборатории используй отдельную учебную виртуальную машину.")));
   if(m.id==="76") root.append(traceTicket());
   root.append(reasoning);
-  for(const [title,body,sample,walk] of m.guide||[]){
-    root.append(E("h2",title),E("p",body));
-    if(sample)root.append(E("pre",sample,sample.startsWith("$ ")?"transcript":""));
-    if(walk)root.append(E("p",walk));
-  }
+  const explain = position => {
+    for(const [title,body,sample,walk,after] of m.guide||[]){
+      if(position!==after)continue;
+      root.append(E("h3",title,"lessonSection"),E("p",body));
+      if(sample)root.append(E("pre",sample,sample.startsWith("$ ")?"transcript":""));
+      if(walk)root.append(E("p",walk));
+    }
+  };
+  explain(0);
   algorithmLab(root,m.id);
   if(m.algorithmReason) root.append(section(m.algorithmReason[0],E("p",m.algorithmReason[1])));
   if(m.id === "81") root.append(hostDiagram());
@@ -357,6 +360,7 @@ function lessonBody(root, m) {
     m.algorithmSections.forEach(([heading,body],index)=>{
       root.append(E("h2",heading),E("p",body));
       if(index===1) root.append(...example);
+      explain(index+1);
     });
   } else if (m.readingSections) {
     m.readingSections.forEach(([heading,body,commands],index)=>{
@@ -364,6 +368,7 @@ function lessonBody(root, m) {
       if(commands) root.append(E("pre",commands,"transcript"));
       if(index===0) root.append(lessonExperiment(m));
       if(index===1) root.append(...example);
+      explain(index+1);
     });
   } else if (m.chapters) {
     root.append(...terms);
@@ -386,10 +391,25 @@ function lessonBody(root, m) {
       }
       if(terms[i])root.append(terms[i]);
       if(i===0) root.append(...example);
+      explain(i+1);
     }
     root.append(...terms.slice(parts.length));
   }
 
+  const topics=[...root.querySelectorAll("h2,h3.lessonSection")].filter(h=>!intro.contains(h));
+  if(topics.length>=4){
+    const outline=E("div","","readingOutline");
+    outline.append(E("small","В этом уроке"));
+    for(const heading of topics){
+      const link=B(heading.textContent,()=>{
+        heading.tabIndex=-1;
+        heading.focus({preventScroll:true});
+        heading.scrollIntoView({block:"start"});
+      });
+      outline.append(link);
+    }
+    intro.after(outline);
+  }
   if(m.reasonCheck){
     const c=m.reasonCheck;
     root.append(section("Проверка рассуждения",E("p",c.question),

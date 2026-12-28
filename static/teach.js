@@ -19,8 +19,8 @@ function prediction(x) {
   const options=x.options.map((label,i)=>{
     const choice=node("button",label,"thinkAction");
     choice.onclick=()=>{
-    options.forEach((b,j)=>{b.disabled=true; b.classList.toggle("correct",j===x.correct);});
-    feedback.textContent=(i===x.correct?"Верно. ":"Правильный ответ — "+x.options[x.correct]+". ")+x.why;
+      options.forEach((b,j)=>{b.disabled=true; b.classList.toggle("correct",j===x.correct);});
+      feedback.textContent=(i===x.correct?"Верно. ":"Правильный ответ — "+x.options[x.correct]+". ")+x.why;
     };
     return choice;
   });
@@ -53,7 +53,8 @@ function colorExamples(root, m) {
       commands.test(raw.trim().split(/\s/)[0]) || (+m.id <= 16 && !pre.closest(".primer") && !pre.classList.contains("signature") && !/^(?:CREATE|SELECT|UPDATE|INSERT|DELETE) /i.test(raw));
     const sql = /^(SELECT|WITH|CREATE|INSERT|ALTER|UPDATE|DELETE|EXPLAIN|BEGIN|VACUUM|ANALYZE|ROLLBACK|SAVEPOINT|RELEASE)\b/i.test(raw.trim());
     const observability=m.capstone && !primer && !sql && !shell;
-    if(!observability && !nginx && !shell && !sql && !((m.trace || m.algorithmSections) && !primer) && !/\b(func|return|SELECT|def|package|select|defer|type)\b/.test(raw)) continue;
+    const goSample=m.go && !primer && /:=|\b(?:func|var|interface|map|struct)\b/.test(raw);
+    if(!goSample && !observability && !nginx && !shell && !sql && !((m.trace || m.algorithmSections) && !primer) && !/\b(func|return|SELECT|def|package|select|defer|type)\b/.test(raw)) continue;
     pre.classList.add("snippet");
     if(observability) pre.dataset.lang=m.id==="144"?"LogQL":"PromQL";
     else if(nginx) pre.dataset.lang="Nginx";

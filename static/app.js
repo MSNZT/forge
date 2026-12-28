@@ -269,12 +269,11 @@ function read(mode = "task") {
           reveal.before(hint);
           reveal.textContent = "Показать решение";
         } else {
-          d.hidden = false;
-          reveal.remove();
+          reveal.replaceWith(d);
+          colorExamples(d,moduleNow);
         }
       }, "thinkAction");
-      d.hidden = true;
-      clue.append(reveal,d);
+      clue.append(reveal);
       r.append(clue);
     }
     const p = state.progress[item.id];

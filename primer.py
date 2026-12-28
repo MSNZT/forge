@@ -45,8 +45,14 @@ def attach(modules):
             lesson["theory"] = lesson["theory"].replace("###", "")
     for line in Path(__file__).with_name("guides.tsv").read_text().splitlines():
         if line.strip():
-            key, title, body, sample, walk = line.split("\t")
-            index[key].setdefault("guide", []).append([title, body, sample.replace("↵", "\n"), walk])
+            slot, title, body, sample, walk = line.split("\t")
+            key, _, after = slot.partition("@")
+            lesson = index[key]
+            length = len(lesson.get("readingSections") or lesson.get("algorithmSections")
+                         or lesson["theory"].split("\n\n"))
+            lesson.setdefault("guide", []).append([
+                title, body, sample.replace("↵", "\n"), walk, min(int(after or 0), length)
+            ])
     for line in (
         Path(__file__).with_name("bridges.txt").read_text(encoding="utf-8").splitlines()
     ):

@@ -225,9 +225,27 @@ window.addEventListener("load", async () => {
         expect($("#read .primer .copyCode"), "Копирование команды");
         expect($("#start").closest("#welcome"), "Запуск Bash");
       }
+      if (m.id === "09") {
+        const controls = document.querySelectorAll("#read .indexLab button");
+        controls[1].click();
+        controls[0].click();
+        controls[2].click();
+        const values = Array.from(document.querySelectorAll("#read .snapshots strong"), x=>x.textContent);
+        expect(values.join(",")==="v2,v2,v3","Снимок индекса");
+      }
       const selectedTask = item;
       for (const tab of ["task","notes","theory"]) {
         $("#" + tab).click();
+        if (tab==="task") {
+          const help=$("#read .clues button");
+          expect(help && !$("#read .workedAnswer") && !$("#read .taskHint"),"Самостоятельная попытка "+m.id);
+          help.click();
+          expect($("#read .taskReason") && !$("#read .taskHint"),"Ориентир "+m.id);
+          help.click();
+          expect($("#read .taskHint") && !$("#read .workedAnswer"),"Подсказка "+m.id);
+          help.click();
+          expect($("#read .workedAnswer pre"),"Разбор решения "+m.id);
+        }
         expect($("#read").dataset.mode === tab && selectedTask === item && $(".console") === consoleNode, m.id + tab);
       }
     }

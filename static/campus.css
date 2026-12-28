@@ -1155,10 +1155,14 @@ body:not(.portal) .tabs button,body:not(.portal) footer button { padding:8px 13p
 #read .thinkAction:hover:enabled { background: #e7e1ff; cursor: pointer }
 #read .thinkAction:disabled { opacity: .58; cursor: default }
 #read .thinkAction.correct { background: #daf6ea; color: #085944; opacity: 1; border-color: #9cdbc4 }
-#read .workedAnswer[hidden] {display:none}
 #read .clues {margin-block: 1rem}
 .indexLab {padding: 1.15rem; background: #f7f8fc; border: 1px solid #e1e4ef; border-radius: 16px}
 .indexLab .snapshots {display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem}
 .indexLab .snapshots div {display:grid;gap:.3rem; padding:.75rem .25rem; text-align:center; background:white;border-radius:10px}
 .indexLab .snapshots strong {font:600 1.25rem monospace;color:#5039ba}
 .indexLab output {display:block;white-space:pre-wrap;overflow-wrap:anywhere; margin-top:.8rem; font: .9rem/1.65 monospace}
+#read .readingOutline {display:grid; margin:1.2rem 0; padding: 1rem; border:1px solid #e6e5ef; border-radius:14px}
+#read .readingOutline small {padding:.25rem .65rem .5rem; font-weight:650; color:#575671}
+#read .readingOutline button {text-align:left; color:#5541b7; background:transparent; padding:.45rem .65rem; font:inherit; font-size:.94rem; line-height:1.4; border:none; border-radius:8px; white-space:normal}
+#read .readingOutline button:hover,#read .readingOutline button:focus-visible {background:#f1eeff}
+#read :is(h2,h3){scroll-margin-top:1rem}
