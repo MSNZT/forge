@@ -105,7 +105,11 @@ const routing = (() => {
         }
       }
       if (t.assessmentOnly && !session?.assessment) {
-        showRole(roleBy("backend"),0);
+        const module=locate(t);
+        const role=roleBy(params.get("career")) || roleBy("backend");
+        const block=role.blocks.findIndex(b=>b[2].includes(Number(module.id)));
+        if(block>=0)showRole(role,block);
+        else catalog(trackFor(module).key);
         return true;
       }
       const previous=career;

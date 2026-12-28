@@ -45,6 +45,22 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
                 goals.add(v["goal"])
                 self.assertIn("go test", tasks[v["id"]]["check"])
 
+    def test_linux_assessment_bank(self):
+        from school import school
+        linux = next(t for t in school(modules)["tracks"] if t["key"] == "linux")
+        for lesson in modules:
+            if lesson["id"] not in linux["ids"]:
+                continue
+            with self.subTest(id=lesson["id"]):
+                variants = lesson["assessments"]
+                self.assertCountEqual([v["assessmentOnly"] for v in variants], ["entry", "exam"])
+                goals = {t["goal"] for t in lesson["items"]}
+                for v in variants:
+                    self.assertFalse({"check", "answer", "hint", "note", "setup"} & v.keys())
+                    self.assertNotIn(v["goal"], goals)
+                    goals.add(v["goal"])
+                    self.assertFalse(tasks[v["id"]]["engine"])
+
     def test_checkout_commands(self):
         from live.capstone import lab
         from tempfile import TemporaryDirectory

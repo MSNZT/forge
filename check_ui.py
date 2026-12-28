@@ -71,6 +71,13 @@ window.addEventListener("load", async () => {
         for (const id of ids) expect(byID(id) && blockModules(block).includes(locate(byID(id))), id);
       }
     }
+    for(const [roleKey,index,count] of [["backend",1,10],["platform",1,3],["platform",2,3],["platform",3,5]]){
+      const block=roleBy(roleKey).blocks[index];
+      for(const exam of [false,true]){
+        const ids=assessmentIds(block,exam);
+        expect(ids.length===count && ids.every(id=>byID(id).assessmentOnly===(exam?"exam":"entry") && !byID(id).answer),"Отдельные проверки Linux "+block[0]);
+      }
+    }
     const entryRole=roleBy("backend");
     for(const exam of [false,true]){
       const ids=assessmentIds(entryRole.blocks[0],exam);
