@@ -150,6 +150,7 @@ requirements = [
     "47 50", "42", "49", "47 50 51",
     "22", "134", "94", "94 136", "21 94", "138", "99 139",
     "32 64 98 97", "141 57 67", "142", "143 71", "144 68",
+    "80",
 ]
 routes = [(name, ids, goal) for _, name, _, goal, ids in tracks]
 
@@ -157,6 +158,7 @@ def apply(modules, tasks):
     by = {int(m["id"]): m for m in modules}
     assert sorted(i for _, ids, _ in routes for i in ids) == sorted(by)
     extra = {
+        146: ["https://git-scm.com/docs/git-fetch", "https://git-scm.com/docs/git-push", "https://git-scm.com/docs/git-rebase"],
         141: ["https://kafka.apache.org/39/documentation/","https://redis.io/docs/latest/commands/set/"],
         142: ["https://prometheus.io/docs/concepts/metric_types/","https://prometheus.io/docs/prometheus/latest/querying/functions/"],
         143: ["https://prometheus.io/docs/practices/histograms/","https://grafana.com/docs/grafana/latest/dashboards/"],

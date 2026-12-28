@@ -1,4 +1,4 @@
-"""Reproducible local Git histories. No network, remote or host repository."""
+"""Reproducible local Git histories. Local remotes only, without network or host repositories."""
 from functools import partial
 from .spec import chapter, task
 
@@ -150,3 +150,133 @@ task("repair","Исправить опубликованную версию","Н
     search+'\ngit revert --no-edit "$(cat /tmp/report)"',back+"""test "$(git rev-parse main^)" = "$(git rev-parse latest)"
 test "$(git diff --name-only latest main)" = rate
 bash /tmp/check-rate""")
+
+# A bare remote and a second working copy live only inside this exercise.
+remote = base + """git init -q --bare -b main /tmp/team.git
+git remote add origin /tmp/team.git
+git push -qu origin main
+git clone -q /tmp/team.git /tmp/peer
+git -C /tmp/peer config user.name Peer
+git -C /tmp/peer config user.email peer@example.test
+"""
+peer_update = """echo 150 > /tmp/peer/rate
+git -C /tmp/peer commit -qam 'update rate'
+git -C /tmp/peer push -q origin main
+git -C /tmp/peer rev-parse HEAD > /tmp/peer-id
+"""
+local_change = """echo RUB > currency
+git add currency
+git commit -qm 'add currency'
+git rev-parse HEAD > /tmp/local-id
+"""
+
+lesson(146, "Почему Git отклонил push",
+    "Посмотри, что принёс коллега, обнови свою копию и опубликуй правку без потери чужой работы.",
+    ("У кого сейчас последняя версия?",
+     "В пятницу вы с коллегой получили тариф 120. Сегодня коллега отправил в общую ветку тариф 150. Ты открываешь терминал. Git говорит, что ветка актуальна. Как это возможно?",
+     "Общий репозиторий · main = B (150)\nТвой компьютер · origin/main = A (120)\nТвой компьютер · main = A (120)",
+     "Git сравнил две местные ссылки. При обычном git status он не связывается с сервером. Ветка origin/main помнит последнее состояние, о котором знает твоя копия."),
+    ("Что покажет cat rate сразу после git fetch origin, если файл до этого содержал 120?",
+     "120", "150", "Загрузка обновила сведения о сервере. Текущая ветка и рабочий файл остались на A."),
+    ("""git remote -v
+git fetch origin
+git log --oneline HEAD..origin/main
+git diff HEAD origin/main -- rate""",
+     "Сначала проверь адрес. Затем получи новые объекты и посмотри коммиты, которые достижимы из origin/main, но пока отсутствуют в истории HEAD. Последняя команда сравнивает содержимое файла в двух снимках. При независимых правках с обеих сторон сюда попадут различия обеих линий."),
+    [
+    ("Три репозитория в одной лаборатории",
+     "Ты работаешь в /lab. Коллега работает в отдельной копии /tmp/peer. Оба отправляют коммиты в /tmp/team.git. Там Git хранит историю и ссылки без рабочей папки. Такой репозиторий называют bare. Команда git clone создаёт рабочую копию из существующего репозитория. По умолчанию она даёт источнику короткое имя origin. Его можно задать и вручную через git remote add. В этой лаборатории связь уже настроена. Роль сервера здесь выполняет каталог в том же контейнере. Все операции Git настоящие. Авторизация и сеть в этом опыте не участвуют."),
+    ("Как посмотреть версию, не меняя файлы",
+     "Выполни пример в первом задании. Сравни cat rate, git show HEAD:rate и git show origin/main:rate. Первый читает диск, второй — твой коммит, третий — последний полученный снимок общей ветки. Это три разных вопроса. Если первый ответ отличается от второго, сначала проверь свою незавершённую работу."),
+    ("Когда достаточно передвинуть ветку",
+     "Если история твоей main заканчивается на A, а общая продолжается коммитом B, команда git merge --ff-only origin/main на ветке main просто передвинет локальную ссылку к B. В чистой папке обновится и файл. Команда git pull --ff-only origin main объединяет получение и такую попытку обновления текущей ветки. Перед pull проверь git branch --show-current. Запуск из другой ветки не переключит тебя в main."),
+    ("Как взять новую ветку коллеги",
+     "Допустим, коллега опубликовал ветку invoices. После git fetch origin команда git branch -r покажет origin/invoices. Для работы нужна своя ветка. Выполни git switch --track origin/invoices. Git создаст invoices и запомнит, с чем её сравнивать. Если же открыть саму origin/invoices через switch --detach, новые коммиты не будут автоматически двигать локальную ветку."),
+    ("Как отправить правку на проверку",
+     "Создай свою ветку через git switch -c receipt. Сделай коммит и выполни git push -u origin receipt. В общей копии появится ветка receipt. Флаг -u запоминает, с какой веткой сравнивать текущую. Увидеть связь можно через git branch -vv. Изменения в main попадут только после отдельного слияния. На GitHub его часто обсуждают в pull request."),
+    ("Почему повтор команды не помогает",
+     "Допустим, от A у тебя появился C, а у коллеги B. Если сервер заменит B на C, из main больше нельзя будет дойти до B. Поэтому обычный push останавливается с non-fast-forward. Загрузив изменения, выполни git log --graph --oneline --decorate --all. Проверь, какие коммиты принадлежат каждой стороне, и выбери, какую историю надо сохранить."),
+    ("Если твой коммит ещё никто не получил",
+     "На чистой ветке git rebase origin/main берёт изменение C и пробует применить его поверх B. Получится C′ с другим родителем и идентификатором. В случае конфликта исправь файл, выполни git add для исправленного пути и git rebase --continue. Вернуться к исходному состоянию незавершённого переноса можно через git rebase --abort. Перед публикацией проверь и содержание, и историю."),
+    ("Если на твой коммит уже ссылаются",
+     "Когда важны оба исходных коммита, на своей ветке выполни git merge --no-edit origin/main. При расхождении историй появится коммит слияния с двумя родителями. В одном варианте история линейная, в другом сохранено разветвление. В обоих случаях обычный push возможен, если общая ветка не успела снова уйти вперёд и правила сервера допускают запись."),
+    ],
+    ("Как доказать, что после публикации сохранилась работа коллеги?",
+     "Получить актуальное состояние сервера, проверить наличие коммита коллеги в истории общей ветки и прочитать результат в новом снимке. Даже если коммит остался предком, его эффект могли случайно затереть при разрешении конфликта."),
+    ("После push на сайте старая версия", "Коллега видит твой новый коммит в receipt, но в main тариф остался прежним. Нужно ли повторить push?",
+     "Сначала сравни ветки. Успешная публикация receipt обновляет именно receipt. Если изменение должно попасть в main, проверь статус слияния. Если main уже обновилась, а сервис всё ещё показывает старую цену, выясни, какую ревизию развернули."),
+    setup=remote)
+
+main_clean = clean + """test "$(git branch --show-current)" = main
+peer=$(cat /tmp/peer-id)
+server=$(git --git-dir=/tmp/team.git rev-parse refs/heads/main)
+"""
+unchanged = main_clean + """test "$server" = "$peer"
+test "$(git rev-parse origin/main)" = "$peer"
+"""
+
+task("fetch","Получить изменения без слияния",
+     "Коллега обновил общую main. Обнови origin/main. Оставь свою main, рабочую папку и общий репозиторий без изменений.",
+     "Сравни две локальные ссылки до и после получения данных.",
+     "После fetch прочитай git show origin/main:rate и cat rate.",
+     "git fetch origin",
+     unchanged + """test "$(git rev-parse HEAD)" = "$(git rev-parse stable)" && test "$(cat rate)" = 120""", peer_update)
+
+task("advance","Забрать тариф без дополнительного коммита",
+     "Обнови локальную main точно до версии коллеги. Файл rate должен содержать 150. Не создавай своих коммитов и оставь чистую рабочую папку.",
+     "Твоя история полностью входит в историю коллеги.",
+     "Получи origin/main и разреши только fast-forward.",
+     "git fetch origin\ngit merge --ff-only origin/main",
+     unchanged + """test "$(git rev-parse HEAD)" = "$peer" && test "$(cat rate)" = 150""", peer_update)
+
+task("publish","Отправить ветку на ревью",
+     "Ветка receipt уже содержит коммит о валюте. Опубликуй её под тем же именем в origin, настрой отслеживание и останься на receipt. Не меняй main.",
+     "Серверная ветка и настройка отслеживания проверяются отдельно.",
+     "Флаг -u при первом push устанавливает upstream.",
+     "git push -u origin receipt",
+     clean + """test "$(git branch --show-current)" = receipt
+test "$(git rev-parse HEAD)" = "$(cat /tmp/local-id)"
+test "$(git rev-parse --abbrev-ref '@{u}')" = origin/receipt
+test "$(git --git-dir=/tmp/team.git rev-parse refs/heads/receipt)" = "$(git rev-parse HEAD)"
+test "$(git rev-parse main)" = "$(git rev-parse stable)"
+test "$(git --git-dir=/tmp/team.git rev-parse refs/heads/main)" = "$(git rev-parse stable)" """,
+     "git switch -qc receipt\n" + local_change)
+
+published = main_clean + """test "$server" = "$(git rev-parse HEAD)"
+test "$(git show HEAD:rate)" = 150
+test "$(git show HEAD:currency)" = RUB
+test "$(git ls-tree --name-only HEAD)" = $'currency\\nrate'
+"""
+task("rebase","Доставить локальную правку после отказа push",
+     "В твоей main появился ещё не опубликованный коммит с currency. Коллега уже обновил rate. Перенеси правку поверх версии коллеги и отправь main. Нужна линейная история с одним новым коммитом после тарифа, rate = 150 и currency = RUB.",
+     "Сначала изучи расходящиеся истории. Изменения затрагивают разные файлы.",
+     "После fetch используй rebase на полученную ветку, проверь журнал и отправь результат обычным push.",
+     "git fetch origin\ngit rebase origin/main\ngit push origin main",
+     published + """test "$(git show -s --format=%P HEAD)" = "$peer" """,local_change+peer_update)
+
+task("track","Продолжить работу коллеги",
+     "На сервере появилась ветка discount. Создай локальную discount из неё, перейди в неё и настрой отслеживание origin/discount. Обе main должны остаться в исходном состоянии.",
+     "Имя новой ветки известно, а её снимка локально ещё нет.",
+     "Сначала получи ссылки с сервера. Для создания ветки можно передать git switch параметр --track.",
+     "git fetch origin\ngit switch --track origin/discount",
+     clean + """test "$(git branch --show-current)" = discount
+test "$(git rev-parse --abbrev-ref '@{u}')" = origin/discount
+test "$(git rev-parse HEAD)" = "$(cat /tmp/peer-id)"
+test "$(git --git-dir=/tmp/team.git rev-parse refs/heads/discount)" = "$(git rev-parse HEAD)"
+test "$(git rev-parse main)" = "$(git rev-parse stable)"
+test "$(git --git-dir=/tmp/team.git rev-parse refs/heads/main)" = "$(git rev-parse stable)" """,
+     """git -C /tmp/peer switch -qc discount
+echo 10 > /tmp/peer/discount
+git -C /tmp/peer add discount
+git -C /tmp/peer commit -qm discount
+git -C /tmp/peer push -q origin discount
+git -C /tmp/peer rev-parse HEAD > /tmp/peer-id""")
+
+task("integrate","Сохранить обе линии истории",
+     "Твой коммит о валюте уже опубликован как reviewed. В общей main изменился тариф. В локальной main создай коммит слияния, сохранив свой коммит первым родителем, а версию коллеги вторым. Опубликуй main с rate = 150 и currency = RUB. Не меняй reviewed.",
+     "Код-ревью ссылается на прежний идентификатор твоего коммита. Проверь родителей через git show -s --format=%P HEAD.",
+     "Получи изменения, оставайся в main и объедини её с origin/main через merge.",
+     "git fetch origin\ngit merge --no-edit origin/main\ngit push origin main",
+     published + """test "$(git --git-dir=/tmp/team.git rev-parse refs/heads/reviewed)" = "$(cat /tmp/local-id)"
+test "$(git show -s --format=%P HEAD)" = "$(cat /tmp/local-id) $peer" """,
+     local_change+"git push -q origin HEAD:refs/heads/reviewed\n"+peer_update)

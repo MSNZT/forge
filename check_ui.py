@@ -148,6 +148,14 @@ window.addEventListener("load", async () => {
         flags[0].click();
         expect($("#read .rentalDemo output").textContent.includes("минимальный ключ"), "Замыкание");
       }
+      if (m.id === "146") {
+        const steps=document.querySelectorAll("#read .gitDemo button");
+        const file=()=>$("#read .gitLane:last-child span").textContent;
+        steps[2].click();
+        expect(file()==="120","fetch сохраняет рабочий файл");
+        steps[3].click();
+        expect(file()==="150","fast-forward обновляет файл");
+      }
       if (m.id === "114") {
         const nextStep = $("#read .gitDemo button");
         for (let i=0;i<3;i++) nextStep.click();

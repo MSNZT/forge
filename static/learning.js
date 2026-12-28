@@ -145,6 +145,30 @@ function gitDemo(id) {
     labels.forEach(label=>line.append(E("span",label)));
     graph.append(line);
   };
+  if(id==="146"){
+    title.textContent="Какая версия сейчас в файле rate?";
+    const stages=[
+      ["Старт",0,0,0,"Все видят тариф 120. Твоя main и origin/main указывают на A."],
+      ["Коллега сделал push",1,0,0,"Коллега отправил B. У тебя обе ссылки ещё на A, поэтому status не показывает отставание."],
+      ["git fetch origin",1,1,0,"Теперь Git знает про B. Твоя main на один коммит позади, файл на диске по-прежнему содержит 120."],
+      ["git merge --ff-only origin/main",1,1,1,"Локальная main передвинулась на B. В файле 150. Нового коммита слияния не понадобилось."]
+    ];
+    const history=advanced=>advanced?["A · 120","B · 150"]:["A · 120"];
+    const choices=stages.map(([label],i)=>B(label,()=>render(i)));
+    function render(step){
+      const [,server,tracking,local,why]=stages[step];
+      choices.forEach((b,i)=>b.setAttribute("aria-pressed",String(i===step)));
+      graph.replaceChildren();
+      lane("Общая main",history(server));
+      lane("origin/main",history(tracking));
+      lane("Твоя main",history(local));
+      lane("cat rate",[local?"150":"120"]);
+      output.textContent=why;
+    }
+    row.append(...choices);
+    render(0);
+    return box;
+  }
   if(id==="114"){
     title.textContent="Найди первую ошибку за три проверки";
     const scale=E("input"), caption=E("label"), restart=B("Сначала",reset);
