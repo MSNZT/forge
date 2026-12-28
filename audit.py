@@ -34,6 +34,25 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all(all(c.values()) for c in spec["coaching"].values()))
         self.assertCountEqual([t["id"] for m in modules for t in m["items"]], list(tasks))
 
+    def test_checkout_commands(self):
+        from live.capstone import lab
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        with TemporaryDirectory() as folder, patch.multiple(
+            lab, FAIL=Path(folder)/"fail", PAUSE=Path(folder)/"pause"
+        ), patch.object(lab, "wait") as wait, patch.object(lab, "provision") as provision:
+            lab.main("pause")
+            lab.main("fail")
+            self.assertTrue(lab.PAUSE.exists() and lab.FAIL.exists())
+            lab.main("restore")
+            lab.main("restore")
+            self.assertFalse(lab.PAUSE.exists() or lab.FAIL.exists())
+            wait.assert_not_called()
+            provision.assert_not_called()
+            lab.main("init")
+            provision.assert_called_once_with()
+            self.assertEqual(wait.call_count, 4)
+
     def test_checkout_project(self):
         from live import root,services
         checkout=[m for m in modules if m.get("capstone")]

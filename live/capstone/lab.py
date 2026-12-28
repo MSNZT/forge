@@ -119,19 +119,34 @@ def inspect():
         print(name, [row["value"][1] for row in query(q)])
     print("Последние уведомления",NOTICES.read_text().splitlines()[-4:])
 
-if __name__=="__main__":
-    cmd=sys.argv[1]
-    if cmd=="init":
-        provision()
-        wait(lambda:order("demo",True)["status"] in (200,201),"Не отвечает API")
-        wait(lambda:order("demo")["reason"]=="redis","Не дошла запись PostgreSQL → Kafka → Redis",65)
-        wait(lambda:query('up{job="checkout"} == 1'),"Prometheus не видит приложение")
-    wait(lambda:len(query("checkout_dependency_up == 1"))==3,"Проверь доступность PostgreSQL, Redis и Kafka")
-    elif cmd=="serve":start()
-    elif cmd=="fail":FAIL.write_text(str(int(time.time())+90))
-    elif cmd=="pause":PAUSE.touch()
-    elif cmd=="restore":
+
+def initialize():
+    provision()
+    wait(lambda: order("demo", True)["status"] in (200, 201), "Не отвечает API")
+    wait(lambda: order("demo")["reason"] == "redis",
+         "Не дошла запись PostgreSQL → Kafka → Redis", 65)
+    wait(lambda: query('up{job="checkout"} == 1'), "Prometheus не видит приложение")
+    wait(lambda: len(query('checkout_dependency_up{job="checkout"} == 1')) == 3,
+         "Проверь доступность PostgreSQL, Redis и Kafka")
+
+
+def main(cmd):
+    if cmd == "init":
+        initialize()
+    elif cmd == "serve":
+        start()
+    elif cmd == "fail":
+        FAIL.write_text(str(int(time.time()) + 90))
+    elif cmd == "pause":
+        PAUSE.touch()
+    elif cmd == "restore":
         FAIL.unlink(missing_ok=True)
         PAUSE.unlink(missing_ok=True)
-    elif cmd=="inspect":inspect()
-    else:raise SystemExit("Используй fail, pause, restore или inspect")
+    elif cmd == "inspect":
+        inspect()
+    else:
+        raise SystemExit("Используй fail, pause, restore или inspect")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1] if len(sys.argv) == 2 else None)
