@@ -341,7 +341,14 @@ function update() {
       both: "Python + PostgreSQL + Redis",
     };
     $("#desc").textContent =
-      (stack[moduleNow.env] || "Python · FastAPI · pytest") +
+      ({
+        98:"Redis · redis-cli в терминале",
+        99:"PostgreSQL · pg_dump и pg_restore",
+        100:"Витрина · HTTP, PostgreSQL и Redis",
+        101:"HTTP · curl, PostgreSQL и Redis",
+        102:"PostgreSQL · /lab/answer.sql",
+        103:"PostgreSQL · /lab/answer.sql"
+      }[moduleNow.id] || stack[moduleNow.env] || "Python · FastAPI · pytest") +
       " · Первый запуск собирает образ и может занять несколько минут.";
   }
   if (item.go)

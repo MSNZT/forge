@@ -49,7 +49,7 @@ requirements = [
     "4",
     "2",
     "1",
-    "",
+    "103",
     "1",
     "12",
     "12 10",
@@ -78,7 +78,7 @@ requirements = [
     "36",
     "35 10",
     "35 21",
-    "35",
+    "35 98",
     "36 38",
     "34",
     "42",
@@ -136,6 +136,12 @@ requirements = [
     "83 35 36 38",
     "95 53",
     "94 96 39 66",
+    "01",
+    "06 103",
+    "05 98 99 101",
+    "10 98 102",
+    "",
+    "102",
 ]
 routes = [(name, ids, goal) for _, name, _, goal, ids in tracks]
 
@@ -143,6 +149,12 @@ def apply(modules, tasks):
     by = {int(m["id"]): m for m in modules}
     assert sorted(i for _, ids, _ in routes for i in ids) == sorted(by)
     extra = {
+        98: ["https://redis.io/docs/latest/commands/ttl/", "https://redis.io/docs/latest/commands/set/"],
+        99: ["https://www.postgresql.org/docs/15/app-pgdump.html", "https://www.postgresql.org/docs/15/app-pgrestore.html"],
+        100: ["https://redis.io/docs/latest/commands/type/", "https://www.postgresql.org/docs/15/sql-copy.html"],
+        101: ["https://www.rfc-editor.org/rfc/rfc9110.html#section-13.1.2", "https://www.rfc-editor.org/rfc/rfc9111.html"],
+        102: ["https://www.postgresql.org/docs/15/tutorial-select.html"],
+        103: ["https://www.postgresql.org/docs/15/tutorial-join.html", "https://www.postgresql.org/docs/15/tutorial-agg.html"],
         93: ["https://pkg.go.dev/io#ReadFull","https://pkg.go.dev/net#Conn"],
         94: ["https://www.postgresql.org/docs/15/transaction-iso.html","https://www.postgresql.org/docs/15/explicit-locking.html"],
         95: ["https://go.dev/doc/effective_go#interfaces_and_types"],

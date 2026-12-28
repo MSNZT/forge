@@ -58,7 +58,7 @@ function prediction(x) {
 
 // Tokenize text nodes only. Never interpret lesson contents as HTML.
 function colorExamples(root, m) {
-  const commands = /^(?:pwd|cd|ls|cat|echo|printf|mkdir|touch|cp|mv|rm|diff|git|curl|docker|kubectl|go|psql|sqlite3|redis-cli|chmod|chown|ps|tar|find|grep|awk|sed|sort|uniq|sleep|kill|wait|nano|whoami|head|tail|readlink|set|export|bash|sh|id|wc|jq|true|false|test|ss|ip|env|python3?|pip|make|k6)$/;
+  const commands = /^(?:pwd|cd|ls|cat|echo|printf|mkdir|touch|cp|mv|rm|diff|git|curl|docker|kubectl|go|psql|pg_dump|pg_restore|createdb|sqlite3|redis-cli|chmod|chown|ps|tar|find|grep|awk|sed|sort|uniq|sleep|kill|wait|nano|whoami|head|tail|readlink|set|export|bash|sh|id|wc|jq|true|false|test|ss|ip|env|python3?|pip|make|k6)$/;
   const tokens = /"[^"\n]*"|'[^'\n]*'|\/\/.*|\$[?!\w]+|--?[\w-]+|[\w.]+|>>|&&|\|\||[>|<;]|\s+|./gu;
   function paint(node,line) {
     for(const word of line.match(tokens) || []) {

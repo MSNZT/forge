@@ -36,7 +36,7 @@ async def main():
     }
     if requested:
         available = {
-            uid[:2]
+            uid.partition("-")[0]
             for uid, t in tasks.items()
             if (not t["engine"] or lab.allow_engine)
             and (not t.get("kind") or lab.allow_kind)
@@ -74,7 +74,7 @@ async def main():
     selected = [
         (uid, t) for uid, t in tasks.items()
         if (not smoke or uid in chosen)
-        and (not requested or uid[:2] in requested)
+        and (not requested or uid.partition("-")[0] in requested)
         and (not t["engine"] or lab.allow_engine)
         and (not t.get("kind") or lab.allow_kind)
     ]
@@ -96,7 +96,7 @@ async def main():
             answer = t.get("run", t["answer"])
             if uid in ("07-bg", "07-env"):
                 answer = answer.replace(" &", " </dev/null >/dev/null 2>&1 &")
-            if t.get("file") and int(uid[:2]) >= 64:
+            if t.get("file") and int(uid.partition("-")[0]) >= 64:
                 await lab.edit(t["file"], t["answer"])
                 if await lab.edit(t["file"]) != t["answer"]:
                     raise ValueError("Редактор изменил решение")

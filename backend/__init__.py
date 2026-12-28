@@ -25,6 +25,9 @@ for section in (
     "modeling",
     "analytics",
     "isolation",
+    "first_sql",
+    "storage",
+    "storefront",
 ):
     import_module("." + section, __name__)
 for m in modules:

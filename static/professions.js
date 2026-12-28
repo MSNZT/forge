@@ -14,12 +14,14 @@ const professions = [
       ["Конкурентность","Ограничь число обработчиков, останови их и найди узкое место.",[36,37,69]],
       ["HTTP от клиента до обработчика","Найди нужный хост, реализуй API и проверь обработчик.",[10,81,38,73]],
       ["Надёжность сервиса","Ограничь повторы и параллельную нагрузку. Заверши принятые запросы перед выпуском.",[85,86,87]],
+      ["Первые запросы и кеш","Собери выборку на SQL, найди клиентов без покупок и прочитай ключи Redis.",[102,103,98]],
       ["Хранение заказов","Свяжи Go с PostgreSQL, разбери блокировки и обновление кеша.",[11,21,22,39,52,40]],
       ["Проектирование БД","Проверь связи и перенеси продажи без потери истории цен.",[89,90]],
       ["Контракты и доступ","Свяжи сервисы по gRPC и проверь права клиента.",[41,70,56,75]],
       ["Обмен событиями","Пройди путь от записи в БД до доставки события и повторной обработки.",[53,54,64,55,65,66]],
       ["Упаковка и выпуск","Собери образ и запусти несколько сервисов с общей конфигурацией.",[12,13,14,82,15]],
       ["Наблюдаемость","От запроса с высокой задержкой доберись до конкретного участка кода.",[57,67,71,58,68]],
+      ["Восстановление витрины","Сравни HTTP-ответ с данными, верни потерянный товар и сохрани заказы.",[99,101,100]],
       ["Склад и доставка","Передай заказ по TCP, проверь остаток и переживи повторный ответ банка.",[93,94,95,96,97]],
       ["Проект · бронирование","Прими заказ один раз даже при повторах и конкурирующих запросах.",[60]]
     ]
@@ -37,7 +39,8 @@ const professions = [
       ["Выпуск и откат","Останови конвейер при ошибке и переключи версию без потери данных.",[31,62]],
       ["Kubernetes","Проверь манифесты и восстанови выпуск в локальном кластере kind.",[59,72]],
       ["Метрики и трассировка","Найди причину замедления по метрикам и трассе запроса.",[57,67,71]],
-      ["Практикум · дежурство","Локализуй поломку, восстанови ответ API и проверь результат.",[16,61]]
+      ["Данные магазина","От первой выборки и кеша до восстановления заказа из архива.",[102,103,98,99,101]],
+      ["Практикум · дежурство","Локализуй поломку, восстанови ответ API и проверь результат.",[16,61,100]]
     ]
   }
 ];
@@ -189,7 +192,8 @@ const assessmentPairs = {
   73:"copy handler",75:"token policy",76:"add batch",77:"limit debit",78:"count filter",
   79:"lookup freq",80:"review merge",81:"admin probe",82:"env verify",
   83:"subtotal batch",84:"last index",85:"budget fetch",86:"offer limit",87:"health drain",89:"sku line",90:"snapshot split",91:"base daily",92:"first weighted",
-  93:"length exchange",94:"snapshot claim",95:"rule decorator",96:"timeout history",97:"lock apply"
+  93:"length exchange",94:"snapshot claim",95:"rule decorator",96:"timeout history",97:"lock apply",
+  98:"read once",99:"inventory repair",100:"format missing",101:"body conditional",102:"names latest",103:"receipt revenue"
 };
 function assessmentIds(block,exam) {
   return blockModules(block).flatMap(m => {
@@ -379,5 +383,47 @@ function frameDemo() {
   box.append(E("b","Два сообщения в одном потоке"),E("p","Числа задают длину, буквы составляют тело. Дважды прочитай по три байта. Какое сообщение уже можно передать приложению?"),
     cells,one,three,B("Сначала",()=>{offset=0;advance(0)}),output);
   advance(0);
+  return box;
+}
+
+// A worked example using the same six orders as the first SQL exercise.
+function queryDemo() {
+  const box=E("section","","hostDemo metricDemo queryDemo");
+  const source=[
+    [1,100,"paid"],[2,200,"new"],[3,300,"paid"],
+    [4,200,"paid"],[5,200,"cancelled"],[6,100,"paid"]
+  ];
+  let step=0;
+  const labels=["Оставить оплаченные","Отсортировать","Взять первые две","Сначала"];
+  const tips=[
+    "У каждой строки есть номер, сумма и статус. Сколько строк останется после фильтра?",
+    "Заказы 2 и 5 исключены по статусу. Как теперь поставить самую крупную сумму первой?",
+    "У заказов 1 и 6 поровну. Меньший номер оказался выше. Какие строки оставит LIMIT 2?",
+    "Остались номера 3 и 4. Исходные данные не изменились."
+  ];
+  const code=E("code"), table=E("table"), body=E("tbody"), head=E("thead"), row=E("tr");
+  const tip=E("p"), next=B("",()=>{step=(step+1)%4;render()});
+  table.setAttribute("aria-label","Результат запроса по шагам");
+  for(const name of ["id","amount","status"]) row.append(E("th",name));
+  head.append(row);
+  table.append(head,body);
+  tip.setAttribute("aria-live","polite");
+  function render() {
+    let rows=source.slice();
+    if(step>0) rows=rows.filter(r=>r[2]==="paid");
+    if(step>1) rows.sort((a,b)=>b[1]-a[1] || a[0]-b[0]);
+    if(step>2) rows=rows.slice(0,2);
+    code.textContent=["SELECT id, amount, status FROM orders","WHERE status = 'paid'","ORDER BY amount DESC, id","LIMIT 2"].slice(0,step+1).join("\n")+";";
+    body.replaceChildren();
+    for(const values of rows) {
+      const tr=E("tr");
+      for(const value of values) tr.append(E("td",String(value)));
+      body.append(tr);
+    }
+    tip.textContent=tips[step];
+    next.textContent=labels[step];
+  }
+  box.append(E("b","Два самых дорогих оплаченных заказа"),code,table,tip,next);
+  render();
   return box;
 }

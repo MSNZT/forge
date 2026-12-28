@@ -1089,3 +1089,6 @@ body:not(.portal) .tabs button,body:not(.portal) footer button { padding:8px 13p
 .frameBytes span { font:600 16px/2.5 monospace; text-align:center; border-radius:8px; background:white; color:#67677b; border:1px dashed #bbb8d6 }
 .frameBytes .seen { color:white; background:#5942bb; border-style:solid }
 .frameBytes .seen.data { background:#12675e }
+#read .queryDemo code { display:block; white-space:pre-wrap; overflow-wrap:anywhere; padding:14px; margin:14px 0; border-radius:10px; background:#1b2036; color:#d5efff; line-height:1.55 }
+#read .queryDemo table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; background:white }
+#read .queryDemo td,#read .queryDemo th { text-align:left; padding:7px 10px; border-bottom:1px solid #e4e0f3; font-size:14px }

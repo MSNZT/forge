@@ -356,7 +356,7 @@ function setup(kind) {
   show(
     kind,
     duty
-      ? "Случайные аварии HTTP-сервиса, Kafka и RabbitMQ. Смена начинается с первого оповещения. Найди причину, восстанови сервис и запиши разбор. Следующее оповещение приходит по кнопке «Далее»."
+      ? "Сбои HTTP-сервиса, витрины магазина и очередей сообщений. Смена начинается с первого оповещения. Найди причину, восстанови сервис и запиши разбор. Следующее оповещение приходит по кнопке «Далее»."
       : "Серия без повторов с секундомером и отдельными черновиками. Успешные проверки идут в общий прогресс. Переходи дальше или вернись к пропущенным через итоги.",
   );
   if (session) {
@@ -403,6 +403,7 @@ function setup(kind) {
   const dutyArea = picker([
     ["both", "Все инциденты"],
     ["61", "HTTP и Linux"],
+    ["100", "Витрина · PostgreSQL и Redis"],
     ["74", "Kafka и RabbitMQ"],
   ]);
   if (duty) field("Смена", dutyArea);
@@ -414,7 +415,7 @@ function setup(kind) {
     return state.modules
       .filter((m) =>
         duty
-          ? ["61", "74"].includes(m.id) &&
+          ? ["61", "74", "100"].includes(m.id) &&
             (dutyArea.value === "both" || dutyArea.value === m.id)
           : (!m.engine || state.engine) &&
             (!m.kind || state.kind) &&
@@ -445,8 +446,8 @@ function setup(kind) {
     go.disabled = !count;
     note.textContent =
       (count ? "В серии — " + count + ". " : "Подходящих задач нет. ") +
-      (state.engine ? "" : "Вложенный Docker запускается на сайте. ") +
-      (state.kind ? "" : "Для кластера нужен kind. ") +
+      (duty || state.engine ? "" : "Вложенный Docker запускается на сайте. ") +
+      (duty || state.kind ? "" : "Для кластера нужен kind. ") +
       (state.reading ? "Сейчас доступно только чтение." : "");
   }
   function start() {

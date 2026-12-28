@@ -414,13 +414,14 @@ function lessonBody(root, m) {
   if(m.id === "76" && !brief) root.append(traceTicket());
   if(m.id === "81") root.append(hostDiagram());
   if(["85","86"].includes(m.id)) root.append(loadExperiment(m.id));
+  if(m.id==="102") root.append(queryDemo());
   if(m.id==="91") root.append(metricDemo());
   if(m.id==="93") root.append(frameDemo());
   if(m.id==="94") root.append(snapshotDemo());
   if(m.id==="96") root.append(sagaDemo());
   const parts = m.theory.split("\n\n");
   const example = [E("pre",x.code), E("p",x.why)];
-  if (Number(m.id) <= 16) example[0].dataset.commands = "true";
+  if (Number(m.id) <= 16 || ["98","99","100","101"].includes(m.id)) example[0].dataset.commands = "true";
   if (m.id === "01") {
     root.append(E("h2","Как записать ответ в файл"), E("pre","$ echo hello > greeting.txt\n$ cat greeting.txt\nhello","transcript"), E("p",parts[0]),
       fold("Папки и пути",E("p",parts[1]),E("p",parts[2])),

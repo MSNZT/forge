@@ -127,13 +127,16 @@ def fn(slug, title, goal, note, hint, sig, body, tests, imports="", **kwargs):
 
 
 def sql(slug, title, goal, note, hint, query):
-    variants = 5 if modules[-1]["id"] in ("91", "92") else 2
+    variants = 5 if modules[-1]["id"] in ("91", "92", "102", "103") else 2
     tests = f"""import psycopg
 from pathlib import Path
 with psycopg.connect() as c:
     for variant in range({variants}):
         if variant == 2:
             c.execute("INSERT INTO orders VALUES (20,1,300,'paid','2026-01-02'),(21,1,300,'paid','2026-01-02'),(22,4,50,'paid','2026-01-06'),(23,3,45,'new','2026-01-05')")
+        if variant == 2 and {"True" if modules[-1]["id"] in ("102","103") else "False"}:
+            c.execute("INSERT INTO clients VALUES(5,'Ada'),(6,'Max')")
+            c.execute("INSERT INTO orders VALUES(24,5,700,'paid','2026-01-04'),(25,6,400,'cancelled','2026-01-02')")
         if variant == 3:
             c.execute("DELETE FROM orders WHERE status='paid'")
         if variant == 4:
