@@ -91,22 +91,10 @@ function bootCampus(data) {
     if (b && !document.body.classList.contains("portal")) return showRole(career,career.blocks.indexOf(b));
     showProfessions();
   };
-  const resume = byID(data.current || session?.ids[session.pos]);
-  if (resume) {
-    career=roleBy(session?.assessment?.role || draftStore.getItem("career:"+resume.id)) || null;
-    useBank(resume);
-    select(resume, !!data.current);
-  } else catalog();
+  return routing.init(data);
 }
 function lessonLink(m, key, ok, active = false) {
-  const b = B(
-    "",
-    () => {
-      scope = key;
-      learn(m, 0);
-    },
-    "lessonLink",
-  );
+  const b = routing.link("",routing.lessonPath(m),"lessonLink");
   b.append(
     E("span", ok ? "✓" : "○"),
     E("b", m.title),
@@ -119,62 +107,8 @@ function catalog(key) {
   career=null;
   openPage("tracks");
   const g = tracks.find((t) => t.key === key);
+  routing.catalogue(g);
   if (!g) {
-    const input = E("input");
-    input.placeholder = "Найти урок или задачу";
-    input.type = "search";
-    input.setAttribute("aria-label", input.placeholder);
-    const grid = E("div", "", "trackGrid"),
-      results = E("div", "", "results");
-    for (const t of tracks) {
-      const tasks = t.ids.flatMap(moduleByItems);
-      const n = tasks.filter(done).length;
-      const card = B("", () => catalog(t.key), "trackCard");
-      const badge = E("b", {
-        go:"Go",linux:">_",data:"SQL",containers:"◫",algo:"[ ]",web:"//",
-        design:"↳",model:"ER",analytics:"%",reliability:"↻",events:"⇄",ops:"↗",git:"±",python:"Py"
-      }[t.key], "badge " + t.key);
-      const title = E("div","","cardTitle");
-      title.append(badge,E("h2", t.name),E("i","→"));
-      const counts = E("div","","counts");
-      counts.append(E("span", "Уроки · " + t.ids.length));
-      if (!state.reading) counts.append(E("span", n + " / " + tasks.length + " заданий"));
-      else counts.append(E("span", "Задания · " + tasks.length));
-      card.append(title,E("p",t.description),counts);
-      if (!state.reading) {
-        const meter = E("progress");
-        meter.max = tasks.length;
-        meter.value = n;
-        meter.setAttribute("aria-label",t.name);
-        card.append(meter);
-      }
-      grid.append(card);
-    }
-    input.oninput = () => {
-      const q = input.value.trim().toLowerCase();
-      grid.hidden = !!q;
-      results.replaceChildren();
-      if (!q) return;
-      for (const m of state.modules) {
-        const hits = m.items.filter((t) => t.title.toLowerCase().includes(q));
-        if (!hits.length && !m.title.toLowerCase().includes(q) && q !== m.id)
-          continue;
-        results.append(lessonLink(m, trackFor(m).key, m.items.every(done)));
-        for (const t of hits)
-          results.append(
-            B(
-              t.title,
-              () => {
-                useBank(t);
-                launch(t);
-              },
-              "hit",
-            ),
-          );
-      }
-      if (!results.children.length)
-        results.append(E("p", "Совпадений нет. Попробуй другое название."));
-    };
     const lastTrack = tracks.find(t => t.key === draftStore.getItem("campusLab")) || tracks[0];
     const [lastLesson,lastMode,lastTask] = saved(lastTrack.key);
     const selected = lastTrack.ids.includes(lastLesson) && moduleBy(lastLesson);
@@ -187,7 +121,7 @@ function catalog(key) {
         lastTrack.ids.map(moduleBy).find(m => !m.items.every(done));
     const focusTask = selected === start && start && lastMode === 2 &&
       start.items.includes(byID(lastTask)) && !done(byID(lastTask)) ? byID(lastTask) : null;
-    const active = run ? item : null;
+    const active = run ? item : routing.parkedTask() || (session && byID(session.ids[session.pos]));
     const current = active || focusTask;
     const lesson = current ? locate(current) : start;
     if (lesson) {
@@ -198,8 +132,8 @@ function catalog(key) {
         info.append(E("small","Рекомендуемый маршрут · Go-бэкенд"),
           E("h1","Начни с первой функции на Go"),
           E("p","Посчитай стоимость билетов в редакторе справа. Параллельно осваивай терминал Linux и Git. Базы данных понадобятся, когда начнёшь сохранять заказы."),
-          B("Начать первый урок →",()=>{career=roleBy("backend");learn(moduleBy("76"));},"cta"),
-          B("Программа Go-бэкенда",()=>showRole(roleBy("backend")),"back"));
+          routing.link("Начать первый урок →",routing.lessonPath(moduleBy("76"),roleBy("backend")),"cta"),
+          routing.link("Программа Go-бэкенда","/careers/backend","back"));
       } else info.append(E("small", t.name + "   /   Урок " + (t.ids.indexOf(lesson.id)+1)),
         E("h1",current ? current.title : lesson.title),
         E("p",current ? lesson.title : lesson.summary),
@@ -207,7 +141,7 @@ function catalog(key) {
           () => {
             const target=current || lesson.items.find(t=>!done(t));
             career=roleBy(session?.assessment?.role) || (savedRole?.blocks.some(b=>b[2].includes(Number(lesson.id))) ? savedRole : roleBy(draftStore.getItem("career:"+target?.id))) || null;
-            if(active) return read($("#read").dataset.mode || "task");
+            if(active) return active===item ? read($("#read").dataset.mode || "task") : select(active);
             return focusTask ? launch(focusTask) : enterLesson(lesson);
           }, "cta"));
       const art = E("img");
@@ -217,9 +151,7 @@ function catalog(key) {
       campus.append(banner);
     }
     if(!session) campus.append(studyPlan(savedRole || roleBy("backend")));
-    const row = E("div","","sectionTitle");
-    row.append(E("h2","Направления"),input);
-    campus.append(row, results, grid);
+    campus.append(E("forge-library"));
     return;
   }
   campus.append(
@@ -260,28 +192,8 @@ function catalog(key) {
     );
     d.append(s);
     if (m === next) d.classList.add("focus");
-    d.append(
-      B(
-        "Открыть урок →",
-        () => {
-          scope = g.key;
-          learn(m, 0);
-        },
-        "openLesson",
-      ),
-    );
-    m.items.forEach((t) =>
-      d.append(
-        B(
-          (done(t) ? "✓  " : "") + t.title,
-          () => {
-            scope = g.key;
-            launch(t);
-          },
-          "bankTask",
-        ),
-      ),
-    );
+    d.append(routing.link("Открыть урок →",routing.lessonPath(m),"openLesson"));
+    for(const t of m.items) d.append(routing.link((done(t) ? "✓  " : "") + t.title,routing.taskPath(t),"bankTask"));
     campus.append(d);
   }
 }
@@ -339,8 +251,10 @@ async function learn(m, step=0) {
     return;
   }
   const target = m.items.find(t => !done(t)) || m.items[0];
+  const mode=step===3?"recap":"theory";
+  if(!session)return select(target,false,mode);
   await launch(target);
-  if (!session && item === target) read(step === 3 ? "recap" : "theory");
+  if (!session && item === target) read(mode);
 }
 function recap(page, m, a, g) {
   const todo = a.filter((t) => !done(t)),

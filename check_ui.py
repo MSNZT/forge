@@ -31,6 +31,24 @@ window.addEventListener("load", async () => {
   try {
     expect(!document.querySelector("#myCourse"), "Лишняя вкладка");
     expect(document.querySelectorAll(".trackCard").length === tracks.length, "Каталог");
+    const idle = () => new Promise(resolve=>setTimeout(resolve,30));
+    const jump = async delta => {
+      const finish = new Promise(resolve=>window.addEventListener("popstate",resolve,{once:true}));
+      history.go(delta);
+      await finish; await idle();
+    };
+    document.querySelector('a[href="/tracks/linux"]').click();
+    await idle();
+    expect(location.pathname==="/tracks/linux","Адрес направления");
+    document.querySelector(".openLesson").click();
+    await idle();
+    expect(location.pathname==="/learn/01-pwd/theory","Адрес урока");
+    $("#notes").click();
+    expect(location.pathname==="/learn/01-pwd/notes","Адрес заметок");
+    await jump(-1);
+    expect($("#read").dataset.mode==="theory","Назад к теории");
+    await jump(1);
+    expect($("#read").dataset.mode==="notes","Вперёд к заметкам");
     $("#professions").click();
     expect(document.querySelectorAll(".roleCard").length === 2, "Профессии");
     for (const role of professions) {

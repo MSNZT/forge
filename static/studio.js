@@ -42,6 +42,7 @@ function watch(k = "brackets") {
   else frame.src = "/static/atlas.html#" + (k || "brackets");
   $("#screen").replaceChildren(frame);
   $("#viewer").showModal();
+  routing.panel("atlas-"+(k||"brackets"));
 }
 $("#viewer").onclose = () => $("#screen").replaceChildren();
 $("#back").onclick = () => $("#viewer").close();

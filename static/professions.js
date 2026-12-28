@@ -70,12 +70,13 @@ function roleNavigation() {
 function showProfessions() {
   career=null;
   openPage("professions");
+  routing.record("/careers","Профессии");
   roleNavigation();
   campus.append(heading("Профессии","Чему хочешь научиться?","Выбери маршрут или открой отдельную тему в направлениях. Решённые задания сохраняются в обоих маршрутах."));
   const cards = E("div","","roleCards");
   for (const role of professions) {
     const n=role.blocks.filter(b=>examPassed(role,b)).length;
-    const card=B("",()=>showRole(role),"roleCard");
+    const card=routing.link("",routing.rolePath(role),"roleCard");
     card.append(E("small", role.blocks.length+" блоков"),E("h2",role.name),
       E("p",role.result),E("b",n ? "Сдано блоков · "+n+" →" : "Смотреть программу →"));
     cards.append(card);
@@ -85,6 +86,7 @@ function showProfessions() {
 
 function showRole(role, index) {
   openPage("program");
+  routing.record(routing.rolePath(role,index),role.name);
   roleNavigation();
   career=role;
   const passed=role.blocks.filter(b=>examPassed(role,b)).length;
@@ -110,7 +112,7 @@ function showRole(role, index) {
     label.append(E("i",examPassed(role,block)?"✓":String(i+1)),desc,E("em",solved+" / "+total.length));
     const content=E("div","","blockBody");
     for(const m of lessons) {
-      const row=B("",()=>enterLesson(m),"lessonLink");
+      const row=routing.link("",routing.lessonPath(m,role),"lessonLink");
       row.append(E("span",m.items.every(done)?"✓":"○"),E("b",m.title),E("em",m.items.filter(done).length+" / "+m.items.length));
       content.append(row);
     }

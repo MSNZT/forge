@@ -140,9 +140,9 @@ function nav() {
     n.append(b);
     if (show)
       for (const t of hits) {
-        const cell = button(
+        const cell = session ? button(t.title,()=>choose(t),"sub"+(item===t?" active":"")) : routing.link(
           t.title,
-          () => choose(t),
+          routing.taskPath(t,"task",career),
           "sub" + (item === t ? " active" : ""),
         );
         cell.prepend(element("i", "", done(t) ? "done" : ""));
@@ -174,6 +174,7 @@ function read(mode = "task") {
       : mode === "theory"
         ? moduleNow.title
         : mode === "recap" ? "Итог урока" : "Мои заметки";
+  routing.lesson(mode,title);
   r.append(
     element(
       "span",
@@ -394,17 +395,17 @@ function update() {
       session.pos === session.ids.length - 1 ? "Итоги →" : "Далее →";
   } else setNextLabel();
 }
-async function select(t, restore = false) {
+async function select(t, restore = false, mode = "task") {
   if (!t || busy) return;
   document.body.classList.remove("show");
   if (item !== t && run) {
-    if (
-      !confirm(
-        "Сменить задачу? Контейнер и его файлы будут удалены. Прогресс сохранится.",
-      )
-    )
-      return;
-    if (!(await action("stop"))) return;
+    // Navigation must not delete files. Only starting another lab displaces it.
+    routing.park({current:item.id,run});
+    const old=ws;
+    ws=null;
+    run=null;
+    old?.close();
+    term.reset();
   }
   if (!session) useBank(t);
   const changed = item !== t;
@@ -421,19 +422,20 @@ async function select(t, restore = false) {
   moduleNow = state.modules.find((m) => m.items.includes(t));
   expanded = moduleNow.id;
   draftStore.setItem("forge-last", item.id);
-  $("#crumb").textContent = (careerBlock(moduleNow)?.[0] || trackFor(moduleNow).name) + "   /   " + moduleNow.title;
+
   $("#position").textContent = taskPosition();
   nav();
-  read();
+  read(mode);
   window.scrollTo(0, 0);
   result("");
   update();
   if (!$("#search").value)
     $("nav .active")?.scrollIntoView({ block: "nearest" });
-  if (restore) {
-    run = state.run;
+  if (routing.resume(t) || restore) {
+    if(restore) run=state.run;
     await action("start");
   }
+  return true;
 }
 function connect() {
   term.reset();
@@ -547,6 +549,14 @@ $("#load").onclick = () => {
 async function action(op) {
   if (busy) return false;
   const preparing = op === "start" || op === "reset";
+  if(preparing && routing.parkedTask()){
+    busy=true;
+    try {
+      if(!await routing.releaseParked())return false;
+    } catch(err) {
+      result(err.message);return false;
+    } finally {busy=false;routing.flush()}
+  }
   const editorOpen = !$("#editor").hidden;
   if (preparing || op === "stop") {
     $("#editor").hidden = true;
@@ -648,6 +658,7 @@ async function action(op) {
       $("#editor").hidden = false;
     busy = false;
     update();
+    routing.flush();
   }
 }
 $("#menu").onclick = () => document.body.classList.toggle("show");
@@ -712,7 +723,7 @@ window.addEventListener("DOMContentLoaded", async () => {
     state = data;
     all = data.modules.flatMap((m) => m.items);
     restoreSession(data.current);
-    bootCampus(data);
+    await bootCampus(data);
   } catch (err) {
     $("#campus").textContent = "Не удалось загрузить курс. " + err.message;
   }

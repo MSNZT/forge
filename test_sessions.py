@@ -99,6 +99,16 @@ class SessionChecks(unittest.IsolatedAsyncioTestCase):
                 server.index,
             )
 
+    async def test_deep_links(self):
+        for path in ("/tracks/linux", "/careers/backend", "/learn/76-add/theory", "/learn/01-pwd/task"):
+            req=make_mocked_request("GET",path,headers={"Host":server.HOST},app=server.app)
+            match=await server.app.router.resolve(req)
+            self.assertIs(match.handler,server.index)
+        with self.assertRaises(web.HTTPFound) as ctx:
+            await server.guard(make_mocked_request("GET","/learn/76-add/notes?career=backend",
+                headers={"Host":"localhost:7840"}),server.index)
+        self.assertEqual(ctx.exception.location,"http://127.0.0.1:7840/learn/76-add/notes?career=backend")
+
     async def test_reserve_snapshot(self):
         self.lab.uid = "60-reserve"
         self.lab.check.return_value = (True, "")

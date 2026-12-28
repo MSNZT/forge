@@ -3,6 +3,7 @@ import fcntl
 import hashlib
 import json
 import os
+import re
 import secrets
 import signal
 import sqlite3
@@ -34,18 +35,22 @@ last = time.monotonic()
 clients = set()
 
 
+PAGE = r"/(?:tracks/[a-z0-9-]+|careers(?:/[a-z0-9-]+)?|learn/[A-Za-z0-9_-]+/(?:task|theory|notes|recap))/?"
+
 @web.middleware
 async def guard(req, handler):
     # Keep one origin for browser storage, the terminal and command requests.
+    page_request = req.method in {"GET","HEAD"} and (
+        req.path == "/" or re.fullmatch(PAGE, req.path)
+    )
     if (
-        req.method in {"GET", "HEAD"}
-        and req.path == "/"
+        page_request
         and req.host == "localhost:7840"
     ):
-        raise web.HTTPFound("http://" + HOST + "/")
+        raise web.HTTPFound("http://" + HOST + req.path_qs)
     if req.host != HOST or (
         req.headers.get("Sec-Fetch-Site") == "cross-site"
-        and not (req.method in {"GET", "HEAD"} and req.path == "/")
+        and not page_request
     ):
         raise web.HTTPForbidden()
     if req.method == "POST" or req.path == "/term":
@@ -380,6 +385,7 @@ app = web.Application(middlewares=[guard], client_max_size=65536)
 app.add_routes(
     [
         web.get("/", index),
+        web.get("/{front:" + PAGE[1:] + "}", index),
         web.get("/data", data),
         web.get("/preparation", preparation),
         web.get("/term", terminal),
