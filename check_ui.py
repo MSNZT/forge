@@ -217,6 +217,18 @@ window.addEventListener("load", async () => {
         expect(!$("#read .loadDemo.tight"), "Запас " + m.id);
       }
       if (m.id === "88") expect($("#start").closest("#welcome"), "Терминал проекта");
+      if (goExamples[m.id]) {
+        const sample = $("#read .goExample");
+        const choices = sample.querySelectorAll("button");
+        const messages = new Set();
+        for(const choice of choices){
+          choice.click();
+          expect(choice.getAttribute("aria-pressed")==="true","Выбор примера Go "+m.id);
+          expect(sample.querySelector("tbody tr") && !sample.textContent.includes("undefined"),"Строки примера "+m.id);
+          messages.add(sample.querySelector("output").textContent);
+        }
+        expect(choices.length>1 && messages.size===choices.length,"Варианты примера "+m.id);
+      }
       if (m.id === "76") {
         expect($("#source").getBoundingClientRect().height > 0, "Редактор до запуска Docker");
         const source = $("#source");

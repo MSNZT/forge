@@ -390,8 +390,11 @@ function lessonBody(root, m) {
         root.append(E("p",parts[i]));
       }
       if(terms[i])root.append(terms[i]);
-      if(i===0) root.append(...example);
+      const exampleAt = {"77":2, "79":3, "36":2}[m.id] || 1;
+      if(i+1===exampleAt) root.append(...example);
       explain(i+1);
+      const model=goExamples[m.id];
+      if(model?.after===i+1)root.append(goExamplePanel(model));
     }
     root.append(...terms.slice(parts.length));
   }

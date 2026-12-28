@@ -60,3 +60,7 @@
 .bisectStrip .ok {background:#d6f1e7;color:#19543d}
 .bisectStrip .bad {background:#ffe5de;color:#8e3422}
 .bisectStrip .midpoint,.bisectStrip .firstBad {outline:2px solid #544bc0}
+#read .goExample .demoControls button {background:white;color:#31405b;font:600 .92rem/1.35 system-ui;padding:.65rem .85rem;border:1px solid #d5deed;border-radius:10px}
+#read .goExample .demoControls button:hover {background:#ece9ff;color:#4931ac}
+#read .goExample .demoControls button[aria-pressed=true] {background:#4733a1;color:white;border-color:#4733a1}
+#read .goExample .demoGrid td {font-family:ui-monospace,monospace}

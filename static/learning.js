@@ -227,3 +227,138 @@ function gitDemo(id) {
   row.append(...buttons);paint(0);
   return box;
 }
+
+// Small deterministic models. No learner code is executed in the browser.
+const goExamples = {
+  77: {
+    after:2, title:"Как поймать ошибку на границе",
+    choices:["Сумма ≥ 1000","Сумма > 1000"],
+    columns:["Корзина","Условие","Доставка"],
+    run(strict){
+      const rows=[999,1000,1001].map(n=>{
+        const free=strict?n>1000:n>=1000;
+        return [n+" ₽",String(free),free?"0 ₽":"90 ₽"];
+      });
+      return [rows,1,strict?"Ровно при 1000 ₽ появилась плата. Заказы на 999 и 1001 такую ошибку не обнаружат.":"При 1000 ₽ условие уже истинно. Измени знак и посмотри на среднюю строку."];
+    }
+  },
+  78: {
+    after:4, title:"Когда обнулять счётчик",
+    choices:["Сумма до цикла","Сумма внутри цикла","Пустой список"],
+    columns:["Индекс","Цена","До","После"],
+    run(mode){
+      let sum=0;
+      const rows=(mode===2?[]:[40,15,20]).map((price,i)=>{
+        if(mode===1)sum=0;
+        const before=sum;
+        sum+=price;
+        return [i,price,before,sum];
+      });
+      return [rows,rows.length-1,["Ответ 75. В начале каждого шага уже учтены все предыдущие покупки.","Ответ 20. При каждом новом товаре предыдущий итог теряется.","Ответ 0. Цикл не начался, функция вернула начальное значение суммы."][mode]];
+    }
+  },
+  79: {
+    after:3,title:"Кому досталась отметка об оплате?",
+    choices:["b := a","b := &a"],
+    columns:["Операция","a.Paid","b.Paid"],
+    run(pointer){
+      const a={Paid:false}, b=pointer?a:{...a};
+      const rows=[[pointer?"b := &a":"b := a",a.Paid,b.Paid]];
+      b.Paid=true;
+      rows.push(["b.Paid = true",a.Paid,b.Paid]);
+      return [rows,1,pointer?"Обе переменные ведут к одной записи. Изменение видно и через a.":"У каждой записи своё поле Paid. Исходная запись a не изменилась."];
+    }
+  },
+  34: {
+    after:2,title:"Что станет со второй ценой после append?",
+    choices:["all[:1]","all[:1:1]","Копия"],
+    columns:["Срез","До","После добавления 99"],
+    run(mode){
+      const all=[10,20,30];
+      if(mode===0)all[1]=99;
+      return [[["all","10, 20, 30",all.join(", ")],["part","10","10, 99"]],0,
+        ["У part есть запас ёмкости. Запись проходит по существующей второй ячейке all.","Длина и ёмкость равны 1. При добавлении нужен другой массив. До добавления первая ячейка общая.","У копии отдельные числа с самого начала. Даже до append запись в part[0] не затрагивает all."][mode]];
+    }
+  },
+  35: {
+    after:1,title:"Что вернул последний Read?",
+    choices:["Данные и EOF","Только EOF","Данные и ошибка"],
+    columns:["Буфер","n","err","В обработку"],
+    run(mode){
+      const n=mode===1?0:2, buf=n?"XYCDE":"ABCDE";
+      return [[[buf,n,mode===2?"сбой":"EOF",buf.slice(0,n)||"пусто"]],0,
+        ["Обработай XY, затем заверши чтение. Ранний выход по EOF потерял бы два байта.","Буфер может содержать старые байты. При n = 0 ни один из них не новый.","Сохрани XY и сообщи об ошибке. По этим данным нельзя считать сообщение полным."][mode]];
+    }
+  },
+  36: {
+    after:2,title:"Успеет ли отправитель продолжить работу?",
+    choices:["Есть место","Буфер полон","Канал nil"],
+    columns:["Вариант","До отправки","Действие"],
+    run(mode){
+      const state=["0 из 1","1 из 1","nil"][mode];
+      return [[["ch <- v",state,mode?"ожидание":"отправка"],["select с default",state,mode?"пропуск":"отправка"]],1,
+        ["Значение помещается в буфер, получатель сейчас не нужен.","Никто не читает канал. Обычная отправка ждёт освобождения места, default позволяет выйти сразу.","Отправка в nil-канал заблокирована. В select эта ветка не готова, поэтому сработает default."][mode]];
+    }
+  },
+  37: {
+    after:2,title:"Один остаток, два покупателя",
+    choices:["Раздельные блокировки","Одна критическая секция"],
+    columns:["Шаг","Остаток","Выдано"],
+    run(lock){
+      const rows=lock?[["А вошёл",1,0],["А купил и вышел",0,1],["Б увидел 0",0,1]]:
+        [["А прочитал 1",1,0],["Б прочитал 1",1,0],["А записал 0",0,1],["Б записал 0",0,2]];
+      return [rows,rows.length-1,lock?"Б читает значение после завершения А. Один товар достался одному человеку.":"Оба увидели единицу. В базе правильный на вид ноль, но покупку подтвердили дважды. Это один из возможных порядков выполнения."];
+    }
+  },
+  38: {
+    after:2,title:"В какой момент выбран HTTP-статус?",
+    choices:["Сначала статус","Сначала тело"],
+    columns:["Вызов","Статус клиента","Тело"],
+    run(bodyFirst){
+      const rows=bodyFirst?[["Write",200,"created"],["WriteHeader(201)",200,"created"]]:
+        [["WriteHeader(201)",201,"пусто"],["Write",201,"created"]];
+      return [rows,0,bodyFirst?"Первая запись тела уже закрепила 200. Поздний вызов WriteHeader не меняет ответ.":"Клиент увидит 201. Позже можно дописать тело, статус уже выбран."];
+    }
+  },
+  39: {
+    after:2,title:"Что именно не найдено?",
+    choices:["Заказ без курьера","Курьер назначен","Нет заказа"],
+    columns:["Строки","courier_id","Scan"],
+    run(mode){
+      return [[[[1,"NULL","nil"],[1,17,"nil"],[0,"—","sql.ErrNoRows"]][mode]],0,
+        ["Строка есть. У sql.NullInt64 поле Valid равно false. Можно показать «Ищем курьера».","Valid равно true. Идентификатор 17 можно взять из Int64.","Заказа нет. До проверки Valid обработай ошибку Scan. Для SUM без GROUP BY пустой набор обычно даёт одну строку с NULL, это другой запрос."][mode]];
+    }
+  }
+};
+
+function goExamplePanel(model){
+  const box=E("section","","rentalDemo goExample");
+  const controls=E("div","","demoControls"), grid=E("div","","demoGrid"), out=E("output");
+  const table=E("table"), body=E("tbody");
+  const head=table.createTHead().insertRow();
+  for(const name of model.columns)head.append(E("th",name));
+  table.append(body);
+  table.setAttribute("aria-label",model.title);
+  grid.append(table);
+  out.setAttribute("aria-live","polite");
+  const buttons=model.choices.map((name,i)=>B(name,()=>paint(i)));
+  function paint(i){
+    const [rows,focus,text]=model.run(i);
+    buttons.forEach((b,j)=>b.setAttribute("aria-pressed",String(i===j)));
+    body.replaceChildren();
+    rows.forEach((values,j)=>{
+      const row=body.insertRow();
+      for(const value of values)row.append(E("td",String(value),j===focus?"changed":""));
+    });
+    if(!rows.length){
+      const cell=body.insertRow().insertCell();
+      cell.colSpan=model.columns.length;
+      cell.textContent="Нет итераций";
+    }
+    out.textContent=text;
+  }
+  controls.append(...buttons);
+  box.append(E("small","GO  /  МОДЕЛЬ"),E("h3",model.title),controls,grid,out);
+  paint(0);
+  return box;
+}
