@@ -150,9 +150,11 @@ function assessment(role,block,exam) {
   }
   const ids=assessmentIds(block,exam);
   const kind=exam?"Экзамен":"Проверка уровня";
+  const distinct=ids.every(id=>byID(id).assessmentOnly);
   show(kind+" · "+block[0], "Заданий без подсказок — "+ids.length+". "+(exam ?
     "Для зачёта реши все за одну серию. Можно повторять проверки." :
     "В конце увидишь, какие уроки стоит повторить. Зачёт экзамена не выставляется."));
+  if(distinct) panel.append(E("p","Здесь отдельные условия. Результат серии не меняет отметки в обычной практике."));
   for(const id of ids) panel.append(E("p",byID(id).title));
   panel.append(B("Начать",()=>transition(byID(ids[0]),{
     kind,ids,pos:0,start:Date.now(),attempts:0,passed:{},blind:true,
@@ -214,6 +216,10 @@ const assessmentPairs = {
 };
 function assessmentIds(block,exam) {
   return blockModules(block).flatMap(m => {
+    if(m.assessments){
+      const phase=exam?"exam":"entry";
+      return m.assessments.filter(t=>t.assessmentOnly===phase).map(t=>t.id);
+    }
     if(m.id==="88") return exam ? ["88-import","88-boundary"] : ["88-init","88-build"];
     if(m.id==="60") return exam ? ["60-reserve","60-final"] : ["60-input","60-stock"];
     const slug=assessmentPairs[Number(m.id)].split(" ")[Number(exam)];

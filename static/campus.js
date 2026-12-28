@@ -4,7 +4,7 @@ const campus = $("#campus"),
   B = button;
 let tracks, scope;
 const tasksFor = m => m.items;
-const locate = (t) => state.modules.find((m) => m.items.includes(t));
+const locate = t => state.modules.find(m => m.items.includes(t) || m.assessments?.includes(t));
 const trackFor = (m) => tracks.find((t) => t.ids.includes(m.id));
 const missing = (m) =>
   m.requires

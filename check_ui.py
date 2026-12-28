@@ -62,6 +62,18 @@ window.addEventListener("load", async () => {
         for (const id of ids) expect(byID(id) && blockModules(block).includes(locate(byID(id))), id);
       }
     }
+    const entryRole=roleBy("backend");
+    for(const exam of [false,true]){
+      const ids=assessmentIds(entryRole.blocks[0],exam);
+      expect(ids.length===4 && ids.every(id=>byID(id).assessmentOnly===(exam?"exam":"entry")),"Отдельные задачи Go");
+      const round={kind:"Проверка",ids,pos:0,start:Date.now(),attempts:0,passed:{},blind:true,
+        assessment:{role:"backend",key:blockKey(entryRole,entryRole.blocks[0]),exam}};
+      await transition(byID(ids[0]),round);
+      expect($("#theory").hidden && !$("#read .clues") && !byID(ids[0]).answer,"Нет решения на экране");
+      await openRoundTask(byID(ids[1]));
+      expect(session?.pos===1 && item.id===ids[1] && session.assessment.exam===exam,"Переход без выхода из серии");
+      await transition(moduleBy("76").items[0],null);
+    }
     catalog();
     const consoleNode = $(".console");
     for (const m of state.modules) {

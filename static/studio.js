@@ -196,6 +196,12 @@ async function transition(t, next) {
   await select(t);
   if (session?.kind === "Дежурство" && !state.reading) await action("start");
 }
+function openRoundTask(t) {
+  if (!session) return;
+  const pos = session.ids.indexOf(t.id);
+  if (pos < 0 || pos === session.pos) return;
+  return transition(t, { ...session, pos });
+}
 function choose(t) {
   if (session) {
     if (

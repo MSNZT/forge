@@ -104,6 +104,10 @@ const routing = (() => {
           if(session)return false;
         }
       }
+      if (t.assessmentOnly && !session?.assessment) {
+        showRole(roleBy("backend"),0);
+        return true;
+      }
       const previous=career;
       const role=roleBy(session?.assessment?.role||params.get("career"));
       career=role?.blocks.some(b=>b[2].includes(Number(locate(t).id)))?role:null;
@@ -187,7 +191,7 @@ const routing = (() => {
     return go(address(),true,true);
   }
   return {link,taskPath,lessonPath,rolePath,record,catalogue,lesson,rememberSearch,init,flush,panel,
-    park,resume,releaseParked,parkedTask:()=>parked&&byID(parked.id)};
+    park,resume,releaseParked,parkedTask:()=>parked&&!byID(parked.id)?.assessmentOnly&&byID(parked.id)};
 })();
 
 customElements.define("forge-trail",class extends HTMLElement {

@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 from backend.spec import PG, REDIS, SCHEMA, write
+from .assessment import bank
 from .dispatch import chapters
 from .advanced import chapters as advanced, reasoning
 from .internals import chapters as internals
@@ -19,7 +20,12 @@ for lesson in modules:
         lesson["algorithmReason"] = reasoning[int(lesson["id"])]
 tasks = {}
 for m in modules:
-    for t in m["items"]:
+    variants = bank.get(m["id"], [])
+    if variants:
+        # Keep answers and validation fixtures out of /data and the reading edition.
+        public = ("id", "title", "goal", "assessmentOnly", "starter", "file", "engine", "backend", "go")
+        m["assessments"] = [{k: t[k] for k in public} for t in variants]
+    for t in m["items"] + variants:
         test = t.pop("test")
         boot = ["cp /opt/forge/go.mod /opt/forge/go.sum ."]
         if m["env"] in ("pg", "both"):

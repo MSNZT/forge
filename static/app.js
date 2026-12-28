@@ -110,7 +110,8 @@ function nav() {
   n.replaceChildren();
   let group;
   for (const m of groupModules) {
-    const hits = m.items.filter((t) => subset.includes(t) &&
+    const available = session ? subset.filter(t=>locate(t)===m) : m.items;
+    const hits = available.filter((t) =>
       [
         m.id,
         m.title,
@@ -141,17 +142,18 @@ function nav() {
       show ? "open" : "",
     );
     b.prepend(element("b", m.id));
-    b.append(element("em", m.items.filter(done).length + "/" + m.items.length));
+    const completed = t => session ? session.passed[t.id] : done(t);
+    b.append(element("em", available.filter(completed).length + "/" + available.length));
     n.append(b);
     if (reading) n.append(routing.link("Открыть теорию →",routing.lessonPath(m,career),"sub"));
     if (show)
       for (const t of hits) {
-        const cell = session ? button(t.title,()=>choose(t),"sub"+(item===t?" active":"")) : routing.link(
+        const cell = session ? button(t.title,()=>openRoundTask(t),"sub"+(item===t?" active":"")) : routing.link(
           t.title,
           routing.taskPath(t,"task",career),
           "sub" + (item === t ? " active" : ""),
         );
-        cell.prepend(element("i", "", done(t) ? "done" : ""));
+        cell.prepend(element("i", "", completed(t) ? "done" : ""));
         n.append(cell);
       }
   }
@@ -235,7 +237,7 @@ function read(mode = "task") {
           "filetip",
         ),
       );
-    const blind=session?.blind && (session.assessment || !session.passed[item.id]);
+    const blind=item.assessmentOnly || session?.blind && (session.assessment || !session.passed[item.id]);
     if (!blind) {
       const clue = element("section","","clues");
       const note = element("p",item.note,"taskReason");
@@ -276,7 +278,7 @@ function read(mode = "task") {
       clue.append(reveal);
       r.append(clue);
     }
-    const p = state.progress[item.id];
+    const p = !session?.assessment && state.progress[item.id];
     if (p)
       r.append(
         element("small", (p[1] ? "✓ Выполнено · " : "") + "Проверок — " + p[0]),
@@ -423,6 +425,10 @@ function update() {
 }
 async function select(t, restore = false, mode = "task") {
   if (!t || busy) return;
+  if (t.assessmentOnly && !session?.assessment) {
+    t = locate(t).items[0];
+    mode = "theory";
+  }
   document.body.classList.remove("show");
   if (item !== t && run) {
     // Navigation must not delete files. Only starting another lab displaces it.
@@ -445,7 +451,7 @@ async function select(t, restore = false, mode = "task") {
     $("#saved").textContent = "Черновик";
     $("#editor").hidden = true;
   }
-  moduleNow = state.modules.find((m) => m.items.includes(t));
+  moduleNow = locate(t);
   expanded = moduleNow.id;
   draftStore.setItem("forge-last", item.id);
 
@@ -748,7 +754,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   try {
     const data = window.forgeBook || (await (await fetch("/data")).json());
     state = data;
-    all = data.modules.flatMap((m) => m.items);
+    all = data.modules.flatMap(m => m.items.concat(m.assessments || []));
     restoreSession(data.current);
     await bootCampus(data);
   } catch (err) {

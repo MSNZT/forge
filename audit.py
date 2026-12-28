@@ -32,7 +32,18 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all(track["ids"] for track in spec["tracks"]))
         self.assertTrue(set(spec["coaching"]) <= set(ids))
         self.assertTrue(all(all(c.values()) for c in spec["coaching"].values()))
-        self.assertCountEqual([t["id"] for m in modules for t in m["items"]], list(tasks))
+        self.assertCountEqual([t["id"] for m in modules for t in m["items"] + m.get("assessments", [])], list(tasks))
+
+    def test_independent_go_exam(self):
+        for lesson in modules[:4]:
+            variants = lesson["assessments"]
+            self.assertEqual({v["assessmentOnly"] for v in variants}, {"entry","exam"})
+            goals = {t["goal"] for t in lesson["items"]}
+            for v in variants:
+                self.assertFalse({"test","check","note","hint","answer","run"} & set(v))
+                self.assertNotIn(v["goal"], goals)
+                goals.add(v["goal"])
+                self.assertIn("go test", tasks[v["id"]]["check"])
 
     def test_checkout_commands(self):
         from live.capstone import lab
@@ -169,7 +180,7 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
             )
         for i in index:
             walk(i, set())
-        ids = [t["id"] for m in modules for t in m["items"]]
+        ids = [t["id"] for m in modules for t in m["items"] + m.get("assessments", [])]
         self.assertEqual(len(set(ids)), len(ids))
         self.assertEqual(set(ids), set(tasks))
         for t in tasks.values():
