@@ -14,18 +14,21 @@ for arg in "$@"; do
 done
 case "$mode" in
  check)
+  echo "[1/3] Каталог и сервер"
   bash dev.sh audit
+  echo "[2/3] Интерфейс в Chrome"
   "$PY" check_ui.py
+  echo "[3/3] Задания в Docker. Первая сборка Go может занять несколько минут."
   FORGE_MODULES=01,76,80,81 exec bash dev.sh test ;;
  audit) "$PY" build_images.py --check; exec "$PY" -m unittest audit test_sessions test_launch ;;
  smoke|test)
   if [[ $mode == smoke ]]; then export FORGE_SMOKE=1; fi
   if [[ $FORGE_KIND == 1 ]];then command -v kind >/dev/null || { echo 'Нужен kind'; exit 1; };fi
   if [[ $FORGE_ENGINE == 1 || $FORGE_KIND == 1 ]];then echo "Привилегированные тесты. Используй отдельную учебную VM.";fi
-  docker info >/dev/null
+  docker info --format '{{.OSType}}' >/dev/null
   exec "$PY" verify.py ;;
  prefetch)
-  docker info >/dev/null
+  docker info --format '{{.OSType}}' >/dev/null
   for image in linux backend go; do "$PY" build_images.py "$image"; done
   "$PY" live/__init__.py | while IFS= read -r image; do
     docker image inspect "$image" >/dev/null 2>&1 || docker pull "$image"

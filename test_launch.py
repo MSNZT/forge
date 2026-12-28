@@ -1,14 +1,12 @@
 """Launch regression checks without Docker or persistent progress."""
 
 import json
-import sqlite3
 import unittest
 from unittest.mock import AsyncMock, patch
 from aiohttp.test_utils import make_mocked_request
 from runtime import Lab, LabError
 
-with patch("sqlite3.connect", return_value=sqlite3.connect(":memory:")):
-    import server
+from test_support import server
 
 
 class LaunchChecks(unittest.IsolatedAsyncioTestCase):
@@ -75,3 +73,30 @@ class LaunchChecks(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await server.action(req(token))).status, 200)
             lab.start.assert_awaited_once()
             self.assertFalse(lab.allow_engine)
+
+
+class InterruptChecks(unittest.IsolatedAsyncioTestCase):
+    async def test_cancel_during_removal_waits_for_cleanup(self):
+        import asyncio
+        from verify import finish_lab
+
+        started = asyncio.Event()
+        release = asyncio.Event()
+        removed = asyncio.Event()
+
+        async def stop():
+            started.set()
+            await release.wait()
+            removed.set()
+
+        lab = Lab(False)
+        lab.stop = AsyncMock(side_effect=stop)
+        job = asyncio.create_task(finish_lab(lab))
+        await asyncio.wait_for(started.wait(), 2)
+        job.cancel()
+        await asyncio.sleep(0)
+        release.set()
+        with self.assertRaises(asyncio.CancelledError):
+            await job
+        lab.stop.assert_awaited_once()
+        self.assertTrue(removed.is_set())

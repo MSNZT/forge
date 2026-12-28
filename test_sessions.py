@@ -10,8 +10,7 @@ from aiohttp.test_utils import make_mocked_request
 
 from runtime import Lab
 
-with patch("sqlite3.connect", return_value=sqlite3.connect(":memory:")):
-    import server
+from test_support import server
 
 
 class SessionChecks(unittest.IsolatedAsyncioTestCase):

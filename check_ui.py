@@ -103,12 +103,16 @@ class Handler(BaseHTTPRequestHandler):
 with tempfile.TemporaryDirectory() as profile, ThreadingHTTPServer(("127.0.0.1",0), Handler) as http:
     threading.Thread(target=http.serve_forever, daemon=True).start()
     try:
-        html = subprocess.check_output([browser, "--headless", "--no-first-run",
+        proc = subprocess.run([browser, "--headless", "--no-first-run", "--disable-gpu",
             "--disable-background-networking", "--user-data-dir="+profile,
             "--window-size=1366,860", "--virtual-time-budget=8000", "--dump-dom",
-            f"http://127.0.0.1:{http.server_port}/"], timeout=90, text=True)
+            f"http://127.0.0.1:{http.server_port}/"], timeout=90, text=True, capture_output=True, errors="replace")
+    except subprocess.TimeoutExpired as exc:
+        detail = (exc.stderr or b"")[-2000:].decode(errors="replace")
+        raise SystemExit("Chrome не завершил проверку за 90 с.\n" + detail) from None
     finally:
         http.shutdown()
-    if "<body>FORGE_UI_OK</body>" not in html and ">FORGE_UI_OK</body>" not in html:
-        raise SystemExit("Ошибка интерфейса. " + html[-600:])
+    if proc.returncode or ">FORGE_UI_OK</body>" not in proc.stdout:
+        raise SystemExit(f"Ошибка интерфейса (Chrome {proc.returncode}).\n"
+                         + proc.stdout[-900:] + "\n" + proc.stderr[-2500:])
     print("Интерфейс проверен. Уроков:",len(modules))

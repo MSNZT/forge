@@ -20,6 +20,8 @@ async def docker(*args, timeout=30, strict=True, limit=3200, payload=None):
         p = await a.create_subprocess_exec(
             "docker",
             *args,
+            # Terminal SIGINT must not interrupt removal during graceful shutdown.
+            start_new_session=args[0] == "rm",
             stdin=a.subprocess.PIPE if payload is not None else None,
             stdout=a.subprocess.PIPE,
             stderr=a.subprocess.STDOUT,

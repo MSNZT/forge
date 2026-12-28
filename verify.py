@@ -2,9 +2,28 @@
 
 import asyncio
 import os
+import time
 
 from course import tasks
 from runtime import Lab, LabError
+
+
+async def report(lab, started):
+    while True:
+        await asyncio.sleep(8)
+        print(f"  {lab.stage} · {int(time.monotonic() - started)} с", flush=True)
+
+
+async def finish_lab(lab):
+    # Keep a reference while shielded, and wait for cleanup on the first Ctrl+C.
+    lab.stage = "Удаление окружения"
+    cleanup = asyncio.create_task(lab.stop())
+    try:
+        await asyncio.shield(cleanup)
+    except asyncio.CancelledError:
+        print("  Завершаю очистку…", flush=True)
+        await cleanup
+        raise
 
 
 async def main():
@@ -52,22 +71,28 @@ async def main():
         chosen.add("63-exit")
     if not chosen.issubset(tasks):
         raise SystemExit("Нарушена конфигурация smoke")
-    count = 0
-    for uid, t in tasks.items():
-        if smoke and uid not in chosen:
-            continue
-        if requested and uid[:2] not in requested:
-            continue
-        if (t["engine"] and not lab.allow_engine) or (
-            t.get("kind") and not lab.allow_kind
-        ):
-            continue
-        count += 1
-        print(uid, flush=True, end=" ")
+    selected = [
+        (uid, t) for uid, t in tasks.items()
+        if (not smoke or uid in chosen)
+        and (not requested or uid[:2] in requested)
+        and (not t["engine"] or lab.allow_engine)
+        and (not t.get("kind") or lab.allow_kind)
+    ]
+    count = len(selected)
+    if not count:
+        raise SystemExit("Нет заданий для проверки.")
+    for index, (uid, t) in enumerate(selected, 1):
+        started = time.monotonic()
+        print(f"[{index}/{count}] {uid} · {t['title']}", flush=True)
+        lab.stage = "Подготовка окружения"
+        ticker = asyncio.create_task(report(lab, started))
+        failure = None
         try:
             await lab.start(t)
+            lab.stage = "Проверка начального состояния"
             if (await lab.check(t))[0]:
                 raise ValueError("зачёт до решения")
+            lab.stage = "Выполнение эталонного решения"
             answer = t.get("run", t["answer"])
             if uid in ("07-bg", "07-env"):
                 answer = answer.replace(" &", " </dev/null >/dev/null 2>&1 &")
@@ -79,6 +104,7 @@ async def main():
             else:
                 code, out = await lab.shell(answer, strict=False, timeout=120)
             await asyncio.sleep(0.2)
+            lab.stage = "Проверка результата"
             ok, detail = await lab.check(t)
             if not ok:
                 raise ValueError(f"ответ завершился с {code}, {out}, {detail}")
@@ -86,15 +112,28 @@ async def main():
                 ok, detail = await lab.check(t)
                 if not ok:
                     raise ValueError("Повторная проверка: " + detail)
-            print("OK")
-        except (LabError, ValueError, OSError) as e:
+        except (LabError, ValueError, OSError) as exc:
+            failure = str(exc)
             errors.append(uid)
-            print("FAIL", e)
         finally:
-            await lab.stop()
+            try:
+                await finish_lab(lab)
+            except (LabError, OSError) as exc:
+                if failure is not None:
+                    print(f"  FAIL · {failure}")
+                raise SystemExit(f"Не удалось удалить окружение {lab.name or uid}. {exc}") from None
+            finally:
+                ticker.cancel()
+                await asyncio.gather(ticker, return_exceptions=True)
+        status = "OK" if failure is None else f"FAIL · {failure}"
+        print(f"  {status} ({time.monotonic()-started:.1f} с)", flush=True)
     print("Пройдено", count - len(errors), "из", count, "Ошибки", errors)
     return int(bool(errors))
 
 
 if __name__ == "__main__":
-    raise SystemExit(asyncio.run(main()))
+    try:
+        raise SystemExit(asyncio.run(main()))
+    except KeyboardInterrupt:
+        print("\nПроверка остановлена по Ctrl+C. Прогон не завершён.")
+        raise SystemExit(130) from None
