@@ -3,6 +3,7 @@
 from pathlib import Path
 import json
 from course import modules
+from school import school
 
 base = Path(__file__).parent
 
@@ -11,17 +12,21 @@ def read(name):
     return (base / "static" / name).read_text()
 
 
-data = [m for m in modules if 42 <= int(m["id"]) <= 51]
+ids = next(t["ids"] for t in school(modules)["tracks"] if t["key"] == "algo")
+by_id = {m["id"]: m for m in modules}
+data = [by_id[key] for key in ids]
+total = sum(len(m["items"]) for m in data)
 html = (
     read("atlas.html")
     .replace(
         '<link rel="stylesheet" href="atlas.css">',
         "<style>"
         + read("atlas.css")
+        + read("trace.css")
         + """ 
 #book{border-top:1px solid #d5dfef;padding:20px 0;margin-top:24px}
 #book h2{letter-spacing:-.7px}#book h3{margin:24px 0 8px}#book p{line-height:1.75}
-#book select{width:100%}#book button{margin:5px 0 10px;color:#2453c6}
+#book select{width:100%}#book article button{margin:5px 0 10px;color:#2453c6}
 #book pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#18253d;color:#eef6ff;padding:17px;border-radius:12px;line-height:1.55;font:14px/1.6 monospace}
 #book article{background:white;border:1px solid #dae1f0;border-radius:16px;padding:18px;margin:12px 0}#book summary{cursor:pointer;color:#2857cb;font-weight:600}
 #book details{margin:12px 0}#book label{display:flex;align-items:center;gap:8px}#book input{width:auto}#book small{color:#496180}
@@ -29,24 +34,32 @@ html = (
 </style>""",
     )
     .replace('<script defer src="atlas.js"></script>', "")
-    .replace("ЛАБОРАТОРИЯ", '<a href="#book">60 ЗАДАЧ ↓</a>')
+    .replace("ЛАБОРАТОРИЯ", f'<a href="#book">{total} ЗАДАЧ ↓</a>')
 )
 js = """
+const E=el, B=(text,action,cls)=>{const b=E("button",text,cls);b.onclick=action;return b};
 const courseData=DATA;
+const taskCount=courseData.reduce((n,m)=>n+m.items.length,0);
 const book=document.createElement('div');book.id='book';document.querySelector("main").append(book);
 const make=(tag,s)=>{let d=document.createElement(tag);d.textContent=s;return d}
 const detail=(label,s,tag='p')=>{let d=make('div','');d.append(make('h3',label),make(tag,s));return d}
 const nav=make('select','');nav.setAttribute('aria-label','Раздел курса');
 courseData.forEach((m,i)=>nav.add(new Option((i+1)+' / '+courseData.length+' · '+m.title,i)));
 const chapter=make('div','');
-book.append(make('small','GO  /  10 ГЛАВ  /  60 ЗАДАЧ'),make('h2','От идеи к коду'),make('p','Прочитай разбор, сделай прогноз и проверь его в анимации. Напиши решение на Go и проверь крайние случаи. Для запуска тестов нужен полный проект Forge. Отметки в этом файле служат только для самопроверки.'),nav,chapter);
+book.append(make('small','GO  /  '+courseData.length+' ГЛАВ  /  '+taskCount+' ЗАДАЧ'),make('h2','От идеи к коду'),make('p','Прочитай разбор, сделай прогноз и проверь его в анимации. Напиши решение на Go и проверь крайние случаи. Для запуска тестов нужен полный проект Forge. Отметки в этом файле служат только для самопроверки.'),nav,chapter);
 function showChapter(i){
  const m=courseData[i];nav.value=i;chapter.replaceChildren(make('h2',m.title),make('strong',m.summary));
- chapter.append(prediction(m.intro),make('h3','Как это работает'));
+ chapter.append(prediction(m.intro));
+ algorithmLab(chapter,m.id);
+ if(m.algorithmReason)chapter.append(detail(...m.algorithmReason));
+ if(m.algorithmSections)for(const part of m.algorithmSections)chapter.append(detail(...part));
+ else
  for(let s of m.theory.split('\\n\\n'))chapter.append(make('p',s))
  chapter.append(make('pre',m.example.code),make('p',m.example.why),detail(m.example.question,m.example.answer));
+ chapter.append(detail(m.caseStudy.title,m.caseStudy.prompt),make("p",m.caseStudy.explanation));
+ const offset=courseData.slice(0,i).reduce((n,c)=>n+c.items.length,0);
  for(let [j,t] of m.items.entries()){
- const a=make('article','');a.append(make('small','ЗАДАЧА  '+(i*6+j+1)+' / 60'),make('h3',t.title),make('p',t.goal));
+ const a=make('article','');a.append(make('small','ЗАДАЧА  '+(offset+j+1)+' / '+taskCount),make('h3',t.title),make('p',t.goal));
  if(t.visual){let b=make('button','▷  '+config[t.visual][0]);b.onclick=()=>{let s=document.querySelector('#algo');s.value=t.visual;s.dispatchEvent(new Event('change'));window.scrollTo(0,0)};a.append(b)}
  a.append(make('pre',t.starter),detail('Подсказка',t.hint),detail('Разобрать подход',t.note),detail('Сравнить с решением',t.answer,'pre'));
  let l=make('label','Решил самостоятельно'),c=make('input','');c.type='checkbox';try{c.checked=localStorage.getItem('independent-'+t.id)==='1'}catch{}c.onchange=()=>{try{localStorage.setItem('independent-'+t.id,c.checked?'1':'0')}catch{}};l.prepend(c);a.append(l);chapter.append(a)
@@ -65,6 +78,8 @@ showChapter(Math.max(0,courseData.findIndex(m=>m.items.some(t=>t.visual===locati
         + read("teach.js")
         + "\n"
         + read("atlas.js")
+        + "\n" + read("trace.js")
+        + "\n" + read("algorithm.js")
         + "\n</script><script>"
         + js
         + "</script></body>",

@@ -164,19 +164,6 @@ function enrich(r, mode) {
       );
   }
   if (mode === "theory") {
-    const keys = [...new Set(m.items.map((t) => t.visual).filter(Boolean))];
-    if (keys.length) {
-      const d = element("div", "", "clips");
-      for (const k of keys)
-        d.append(
-          button(
-            "▷ " + m.items.find((t) => t.visual === k).title,
-            () => watch(k),
-            "demo",
-          ),
-        );
-      r.querySelector(".goal").after(d);
-    }
     if (m.go && m.id !== "73" && !state.reading) {
       const guide = element("section", "", "referenceBlock");
       const flags = m.env === "race" ? " -race" : "";
@@ -373,7 +360,7 @@ function setup(kind) {
       : []),
     ["alg", "Алгоритмы на Go"],
     ["any", "Вся программа"],
-    ...tracks.map((x) => ["topic:" + x.key, x.name]),
+    ...tracks.filter(x=>x.key!=="algo").map((x) => ["topic:" + x.key, x.name]),
     ...state.modules.map((m) => [m.id, m.id + " · " + m.title]),
   ]);
   if (interview) topic.value = "alg";
@@ -424,7 +411,7 @@ function setup(kind) {
               go: m.go || m.id==="88",
               live: m.items.some((t) => t.services),
               here: m === moduleNow,
-              alg: +m.id >= 42 && +m.id <= 51,
+              alg: trackFor(m)?.key === "algo",
               any: true,
             }[topic.value] ||
               tracks.some(

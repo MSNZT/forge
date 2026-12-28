@@ -34,6 +34,18 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all(all(c.values()) for c in spec["coaching"].values()))
         self.assertCountEqual([t["id"] for m in modules for t in m["items"]], list(tasks))
 
+    def test_algorithm_program(self):
+        from school import school
+        ids = next(t["ids"] for t in school(modules)["tracks"] if t["key"] == "algo")
+        self.assertEqual(list(map(int, ids)), [*range(42, 52), *range(130, 134)])
+        for m in modules:
+            if m["id"] not in ids:
+                continue
+            with self.subTest(lesson=m["id"]):
+                self.assertTrue(m.get("algorithmReason") or m.get("algorithmSections"))
+                for item in m["items"]:
+                    self.assertIn("contract_test.go", tasks[item["id"]]["check"])
+
     def test_systems_lessons(self):
         lessons = [m for m in modules if m.get("trace")]
         self.assertEqual({int(m["id"]) for m in lessons}, set(range(121, 130)))

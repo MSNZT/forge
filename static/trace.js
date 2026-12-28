@@ -55,7 +55,8 @@ customElements.define("forge-trace", class extends HTMLElement {
         value.parentNode.classList.toggle("changed",changed && cursor>0);
         if(changed)value.textContent=frame[k];
       });
-      this.draw(diagram,cursor,frame);
+      if(this.model.render){diagram.replaceChildren();this.model.render(diagram,cursor)}
+      else this.draw(diagram,cursor,frame);
       readout.textContent=frame[3];
     };
     paint(0);
@@ -96,10 +97,7 @@ customElements.define("forge-trace", class extends HTMLElement {
         row("Данные",frame[1].split(""),()=>i===4?"hot":"live");
         break;
       case "127":
-        if(i===3){target.append(E("span","Все пять объектов собраны"));break}
-        row("Ссылки",["Кеш",i<2?"→":"×","A",i===0?"→":"×","B","→","C"],
-          k=>k%2?"edge":k===0 || frame[1].includes("ABC"[k/2-1])?"live":"");
-        row("Цикл",["D","⇄","E"],k=>k===1?"edge":"");
+        forgeDiagrams.memory(target,i,frame);
         break;
       case "129":
         row("Тип",i===2?["*Problem"]:["—"],()=>i===2?"hot":"");

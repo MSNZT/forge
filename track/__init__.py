@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from backend.spec import PG, REDIS, SCHEMA, write
 from .dispatch import chapters
+from .advanced import chapters as advanced, reasoning
 from .internals import chapters as internals
 
 TRAFFIC = """CREATE TABLE traffic(id int PRIMARY KEY, client_id int NOT NULL, status text NOT NULL);
@@ -12,6 +13,10 @@ ANALYZE traffic;"""
 modules = json.loads(Path(__file__).with_name("compiled.json").read_text())
 modules.extend(chapters)
 modules.extend(internals)
+modules.extend(advanced)
+for lesson in modules:
+    if int(lesson["id"]) in reasoning:
+        lesson["algorithmReason"] = reasoning[int(lesson["id"])]
 tasks = {}
 for m in modules:
     for t in m["items"]:

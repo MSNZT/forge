@@ -330,6 +330,8 @@ function lessonBody(root, m) {
   if(m.id==="72") root.append(section("Что меняется в кластере",E("p","Здесь kind запускает локальный Kubernetes в Docker. Принятый манифест ещё не означает, что приложение отвечает. Проверь состояние Pod, события запуска и доступность через Service. Для этой лаборатории используй отдельную учебную виртуальную машину.")));
   if(m.id==="76") root.append(traceTicket());
   root.append(reasoning);
+  algorithmLab(root,m.id);
+  if(m.algorithmReason) root.append(section(m.algorithmReason[0],E("p",m.algorithmReason[1])));
   if(m.id === "81") root.append(hostDiagram());
   if(["85","86"].includes(m.id)) root.append(loadExperiment(m.id));
   if(m.id==="102") root.append(queryDemo());
@@ -340,7 +342,12 @@ function lessonBody(root, m) {
   const parts = m.theory.split("\n\n");
   const example = [E("pre",x.code), E("p",x.why)];
   if (Number(m.id) <= 16 || ["115","117","119","120","98","99","100","101","104"].includes(m.id)) example[0].dataset.commands = "true";
-  if (m.readingSections) {
+  if (m.algorithmSections) {
+    m.algorithmSections.forEach(([heading,body],index)=>{
+      root.append(E("h2",heading),E("p",body));
+      if(index===1) root.append(...example);
+    });
+  } else if (m.readingSections) {
     m.readingSections.forEach(([heading,body,commands],index)=>{
       root.append(E("h2",heading),E("p",body));
       if(commands) root.append(E("pre",commands,"transcript"));

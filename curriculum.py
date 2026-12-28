@@ -147,6 +147,7 @@ requirements = [
     "09", "80", "09",
     "07", "08", "10 81 116", "32 117", "14", "14 06",
     "79", "35", "79 121", "34 123", "36", "36 125", "124", "127 37", "83 35",
+    "47 50", "42", "49", "47 50 51",
 ]
 routes = [(name, ids, goal) for _, name, _, goal, ids in tracks]
 
@@ -154,6 +155,10 @@ def apply(modules, tasks):
     by = {int(m["id"]): m for m in modules}
     assert sorted(i for _, ids, _ in routes for i in ids) == sorted(by)
     extra = {
+        130: ["https://pkg.go.dev/sort#Slice","https://pkg.go.dev/slices#Sort"],
+        131: ["https://cp-algorithms.com/data_structures/fenwick.html"],
+        132: ["https://cp-algorithms.com/graph/breadth-first-search.html"],
+        133: ["https://pkg.go.dev/sort#Search","https://cp-algorithms.com/dynamic_programming/intro-to-dp.html"],
         121: ["https://go.dev/ref/spec#Size_and_alignment_guarantees","https://pkg.go.dev/encoding/binary"],
         122: ["https://pkg.go.dev/io#Reader","https://man7.org/linux/man-pages/man2/read.2.html"],
         123: ["https://go.dev/doc/faq#stack_or_heap","https://go.dev/doc/gc-guide"],

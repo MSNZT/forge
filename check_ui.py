@@ -73,8 +73,32 @@ window.addEventListener("load", async () => {
         expect($("#read [data-lab]")?.dataset.lab === m.id, "Схема урока " + m.id);
         expect($("#read [data-lab] output").textContent.length > 10, "Вывод опыта " + m.id);
       }
+      if (trackFor(m).key==="algo") {
+        const panel=$("#read .algoExperiment");
+        const select=panel.querySelector("select");
+        expect(select.options.length===2,"Варианты "+m.id);
+        for(let variant=0;variant<2;variant++){
+          select.selectedIndex=variant;
+          select.dispatchEvent(new Event("change"));
+          const slider=panel.querySelector("input");
+          expect(+slider.value===0 && +slider.max>0,"Начало схемы "+m.id);
+          for(let index=0;index<=+slider.max;index++){
+            slider.value=index;
+            slider.dispatchEvent(new Event("input"));
+            const svg=panel.querySelector("svg");
+            expect(svg?.getAttribute("aria-label") && svg.querySelector("text") &&
+              !svg.innerHTML.includes("NaN") && panel.querySelector("output").textContent.length>10,
+              "Кадр "+m.id+" / "+index);
+          }
+          const results={42:["12","4"],44:["2","5"],46:["B","A"],49:["3","∞"],
+            50:["4","2"],51:["2","2"],130:["2","3"],131:["18","21"],132:["0","3"],133:["15","19"]};
+          if(results[m.id])expect(panel.querySelector(".traceCells div:last-child b").textContent===
+            results[m.id][variant],"Результат схемы "+m.id);
+        }
+      }
       if (m.trace) {
         const player = $("#read forge-trace");
+        if(m.id==="127") expect(player.querySelectorAll("svg rect").length===6,"Корень и пять объектов");
         const frames = m.trace.frames;
         const slider = player.querySelector("input");
         const output = player.querySelector("output");

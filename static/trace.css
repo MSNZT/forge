@@ -46,3 +46,26 @@ forge-trace output {display:block;min-height:4.7em;margin:15px 0;line-height:1.5
   .traceStrip .live,.traceStrip .hot {animation:traceEnter .25s ease-out}
   @keyframes traceEnter {from{transform:translateY(3px);opacity:.7}}
 }
+.algoExperiment {margin:24px 0}
+.algoExperiment select {width:100%;padding:11px 14px;border:1px solid #d2d4eb;border-radius:10px;font:inherit;color:#393560;background:white}
+.algoExperiment forge-trace {margin-top:10px}
+forge-trace svg {display:block;width:100%;max-width:510px;margin:auto;font:600 14px system-ui;text-anchor:middle}
+forge-trace svg text {fill:#fff}
+forge-trace svg .minor {fill:#cfd9ef;font-size:12px}
+forge-trace svg .accent {fill:#bdadff;font-size:12px}
+forge-trace svg line {stroke:#53617d;stroke-width:1.6}
+forge-trace svg .lit {stroke:#ae9efa;stroke-width:3}
+forge-trace svg .cursor {stroke:#ffcf80;stroke-width:3}
+.algoExperiment .tag {fill:#1e2539}
+.algoExperiment .weight {fill:#ffcf80;font-size:12px}
+forge-trace svg .idle {fill:#394660}
+forge-trace svg .known {fill:#99e8d1}
+forge-trace svg .current {fill:#c2b9ff;stroke:#e3ddff;stroke-width:2}
+forge-trace svg .current text {stroke:none}
+forge-trace svg :is(.known,.current) .value {fill:#1e2539}
+@media(prefers-reduced-motion:no-preference){
+ forge-trace svg .current {animation:algoFocus .28s ease-out;transform-origin:center;transform-box:fill-box}
+ @keyframes algoFocus {from{opacity:.6;transform:translateY(-3px)}}
+}
+forge-trace svg .cut {fill:#ffb392;font-size:23px}
+forge-trace svg .released rect {fill:none;stroke:#929fb9;stroke-dasharray:4 4}
