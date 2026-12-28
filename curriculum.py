@@ -148,6 +148,7 @@ requirements = [
     "07", "08", "10 81 116", "32 117", "14", "14 06",
     "79", "35", "79 121", "34 123", "36", "36 125", "124", "127 37", "83 35",
     "47 50", "42", "49", "47 50 51",
+    "22", "134", "94", "94 136", "21 94", "138", "99 139",
 ]
 routes = [(name, ids, goal) for _, name, _, goal, ids in tracks]
 
@@ -155,6 +156,13 @@ def apply(modules, tasks):
     by = {int(m["id"]): m for m in modules}
     assert sorted(i for _, ids, _ in routes for i in ids) == sorted(by)
     extra = {
+        134: ["https://www.postgresql.org/docs/15/indexes-multicolumn.html", "https://www.postgresql.org/docs/15/indexes-index-only-scans.html", "https://www.postgresql.org/docs/15/indexes-partial.html"],
+        135: ["https://www.postgresql.org/docs/15/using-explain.html", "https://www.postgresql.org/docs/15/sql-analyze.html"],
+        136: ["https://www.postgresql.org/docs/15/transaction-iso.html", "https://www.postgresql.org/docs/15/routine-vacuuming.html", "https://www.postgresql.org/docs/15/ddl-system-columns.html"],
+        137: ["https://www.postgresql.org/docs/15/explicit-locking.html", "https://www.postgresql.org/docs/15/functions-info.html"],
+        138: ["https://www.postgresql.org/docs/15/sql-savepoint.html", "https://www.postgresql.org/docs/15/sql-rollback-to.html", "https://www.postgresql.org/docs/15/sql-release-savepoint.html"],
+        139: ["https://www.postgresql.org/docs/15/wal-intro.html", "https://www.postgresql.org/docs/15/functions-admin.html"],
+        140: ["https://www.postgresql.org/docs/15/continuous-archiving.html", "https://www.postgresql.org/docs/15/app-pgbasebackup.html", "https://www.postgresql.org/docs/15/app-pgverifybackup.html", "https://www.postgresql.org/docs/15/runtime-config-wal.html"],
         130: ["https://pkg.go.dev/sort#Slice","https://pkg.go.dev/slices#Sort"],
         131: ["https://cp-algorithms.com/data_structures/fenwick.html"],
         132: ["https://cp-algorithms.com/graph/breadth-first-search.html"],

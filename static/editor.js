@@ -20,7 +20,7 @@
 
   const dictionaries = {
     go:"package import func return type struct interface var const if else switch case default break continue for range go defer select chan map error string int int64 uint byte rune bool float64 true false nil make append copy len cap delete panic recover close new any context.Context context.Background context.WithTimeout fmt.Println fmt.Sprintf fmt.Errorf errors.New errors.Is strings.TrimSpace strings.Split strings.Contains strconv.Atoi time.Second time.Now http.HandlerFunc http.Error http.StatusOK json.Marshal json.Unmarshal sync.Mutex sync.WaitGroup",
-    sql:"SELECT FROM AS WHERE AND OR NOT IN IS NULL DISTINCT GROUP BY ORDER ASC DESC LIMIT OFFSET JOIN LEFT INNER ON HAVING COUNT SUM AVG MIN MAX COALESCE CASE WHEN THEN ELSE END CREATE TABLE PRIMARY KEY FOREIGN REFERENCES UNIQUE CHECK INSERT INTO VALUES UPDATE SET DELETE RETURNING WITH EXISTS FILTER PARTITION OVER",
+    sql:"SELECT FROM AS WHERE AND OR NOT IN IS NULL DISTINCT GROUP BY ORDER ASC DESC LIMIT OFFSET JOIN LEFT INNER ON HAVING COUNT SUM AVG MIN MAX COALESCE CASE WHEN THEN ELSE END CREATE TABLE PRIMARY KEY FOREIGN REFERENCES UNIQUE CHECK INSERT INTO VALUES UPDATE SET DELETE RETURNING WITH EXISTS FILTER PARTITION OVER EXPLAIN ANALYZE BUFFERS FORMAT JSON VACUUM BEGIN COMMIT ROLLBACK RELEASE SAVEPOINT TRANSACTION ISOLATION LEVEL REPEATABLE READ LOCK NOWAIT SHARE INDEX INCLUDE pg_blocking_pids pg_stat_activity pg_current_wal_flush_lsn pg_wal_lsn_diff",
     py:"import from def class return if elif else for in while break continue is and or not None True False try except finally raise assert async await with as pass len range enumerate str int dict list print isinstance",
     conf:"http server listen upstream location root try_files return proxy_pass proxy_set_header proxy_next_upstream proxy_next_upstream_tries proxy_read_timeout add_header always timeout error http_503",
     sh:"if then else fi for do done case esac while exit echo printf test set export grep awk sed sort curl cat"
@@ -43,7 +43,7 @@
       } else if (word.startsWith("/*")) cls="comment";
       else if (/^["'`]/.test(word)) cls="literal";
       else if (/^\d/.test(word)) cls="number";
-      else if (keywords[language].has(language==="sql"?word.toUpperCase():word)) cls="key";
+      else if (keywords[language].has(word) || (language==="sql" && keywords.sql.has(word.toUpperCase()))) cls="key";
       else if (/^[A-Za-z_]/.test(word) && /^\s*\(/.test(value.slice(piece.lastIndex,piece.lastIndex+10))) cls="call";
       else if (/^[A-Z]/.test(word)) cls="type";
       else if (/^[=:+*/%<>!-]/.test(word)) cls="op";

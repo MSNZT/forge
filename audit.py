@@ -34,6 +34,25 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all(all(c.values()) for c in spec["coaching"].values()))
         self.assertCountEqual([t["id"] for m in modules for t in m["items"]], list(tasks))
 
+    def test_postgres_workshop(self):
+        lessons = [m for m in modules if m.get("pgLab")]
+        self.assertEqual({int(m["id"]) for m in lessons}, set(range(134, 141)))
+        for m in lessons:
+            with self.subTest(lesson=m["id"]):
+                self.assertEqual(m["env"], "pg")
+                self.assertEqual(len(m["items"]), 2)
+                self.assertGreaterEqual(len(m["readingSections"]), 4)
+                for item in m["items"]:
+                    t = tasks[item["id"]]
+                    self.assertIn("initdb -D /tmp/forgepg", t["setup"])
+                    if m["id"] == "140":
+                        self.assertTrue(t["physical_backup"])
+                        self.assertEqual(t["file"], "pipeline.sh")
+                    else:
+                        self.assertEqual(t["file"], "answer.sql")
+                        body = t["check"].split("\n", 1)[1].rsplit("\nCHECK_PG", 1)[0]
+                        compile(body, t["id"], "exec")
+
     def test_algorithm_program(self):
         from school import school
         ids = next(t["ids"] for t in school(modules)["tracks"] if t["key"] == "algo")

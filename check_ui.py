@@ -73,8 +73,8 @@ window.addEventListener("load", async () => {
         expect($("#read [data-lab]")?.dataset.lab === m.id, "Схема урока " + m.id);
         expect($("#read [data-lab] output").textContent.length > 10, "Вывод опыта " + m.id);
       }
-      if (trackFor(m).key==="algo") {
-        const panel=$("#read .algoExperiment");
+      if (trackFor(m).key==="algo" || m.pgLab) {
+        const panel=$("#read "+(m.pgLab?".pgExperiment":".algoExperiment"));
         const select=panel.querySelector("select");
         expect(select.options.length===2,"Варианты "+m.id);
         for(let variant=0;variant<2;variant++){
@@ -85,13 +85,21 @@ window.addEventListener("load", async () => {
           for(let index=0;index<=+slider.max;index++){
             slider.value=index;
             slider.dispatchEvent(new Event("input"));
+            if(m.pgLab){
+              const value=k=>panel.querySelectorAll(".traceCells b")[k].textContent;
+              if(m.id==="136" && index===3)expect(value(1)===(variant?"6":"5"),"Видимость версии");
+              if(m.id==="137" && index===2)expect(value(1)===(variant?"55P03":"Ждёт"),"Ожидание");
+              if(m.id==="135" && index===1)expect(value(1)===(variant?"5":"600"),"Кандидаты");
+            }
             const svg=panel.querySelector("svg");
             expect(svg?.getAttribute("aria-label") && svg.querySelector("text") &&
               !svg.innerHTML.includes("NaN") && panel.querySelector("output").textContent.length>10,
               "Кадр "+m.id+" / "+index);
           }
           const results={42:["12","4"],44:["2","5"],46:["B","A"],49:["3","∞"],
-            50:["4","2"],51:["2","2"],130:["2","3"],131:["18","21"],132:["0","3"],133:["15","19"]};
+            50:["4","2"],51:["2","2"],130:["2","3"],131:["18","21"],132:["0","3"],133:["15","19"],
+            134:["1 строка","0 строк"],135:["5","5"],136:["6","6"],137:["—","—"],
+            138:["Чек","—"],139:["80","40"],140:["1, 2","1, 3"]};
           if(results[m.id])expect(panel.querySelector(".traceCells div:last-child b").textContent===
             results[m.id][variant],"Результат схемы "+m.id);
         }

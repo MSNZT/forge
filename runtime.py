@@ -399,7 +399,7 @@ class Lab:
     async def check(self, t):
         seconds = (
             110
-            if t.get("go") or t.get("kind") or t.get("sdk")
+            if t.get("go") or t.get("kind") or t.get("sdk") or t.get("physical_backup")
             else 30
             if t.get("services")
             else 15

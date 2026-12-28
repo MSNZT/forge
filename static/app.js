@@ -338,7 +338,7 @@ function update() {
         101:"HTTP · curl, PostgreSQL и Redis",
         102:"PostgreSQL · /lab/answer.sql",
         103:"PostgreSQL · /lab/answer.sql"
-      }[moduleNow.id] || (item.file==="migration.sql" && "PostgreSQL · /lab/migration.sql") || stack[moduleNow.env] || "Python · FastAPI · pytest") +
+      }[moduleNow.id] || (moduleNow.pgLab && "PostgreSQL 15 · /lab/"+item.file) || (item.file==="migration.sql" && "PostgreSQL · /lab/migration.sql") || stack[moduleNow.env] || "Python · FastAPI · pytest") +
       " · Первый запуск собирает образ и может занять несколько минут.";
   }
   if (item.go)

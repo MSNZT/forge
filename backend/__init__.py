@@ -32,6 +32,7 @@ for section in (
     "storefront",
     "release_intro",
     "service_path",
+    "pg_workshop",
 ):
     import_module("." + section, __name__)
 for m in modules:

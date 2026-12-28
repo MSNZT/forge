@@ -46,9 +46,9 @@ forge-trace output {display:block;min-height:4.7em;margin:15px 0;line-height:1.5
   .traceStrip .live,.traceStrip .hot {animation:traceEnter .25s ease-out}
   @keyframes traceEnter {from{transform:translateY(3px);opacity:.7}}
 }
-.algoExperiment {margin:24px 0}
-.algoExperiment select {width:100%;padding:11px 14px;border:1px solid #d2d4eb;border-radius:10px;font:inherit;color:#393560;background:white}
-.algoExperiment forge-trace {margin-top:10px}
+:is(.algoExperiment,.pgExperiment) {margin:24px 0}
+:is(.algoExperiment,.pgExperiment) select {width:100%;padding:11px 14px;border:1px solid #d2d4eb;border-radius:10px;font:inherit;color:#393560;background:white}
+:is(.algoExperiment,.pgExperiment) forge-trace {margin-top:10px}
 forge-trace svg {display:block;width:100%;max-width:510px;margin:auto;font:600 14px system-ui;text-anchor:middle}
 forge-trace svg text {fill:#fff}
 forge-trace svg .minor {fill:#cfd9ef;font-size:12px}

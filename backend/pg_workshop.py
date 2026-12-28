@@ -1,0 +1,544 @@
+"""PostgreSQL 15 labs. All SQL, backups and recovery run inside the task container."""
+from .spec import module, modules, task, tasks, write
+
+
+def lesson(n, title, goal, intro, parts, code, discussion, case, schema, setup=""):
+    heading, story, sample, walk, question, right, wrong, why = intro
+    position = n % 2
+    init = write("workshop.sql",schema)+"\npsql -X -v ON_ERROR_STOP=1 -f workshop.sql\n"+setup
+    module(n, "PostgreSQL", title, goal, "\n\n".join(p[1] for p in parts),
+           (code, discussion[0]), discussion[1], discussion[2], env="pg", setup=init)
+    modules[-1].update(
+        pgLab=True, readingSections=parts, extra_schema=schema,
+        intro=dict(title=heading,story=story,example=sample,walk=walk,prompt=question,
+                   options=[wrong,right] if position else [right,wrong],correct=position,why=why),
+        caseStudy=dict(title=case[0],prompt=case[1],explanation=case[2]))
+
+
+def sql(key,title,goal,note,hint,answer,checks,starter="-- Напиши решение здесь.\n"):
+    check = """python3 - <<'CHECK_PG'
+from pathlib import Path
+import psycopg
+source=Path("answer.sql").read_text().strip()
+assert any(line.strip() and not line.lstrip().startswith('--') for line in source.splitlines()), "Добавь SQL в answer.sql"
+def connect(name):
+    return psycopg.connect(autocommit=True,application_name=name,
+        options="-c statement_timeout=4500 -c lock_timeout=1500")
+with connect("grader") as db:
+""" + checks + "\nCHECK_PG"
+    task(key,title,goal,note,hint,answer,check,file="answer.sql",starter=starter)
+
+
+feed = """CREATE TABLE shipment (
+    id int PRIMARY KEY, hub int NOT NULL, created_at int NOT NULL,
+    state text NOT NULL, amount int NOT NULL
+);
+INSERT INTO shipment
+SELECT i, i%50, i/100, CASE WHEN i%11=0 THEN 'open' ELSE 'done' END, i%700+1
+FROM generate_series(1,30000) i;
+ANALYZE shipment;"""
+
+lesson(134,"Как B-tree находит заказ",
+    "Подбери порядок ключей для ленты отправлений и выясни, когда стоит уменьшить индекс.",
+    ("Курьер смотрит последние пять отправлений",
+     "На экране всего пять строк. За ними стоит таблица со всеми отправлениями страны. Как получить ровно пять самых свежих для одного склада, не сортируя заново историю каждого дня?",
+     "Склад 7    время 19    заказ 108\nСклад 7    время 19    заказ 104\nСклад 7    время 18    заказ 91",
+     "Сначала выбираем склад. Внутри склада идём от новых отправлений к старым. У двух время совпало, поэтому добавим номер заказа, чтобы порядок был однозначным.",
+     "Зачем сортировать ещё и по id при одинаковом времени?", "Чтобы порядок не менялся между чтениями одного набора", "Чтобы исключить дубликаты из таблицы",
+     "Сортировка определяет место строки в выдаче. Сами строки она не удаляет."),
+    [
+    ("От корня до листа","Индекс — отдельная структура со своими страницами. Внутренние страницы B-tree хранят разделители. По ним сервер выбирает следующую страницу. На листовом уровне лежат упорядоченные ключи и ссылки на версии строк в таблице. Для диапазона можно продолжить чтение по соседним листьям. В схеме ключи упрощены до одного номера."),
+    ("Почему порядок полей имеет значение","Составной ключ сравнивается по полям слева направо. В индексе (hub, created_at DESC, id DESC) один склад занимает непрерывный участок. Когда hub фиксирован, записи уже идут в нужном порядке. LIMIT позволяет остановиться после пяти подходящих видимых строк. Если убрать условие по складу, порядок времени между складами не гарантирован."),
+    ("Что оставить в листьях","Если в выдаче нужен ещё и amount, его можно положить в INCLUDE. Такое поле хранится как дополнительная нагрузка и не определяет порядок поиска. Даже при полном покрытии запроса сервер иногда обращается к таблице, чтобы проверить видимость версии. В плане Index Only Scan посмотри на Heap Fetches."),
+    ("Платим за каждое изменение","Индекс занимает место и добавляет работу при записи. Если диспетчер смотрит только открытые отправления, частичный индекс с WHERE state = 'open' оставит за бортом архив. Сравни условие запроса и предикат индекса. Планировщик должен доказать, что все нужные строки точно попадают в индекс."),
+    ("Опыт в терминале","После запуска посмотри план, создай свой индекс из редактора и повтори запрос. Для чистого опыта используй новый запуск задания. Проверка строит индекс внутри отдельной транзакции на временной копии данных.",
+     "$ psql -c 'EXPLAIN (ANALYZE, BUFFERS) SELECT id, amount FROM shipment WHERE hub=7 ORDER BY created_at DESC, id DESC LIMIT 5'\n$ psql -v ON_ERROR_STOP=1 -f answer.sql")
+    ],
+    "SELECT id, amount FROM shipment\nWHERE hub = 7\nORDER BY created_at DESC, id DESC\nLIMIT 5;",
+    ("В учебной таблице created_at — целочисленная отметка времени. Два заказа одного склада могут получить одинаковую отметку.",
+     "Нужен ли второй индекс для полностью обратного порядка внутри того же склада?",
+     "B-tree можно читать назад. При фиксированном складе направления обоих оставшихся полей поменяются вместе."),
+    ("После релиза лента замедлилась","Раньше выбирали один склад. Теперь нужен общий список по всем складам. Почему старый индекс потерял преимущество?",
+     "Ключ начинается со склада. Внутри каждого склада записи упорядочены, но для общей ленты их придётся объединять или сортировать. Сравни планы с учётом реального объёма выдачи."), feed)
+
+index_before = """    db.execute("BEGIN")
+    db.execute("CREATE TEMP TABLE shipment AS TABLE public.shipment")
+    db.execute("ANALYZE shipment")
+    db.execute(source)
+    rows=db.execute('''
+        SELECT i.indnkeyatts, i.indnatts, i.indoption::text,
+          ARRAY(SELECT a.attname::text FROM unnest(i.indkey) WITH ORDINALITY AS k(num,pos)
+            JOIN pg_attribute a ON a.attrelid=i.indrelid AND a.attnum=k.num ORDER BY k.pos),
+          pg_get_expr(i.indpred,i.indrelid),i.indisunique
+        FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid JOIN pg_am am ON am.oid=c.relam
+        WHERE i.indrelid='shipment'::regclass AND am.amname='btree' AND i.indisvalid
+    ''').fetchall()
+    assert len(rows)==1,"Создай один индекс B-tree на shipment без указания схемы"
+    keys,total,flags,names,predicate,unique=rows[0]
+    assert not unique,"Индекс не должен вводить новое ограничение уникальности"
+    desc=[int(v)&1 for v in flags.split()]
+"""
+
+sql("feed","Лента склада",
+    "Создай на shipment один неуникальный B-tree с ключами hub, created_at DESC, id DESC. Включи amount как дополнительное поле. Нужны все статусы. Имя произвольное, схему перед таблицей не указывай.",
+    "Платёж нужен только в выдаче. Он не должен участвовать в упорядочении.",
+    "Поставь INCLUDE после закрывающей скобки списка ключей.",
+    "CREATE INDEX by_hub ON shipment(hub, created_at DESC, id DESC) INCLUDE (amount);",
+    index_before+"""    assert (keys,total,names)==(3,4,['hub','created_at','id','amount']),"Проверь порядок ключей и INCLUDE"
+    assert desc==[0,1,1] and predicate is None,"Нужны два DESC и все статусы"
+    db.execute("ROLLBACK")""")
+
+sql("partial","Только открытые отправления",
+    "Создай один неуникальный B-tree на shipment по hub, затем id по возрастанию. Оставь только строки со state = 'open'. Никаких дополнительных полей. Используй простое равенство с колонкой слева, без имени схемы.",
+    "Частичный индекс не изменяет данные в таблице.",
+    "Условие WHERE относится к CREATE INDEX и идёт после списка ключей.",
+    "CREATE INDEX pending ON shipment(hub,id) WHERE state='open';",
+    index_before+"""    assert (keys,total,names,desc)==(2,2,['hub','id'],[0,0]),"Ожидались два ключа по возрастанию"
+    assert predicate=="(state = 'open'::text)","Проверь условие частичного индекса"
+    db.execute("ROLLBACK")""")
+
+
+lesson(135,"Как читать EXPLAIN ANALYZE",
+    "Сопоставь оценку с фактическим числом строк и найди причину лишней работы.",
+    ("Почему пять строк стоили тридцати тысяч?",
+     "Клиент получил короткий список. Сервис потратил почти всё время на поиск кандидатов. Чтобы увидеть эту работу, запросим у PostgreSQL план — дерево операций, которые сервер выбрал для запроса.",
+     "Limit             actual rows=5\n  Sort            actual rows=5\n    Seq Scan      actual rows=600\n    Rows Removed by Filter=29400",
+     "Сканирование передало сортировке 600 строк, отбросив ещё 29 400. Сортировка отдала родителю пять. Количество возвращённых строк не говорит, сколько пришлось прочитать.",
+     "Сколько строк проверил Seq Scan в этом примере при loops=1?", "30 000", "600",
+     "Сложи прошедшие фильтр и отброшенные строки. В примере один проход без параллельных работников."),
+    [
+    ("План и исполнение","EXPLAIN без ANALYZE показывает ожидания планировщика. Поле cost измеряется в условных единицах. Первая оценка описывает стартовые затраты, вторая — получение всего результата узла. EXPLAIN ANALYZE действительно выполняет запрос и добавляет измерения. В учебной задаче используй SELECT. Изменяющий запрос способен изменить данные даже с префиксом EXPLAIN ANALYZE."),
+    ("Что читает родитель","Верхний узел запрашивает строки у дочерних. Для разбора посмотри на нижний источник и поднимайся к результату. Сортировке без готового порядка обычно нужны все кандидаты. Упорядоченное чтение из подходящего индекса иногда позволяет LIMIT завершить работу раньше."),
+    ("Почему важен loops","В строке actual rows=3 loops=100 значение rows относится к одному запуску в среднем. Получилось около 300 строк, округление может скрывать детали. Так же устроены времена узла. Родитель обычно включает работу дочерних узлов. Складывать все времена дерева нельзя."),
+    ("Когда обновить статистику","Планировщик оценивает долю подходящих строк по статистике. После массовой загрузки старые оценки могут расходиться с действительностью. ANALYZE читает выборку и обновляет сведения о распределении. Сначала найди первый большой разрыв между оценкой и фактом. Потом сравни тот же запрос после ANALYZE."),
+    ("Что означает BUFFERS","Shared Hit означает, что страница нашлась в общих буферах PostgreSQL. Shared Read означает, что страницу пришлось запросить у системы. Данные могли уже лежать в файловом кеше ОС. Повторный запуск часто быстрее. Сравни число обработанных строк до сравнения миллисекунд.",
+     "$ psql -c 'EXPLAIN (ANALYZE, BUFFERS) SELECT * FROM shipment WHERE hub=7'"),
+    ],
+    "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)\nSELECT id FROM shipment WHERE hub=7;",
+    ("JSON удобен, когда один инструмент сравнивает несколько планов. Основное дерево находится под ключом Plan.",
+     "Обязательно ли Seq Scan означает проблему?", "Нет. Для маленькой таблицы или большой доли строк один последовательный проход может оказаться дешевле множества обращений по индексу."),
+    ("Запрос стал медленнее в десять раз","На тестовой базе он выбирал 1% строк, а после импорта почти половину. Нужно ли сразу запретить последовательное чтение?",
+     "Сначала сравни Plan Rows и Actual Rows и проверь актуальность статистики. При изменении распределения оптимальный способ чтения тоже может измениться."),feed)
+
+sql("plan","Сними фактический план",
+    "Добавь к готовому SELECT команду EXPLAIN с выполнением, подсчётом буферов и выводом JSON. Сохрани фильтр. Проверка добавит отправления и повторит измерение. Конкретный тип сканирования не требуется.",
+    "Стоимость и длительность запроса не сравниваются с фиксированным значением.",
+    "Укажи ANALYZE, BUFFERS и FORMAT JSON в скобках перед SELECT.",
+    "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT id FROM shipment WHERE hub=7;",
+    """    db.execute("BEGIN")
+    db.execute("CREATE TEMP TABLE shipment AS TABLE public.shipment")
+    for num,hub in enumerate([7,9,7],40001):
+        db.execute("INSERT INTO shipment VALUES(%s,%s,0,'open',10)",(num,hub))
+        expected=db.execute("SELECT count(*) FROM shipment WHERE hub=7").fetchone()[0]
+        output=db.execute(source).fetchone()
+        assert output and isinstance(output[0],list),"Нужен FORMAT JSON"
+        plan=output[0][0]["Plan"]
+        assert plan.get("Actual Rows")==expected,"Проверь ANALYZE и фильтр по складу"
+        assert "Local Hit Blocks" in plan and plan["Local Hit Blocks"]+plan["Local Read Blocks"]>0,"Добавь BUFFERS и прочитай shipment"
+    db.execute("ROLLBACK")""",starter="-- Добавь параметры плана выше запроса\nSELECT id FROM shipment WHERE hub=7;\n")
+
+sql("stats","После массовой загрузки",
+    "Обнови статистику распределения shipment.hub командой ANALYZE. При проверке в отдельную таблицу shipment загрузят много строк с одним новым складом. Схему не указывай. Данные менять нельзя.",
+    "ANALYZE таблицы и EXPLAIN ANALYZE запроса решают разные задачи.",
+    "После имени таблицы можно в скобках перечислить нужные столбцы.",
+    "ANALYZE shipment (hub);",
+    """    db.execute("BEGIN")
+    db.execute("CREATE TEMP TABLE shipment AS TABLE public.shipment")
+    db.execute("INSERT INTO shipment SELECT i,77,0,'open',1 FROM generate_series(1,60000) i")
+    db.execute(source)
+    row=db.execute("SELECT most_common_vals::text FROM pg_stats WHERE schemaname=(SELECT nspname FROM pg_namespace WHERE oid=pg_my_temp_schema()) AND tablename='shipment' AND attname='hub'").fetchone()
+    assert row and row[0] and row[0].strip('{}').split(',')[0]=='77',"В статистике hub пока не видно преобладающего склада"
+    assert db.execute("SELECT count(*) FROM shipment").fetchone()==(90000,),"Сохрани строки"
+    db.execute("ROLLBACK")""")
+
+inventory = """CREATE TABLE shelf(id int PRIMARY KEY, qty int NOT NULL CHECK(qty>=0));
+INSERT INTO shelf VALUES(1,5),(2,8);"""
+
+observe = """import psycopg
+with psycopg.connect(autocommit=True) as a, psycopg.connect(autocommit=True) as b:
+    q = 'SELECT qty, xmin::text, ctid::text FROM shelf WHERE id=1'
+    a.execute('BEGIN ISOLATION LEVEL REPEATABLE READ')
+    print('Отчёт до поставки', a.execute(q).fetchone())
+    b.execute('UPDATE shelf SET qty=qty+1 WHERE id=1')
+    print('Касса после поставки', b.execute(q).fetchone())
+    b.execute('VACUUM shelf')
+    print('Отчёт после VACUUM', a.execute(q).fetchone())
+    a.execute('COMMIT')
+    print('Новый отчёт', a.execute(q).fetchone())"""
+
+lesson(136,"Почему VACUUM не удалил старую версию",
+    "Посмотри на версии одной строки из двух сессий и проверь, что изменилось после обслуживания таблицы.",
+    ("Один товар, два остатка",
+     "В 9 утра начался отчёт с постоянным снимком. В 9:01 касса приняла поставку. В 9:02 администратор запустил VACUUM. Если старая строка уже никому не продаётся, почему база не может сразу освободить её место?",
+     "Отчёт видит    id 1   qty 5\nКасса видит    id 1   qty 6",
+     "Обе сессии подключены к одному серверу. Отчёт продолжает читать версию, которая была видна при получении снимка.",
+     "Может ли обычный VACUUM убрать версию, всё ещё нужную открытому снимку?", "Нет", "Да",
+     "Сборка учитывает видимость для других транзакций. Старый снимок может удерживать устаревшие версии."),
+    [
+    ("Что меняется при UPDATE","MVCC означает управление конкурентным доступом с помощью нескольких версий. UPDATE создаёт новую версию записи. Идентификатор товара id остаётся прежним. В служебном поле xmin виден идентификатор транзакции, создавшей версию. ctid указывает на физическую позицию версии в таблице. После обновления эта позиция может измениться. Ссылаться на товар из другой таблицы следует по устойчивому ключу."),
+    ("Когда выбирается снимок","Снимок определяет, чьи изменения транзакция может видеть. В Read Committed обычный SELECT получает новый снимок с каждой командой. В Repeatable Read снимок для чтений закрепляется при первой команде, требующей снимка. Сам BEGIN ещё не читает данные. Свои изменения транзакция видит отдельно."),
+    ("Когда место пригодится снова","После завершения старого отчёта версия может стать ненужной, если её не удерживают другие снимки. Обычный VACUUM освобождает место для повторного использования внутри таблицы и обновляет карту видимости. Файл на диске не обязан уменьшиться. VACUUM FULL переписывает таблицу и требует гораздо более сильной блокировки."),
+    ("Что даёт карта видимости","Когда все версии на странице видны всем нужным снимкам, PostgreSQL может отметить страницу как all-visible. Тогда Index Only Scan способен пропустить проверку в таблице. Новые изменения сбрасывают отметки. Команда VACUUM (ANALYZE) сочетает обслуживание со сбором статистики. Вне лаборатории этой работой обычно занимается autovacuum."),
+    ("Повтори опыт","Скрипт открывает две сессии PostgreSQL и добавляет единицу на полку. Посмотри, у каких строк совпали три значения и в какой момент изменился вывод отчёта. Каждый запуск добавляет ещё одну единицу.",
+     "$ python3 versions.py")
+    ],
+    "SELECT id, qty, xmin::text, ctid::text\nFROM shelf ORDER BY id;",
+    ("В ctid первое число обозначает блок, второе — позицию внутри него. Значения зависят от истории таблицы.",
+     "Можно ли сортировать события приложения по xmin?", "Нет. Номера транзакций не задают порядок фиксации, а пространство обычных идентификаторов циклическое."),
+    ("Таблица не худеет","После VACUUM размер файла прежний. Означает ли это, что обслуживание не сработало?",
+     "Проверь, появились ли страницы, пригодные для повторного использования, и нет ли старых снимков. Сравни скорость роста при следующих записях. Один размер файла не отвечает на эти вопросы."),
+    inventory,write("versions.py",observe))
+
+sql("versions","Две версии одной полки",
+    "В одном SELECT верни для id=1 четыре поля в порядке id, qty, xmin в виде text и ctid в виде text. Проверка прочитает ответ до и после обновления из другой сессии.",
+    "Не подставляй числа из примера. Проверка сама создаёт новые версии.",
+    "Системные столбцы доступны по имени. Преобразование записывается как выражение::text.",
+    "SELECT id, qty, xmin::text, ctid::text FROM shelf WHERE id=1;",
+    """    with connect("report") as reader:
+        reader.execute("BEGIN ISOLATION LEVEL REPEATABLE READ")
+        ref="SELECT id,qty,xmin::text,ctid::text FROM shelf WHERE id=1"
+        first=reader.execute(ref).fetchall()
+        db.execute("UPDATE shelf SET qty=qty+1 WHERE id=1")
+        current=db.execute(ref).fetchall()
+        assert reader.execute(source).fetchall()==first,"Отчёт должен видеть старую версию"
+        assert db.execute(source).fetchall()==current and first!=current,"Проверь типы и порядок столбцов"
+        reader.execute("COMMIT")
+        assert reader.execute(source).fetchall()==current,"Новый снимок должен видеть поставку" """)
+
+sql("vacuum","Подготовить таблицу к чтению",
+    "Одной командой выполни обычный VACUUM со сбором статистики по shelf. Не переписывай таблицу через FULL. Проверка использует собственную временную shelf и сравнивает её физический файл, данные, карту видимости и статистику.",
+    "VACUUM нельзя выполнять в блоке BEGIN. Здесь команда запускается отдельно.",
+    "Параметр ANALYZE помещается в круглые скобки сразу после VACUUM.",
+    "VACUUM (ANALYZE) shelf;",
+    """    db.execute("CREATE TEMP TABLE shelf AS SELECT i id,i%10 qty FROM generate_series(1,5000) i")
+    old=db.execute("SELECT pg_relation_filenode('shelf')").fetchone()
+    db.execute(source)
+    assert db.execute("SELECT pg_relation_filenode('shelf')").fetchone()==old,"Нужна очистка без переписывания"
+    assert db.execute("SELECT relallvisible>0 FROM pg_class WHERE oid='shelf'::regclass").fetchone()==(True,),"Ожидались страницы all-visible"
+    assert db.execute("SELECT count(*) FROM pg_stats WHERE schemaname=(SELECT nspname FROM pg_namespace WHERE oid=pg_my_temp_schema()) AND tablename='shelf'").fetchone()==(2,),"Не забудь ANALYZE"
+    assert db.execute("SELECT count(*),sum(qty) FROM shelf").fetchone()==(5000,22500),"Не меняй остатки" """)
+
+
+# A blocked UPDATE runs on its own connection. Poll for the actual wait edge.
+waiter = """import time
+from concurrent.futures import ThreadPoolExecutor
+with connect('warehouse') as holder, connect('checkout') as client, ThreadPoolExecutor(1) as pool:
+    holder.execute("BEGIN")
+    holder.execute("SELECT id FROM shelf WHERE id=1 FOR UPDATE")
+    client.execute("BEGIN")
+    client.execute("SET LOCAL lock_timeout='6s'")
+    client.execute("SET LOCAL statement_timeout='7s'")
+    try:
+        pair=(client.info.backend_pid,holder.info.backend_pid)
+        job=pool.submit(client.execute,'UPDATE shelf SET qty=qty+1 WHERE id=1')
+        deadline=time.monotonic()+3
+        while not db.execute("SELECT %s=ANY(pg_blocking_pids(%s))",pair[::-1]).fetchone()[0]:
+            if job.done(): job.result()
+            if time.monotonic()>deadline: raise RuntimeError("Не удалось воспроизвести ожидание")
+            time.sleep(.02)
+        found=db.execute(source).fetchall()
+        assert found==[pair],f"Нужна пара ожидающий → блокирующий, получено {found}"
+    finally:
+        holder.execute("ROLLBACK")
+        job.result(timeout=3)
+        client.execute("ROLLBACK")
+"""
+locking_demo = """import psycopg
+from concurrent.futures import ThreadPoolExecutor
+with psycopg.connect(autocommit=True) as a, psycopg.connect(autocommit=True) as b, ThreadPoolExecutor(1) as pool:
+    a.execute('BEGIN')
+    a.execute('SELECT id FROM shelf WHERE id=1 FOR UPDATE')
+    b.execute('BEGIN')
+    b.execute("SET LOCAL lock_timeout='5s'")
+    try:
+        pid=b.info.backend_pid
+        f=pool.submit(b.execute,'UPDATE shelf SET qty=qty+1 WHERE id=1')
+        import time
+        for _ in range(100):
+            ids=a.execute('SELECT pg_blocking_pids(%s)',(pid,)).fetchone()[0]
+            if ids: break
+            time.sleep(.02)
+        print('Ожидает',pid,'Блокируют',ids)
+    finally:
+        a.execute('ROLLBACK')
+    f.result()
+    print('После завершения A',a.execute('SELECT pg_blocking_pids(%s)',(pid,)).fetchone()[0])
+    b.execute('ROLLBACK')"""
+
+lesson(137,"Кто удерживает блокировку",
+    "Построй цепочку ожидания и выбери, когда запрос должен сразу вернуть управление.",
+    ("Одна касса зависла, вторая продаёт",
+     "Склад начал сверку полки 1 и забыл закончить транзакцию. Касса пытается уменьшить остаток. Запрос почти не расходует процессор, но покупатель всё ждёт.",
+     "A   BEGIN → SELECT … FOR UPDATE\nБ   UPDATE той же строки → ожидание",
+     "Блокировка защищает строку до завершения транзакции. Клиент A может уже ничего не делать, а его транзакция всё ещё открыта.",
+     "Освободится ли строка сразу после получения результата SELECT FOR UPDATE внутри открытой транзакции?", "Нет", "Да",
+     "Блокировка строки обычно сохраняется до COMMIT или ROLLBACK."),
+    [
+    ("Что именно остановилось","Обычный SELECT может прочитать видимую версию строки. Конкурирующее изменение той же строки должно дождаться исхода первой транзакции. Другая полка при этом может обслуживаться независимо. Проверяй, что ждёт конкретная сессия, прежде чем менять индексы."),
+    ("Как прочитать зависимость","Сессия на сервере имеет номер процесса pid. Представление pg_stat_activity показывает состояние, тип ожидания и имя клиента. Функция pg_blocking_pids(pid) возвращает массив PID тех, кто мешает получить блокировку. Для отчёта разверни массив через unnest. Если блокирующий сам ждёт, пройди по цепочке дальше."),
+    ("Подождать, отказать или пропустить","FOR UPDATE NOWAIT возвращает ошибку 55P03, когда строку нельзя заблокировать сразу. Это полезно, если интерфейс предложит повторить попытку. SKIP LOCKED пропускает занятые строки. Он удобен для очереди независимых заданий, но для конкретного товара пропуск легко перепутать с отсутствием товара."),
+    ("Когда ожидание взаимно","Если A удерживает первую полку и ждёт вторую, а Б удерживает вторую и ждёт первую, появился цикл. PostgreSQL обнаруживает взаимную блокировку и отменяет одну из транзакций. Захватывай одинаковые ресурсы в согласованном порядке. При ошибке 40P01 повторять следует всю транзакцию с учётом уже выполненных внешних действий."),
+    ("Посмотри на реальные PID","Скрипт создаёт конфликт двух транзакций, дожидается блокировки, снимает её и откатывает изменения. Числа будут отличаться от схемы.",
+     "$ python3 locks.py")
+    ],
+    "SELECT pid, application_name, state,\n       pg_blocking_pids(pid) AS blockers\nFROM pg_stat_activity\nWHERE datname = current_database();",
+    ("Пустой массив означает, что функция сейчас не видит блокирующих процессов. Сессия всё равно может ждать сеть или диск.",
+     "Почему опасно завершать любую долгую сессию?", "Она может быть жертвой ожидания. Начни с цепочки, возраста транзакции и владельца операции."),
+    ("Минута на оплату","Приложение обращается к платёжной системе, пока удерживает блокировку строки. Что изменить?",
+     "Сократи транзакцию до локальных изменений. Зафиксируй промежуточное состояние заказа, а сетевую операцию свяжи с ним через устойчивый идентификатор. Продумай повтор и отмену."), inventory,write("locks.py",locking_demo))
+
+sql("blockers","Найди пару процессов",
+    "Верни две колонки целых чисел. Первая — pid ожидающей сессии checkout, вторая — pid каждого её блокирующего процесса. Проверка создаст конфликт на shelf только на время выполнения ответа.",
+    "Не перепутай направление зависимости. Ожидающий известен по application_name.",
+    "Используй unnest(pg_blocking_pids(pid)) в списке SELECT для строк pg_stat_activity.",
+    "SELECT pid, unnest(pg_blocking_pids(pid)) FROM pg_stat_activity WHERE application_name='checkout';",
+    "\n".join("    "+line for line in waiter.splitlines()))
+
+sql("nowait","Не оставляй кассу ждать",
+    "Верни id и qty полки 1 и заблокируй её FOR UPDATE. Если она занята, немедленно верни ошибку NOWAIT. Данные не меняй. Запрос выполняется внутри транзакции.",
+    "Пустой набор и ошибка имеют разный смысл для вызывающего кода.",
+    "NOWAIT идёт после FOR UPDATE. Проверка отличает конфликт от тайм-аута.",
+    "SELECT id, qty FROM shelf WHERE id=1 FOR UPDATE NOWAIT;",
+    """    with connect("holder") as other:
+        other.execute("BEGIN")
+        other.execute("SELECT * FROM shelf WHERE id=1 FOR UPDATE")
+        db.execute("BEGIN")
+        db.execute("SET LOCAL lock_timeout=0")
+        db.execute("SET LOCAL statement_timeout='800ms'")
+        try: db.execute(source)
+        except psycopg.errors.LockNotAvailable: pass
+        except psycopg.errors.QueryCanceled: raise AssertionError("Запрос ждал. Добавь NOWAIT")
+        else: raise AssertionError("Ожидалась ошибка блокировки")
+        db.execute("ROLLBACK")
+        other.execute("ROLLBACK")
+        before=db.execute("SELECT id,qty FROM shelf WHERE id=1").fetchall()
+        db.execute("BEGIN")
+        assert db.execute(source).fetchall()==before,"Верни id, qty"
+        other.execute("BEGIN")
+        other.execute("SELECT * FROM shelf WHERE id=2 FOR UPDATE NOWAIT")
+        try: other.execute("SELECT * FROM shelf WHERE id=1 FOR KEY SHARE NOWAIT")
+        except psycopg.errors.LockNotAvailable: pass
+        else: raise AssertionError("Первая полка должна оставаться заблокированной FOR UPDATE")
+        other.execute("ROLLBACK")
+        db.execute("ROLLBACK")""")
+
+checkout = """CREATE TABLE receipt(id int PRIMARY KEY, total int NOT NULL CHECK(total>0));
+CREATE TABLE tag(receipt_id int REFERENCES receipt, label text NOT NULL,
+    PRIMARY KEY(receipt_id,label));
+INSERT INTO receipt VALUES(1,500);
+INSERT INTO tag VALUES(1,'paid');"""
+
+lesson(138,"Границы транзакции и точки сохранения",
+    "Сохрани обязательные изменения вместе и отмени только необязательный шаг после ошибки.",
+    ("Чек записали, а метку уже кто-то добавил",
+     "Заказ оплачен. В конце транзакции программа повторно добавляет служебную метку. Нарушена уникальность. Что теперь станет с самим чеком?",
+     "BEGIN → запись чека → повтор метки → ошибка",
+     "Ошибка команды в явной транзакции переводит её в состояние отказа. Следующий обычный SELECT не спасёт ситуацию. Нужно откатить транзакцию целиком или вернуться к заранее созданной точке.",
+     "Можно ли создать точку сохранения уже после ошибки в прерванной транзакции?", "Нет", "Да",
+     "Точка должна существовать до команды, которую собираешься отменить."),
+    [
+    ("Где заканчивается одна операция","Представь, что запись чека и его обязательная метка должны появиться вместе. В режиме автоматической фиксации две отдельные команды могут стать двумя транзакциями. Если вторая завершится ошибкой, первая уже видна другим. BEGIN объединяет шаги. COMMIT делает итог доступным новым снимкам, ROLLBACK отменяет незавершённые изменения."),
+    ("Что запоминает SAVEPOINT","SAVEPOINT создаёт именованную границу внутри открытой транзакции. ROLLBACK TO отменяет изменения после неё, оставляя предыдущие шаги и саму точку. RELEASE удаляет точку, сохраняя текущие изменения в составе внешней транзакции. Другая сессия всё ещё их не видит."),
+    ("Как выбрать реакцию на ошибку","Если конфликт означает всего лишь повтор известной метки, часто достаточно INSERT ... ON CONFLICT DO NOTHING с подходящим ключом. Точка сохранения помогает отменить группу связанных действий. Если не записалась сама оплата, скрывать ошибку и продолжать выдачу товара нельзя."),
+    ("Что учесть в Go","Вызови BeginTx и выполняй связанные запросы через один sql.Tx. Вызов метода пула db вместо tx может уйти в другое соединение. Обрабатывай ошибку Commit отдельно. Если связь оборвалась во время фиксации, сначала выясни результат по устойчивому ключу операции, прежде чем повторять списание."),
+    ("Попробуй откат","В интерактивном psql выполни пример по строкам. После RELEASE вместо COMMIT введи ROLLBACK и проверь чек 2. Заверши сеанс командой \\q.",
+     "$ psql")
+    ],
+    "BEGIN;\nINSERT INTO receipt VALUES (2, 300);\nSAVEPOINT extra;\nINSERT INTO tag VALUES (2, 'promo');\nROLLBACK TO extra;\nRELEASE extra;\nCOMMIT;",
+    ("В результате останется только чек. Здесь откат метки сделан намеренно, чтобы за ним можно было проследить без ошибки.",
+     "Может ли ROLLBACK отменить уже отправленное письмо?", "Нет. Для внешнего действия можно сохранить намерение в той же транзакции и поручить отправку отдельному обработчику."),
+    ("После конфликта посыпались ошибки","В журнале сначала 23505, затем много сообщений 25P02. С какого события начать?",
+     "Найди первое нарушение уникальности. Последующие команды попали в прерванную транзакцию. Определи, какая часть работы должна откатиться и где программа обязана обработать первую ошибку."), checkout)
+
+sql("undo","Отмени пробную метку",
+    "В открытой транзакции уже записан чек 2, создана точка attempt и добавлена метка draft. Отмени шаг после точки и добавь к чеку 2 метку paid. Оставь транзакцию открытой. Нельзя завершать её или удалять строки вручную.",
+    "Проверка поместит после точки и ещё одну пробную запись. Результат до фиксации должен оставаться локальным.",
+    "ROLLBACK TO attempt не отменяет чек, созданный до точки.",
+    "ROLLBACK TO attempt;\nINSERT INTO tag VALUES(2,'paid');",
+    """    db.execute("BEGIN")
+    db.execute("INSERT INTO receipt VALUES(2,700)")
+    db.execute("SAVEPOINT attempt")
+    db.execute("INSERT INTO tag VALUES(2,'draft')")
+    db.execute("INSERT INTO receipt VALUES(3,10)")
+    db.execute("SELECT set_config('forge.phase','draft',true)")
+    db.execute(source)
+    assert db.info.transaction_status==psycopg.pq.TransactionStatus.INTRANS,"Не закрывай транзакцию"
+    assert db.execute("SELECT current_setting('forge.phase',true)").fetchone()[0]!='draft',"Откатись к attempt"
+    assert db.execute("SELECT * FROM receipt ORDER BY id").fetchall()==[(1,500),(2,700)],"Проверь границу отката"
+    assert db.execute("SELECT * FROM tag ORDER BY receipt_id").fetchall()==[(1,'paid'),(2,'paid')],"Проверь метки"
+    with connect("reader") as reader:
+        assert reader.execute("SELECT * FROM receipt").fetchall()==[(1,500)],"Чек виден слишком рано"
+    db.execute("ROLLBACK")""")
+
+sql("recover","Продолжи после 23505",
+    "До ошибки добавлен чек 2 и создана точка optional_step. Затем INSERT дублирующей метки завершился ошибкой уникальности. Восстанови рабочее состояние транзакции, сними точку optional_step и добавь метку reviewed к чеку 2. Не выполняй COMMIT.",
+    "В начале выполнения сервер уже отклоняет обычные запросы. Полный откат потеряет чек.",
+    "Используй ROLLBACK TO, затем RELEASE и только потом INSERT.",
+    "ROLLBACK TO optional_step;\nRELEASE optional_step;\nINSERT INTO tag VALUES(2,'reviewed');",
+    """    for total in [230,890]:
+        db.execute("BEGIN")
+        db.execute("INSERT INTO receipt VALUES(2,%s)",(total,))
+        db.execute("SAVEPOINT optional_step")
+        try: db.execute("INSERT INTO tag VALUES(1,'paid')")
+        except psycopg.errors.UniqueViolation: pass
+        db.execute(source)
+        assert db.info.transaction_status==psycopg.pq.TransactionStatus.INTRANS,"Нужна открытая транзакция"
+        assert db.execute("SELECT * FROM receipt ORDER BY id").fetchall()==[(1,500),(2,total)],"Потерян исходный чек"
+        assert db.execute("SELECT * FROM tag ORDER BY receipt_id").fetchall()==[(1,'paid'),(2,'reviewed')],"Проверь метки"
+        try: db.execute("RELEASE optional_step")
+        except psycopg.errors.InvalidSavepointSpecification: pass
+        else: raise AssertionError("Точка optional_step осталась открыта")
+        db.execute("ROLLBACK")""")
+
+
+journal = """CREATE TABLE marker(label text PRIMARY KEY, pos pg_lsn NOT NULL);
+INSERT INTO marker VALUES('start',pg_current_wal_insert_lsn());
+CREATE TABLE parcel(id int PRIMARY KEY, note text NOT NULL);
+INSERT INTO parcel SELECT i,md5(i::text) FROM generate_series(1,2000) i;
+INSERT INTO marker VALUES('finish',pg_current_wal_insert_lsn());"""
+
+lesson(139,"Как WAL переживает сбой",
+    "Измерь объём журнала и различи запись в память, передачу системе и устойчивое сохранение.",
+    ("Сервер подтвердил заказ и выключился",
+     "Изменённая страница с заказом ещё жила в памяти. После перезапуска строка нашлась. Откуда сервер узнал, что нужно восстановить?",
+     "Изменение страницы → запись WAL → фиксация → запись страницы позже",
+     "WAL — журнал предзаписи. В нём есть сведения для повторного применения изменений. До записи изменённой страницы на постоянный носитель соответствующая часть журнала должна быть сохранена.",
+     "Обязан ли обычный синхронный COMMIT записать на диск каждую изменённую страницу таблицы?", "Нет", "Да",
+     "Для локальной устойчивости при стандартных настройках критична запись WAL до позиции фиксации. Страницы данных могут быть записаны позже."),
+    [
+    ("Два места для одного изменения","В памяти меняется страница таблицы. В журнал добавляется описание изменения. Разные транзакции пишут в общую последовательность WAL. В ней есть и служебные записи. Даже отменённая транзакция могла создать WAL. Сам факт появления записи в журнале не доказывает, что заказ зафиксирован."),
+    ("Что измеряет LSN","LSN — позиция в последовательности байтов журнала. Тип pg_lsn позволяет сравнивать позиции, а pg_wal_lsn_diff вычисляет разницу в байтах. Сначала передай более позднюю позицию. В лаборатории метки start и finish охватывают создание таблицы и загрузку посылок. Полученная разница включает работу всего кластера за этот промежуток."),
+    ("Три границы","Insert показывает, до какого места данные добавлены в буферы WAL. Write показывает, сколько передано операционной системе. Flush обозначает позицию, до которой сервер обеспечил устойчивую запись при исправном хранилище и включённом fsync. При обычном локальном синхронном COMMIT сервер ждёт, пока граница flush достигнет конца записи о фиксации."),
+    ("Откуда начать после сбоя","Контрольная точка помогает определить, с какого места повторять журнал при запуске. Восстановление применяет записи WAL к страницам. Видимость строк зависит от состояния транзакций. Это не отменяет ошибочный DELETE, который уже успешно зафиксирован. Для такого случая нужна копия и возможность остановить воспроизведение раньше."),
+    ("Посмотри на позиции","Первый запрос показывает метки, второй — число байтов WAL, созданных изменением. EXPLAIN ANALYZE выполнит UPDATE. В этом опыте мы откатываем данные, но сами записи журнала остаются.",
+     "$ psql -c 'TABLE marker'\n$ psql -c 'BEGIN; EXPLAIN (ANALYZE, WAL) UPDATE parcel SET note=upper(note); ROLLBACK;'")
+    ],
+    "SELECT pg_current_wal_insert_lsn() AS inserted,\n       pg_current_wal_lsn() AS written,\n       pg_current_wal_flush_lsn() AS flushed;",
+    ("Значения могут совпасть, если сервер успел записать журнал. Во время нагрузки функции вызываются последовательно и не дают атомарного снимка.",
+     "Разность позиций равна размеру новых строк?", "Нет. Учитываются служебные записи, индексные изменения и иногда полные образы страниц."),
+    ("После импорта вырос объём WAL","В таблицу добавили 10 МБ строк, а журнал вырос заметно сильнее. С чего начать?",
+     "Сравни две одинаковые загрузки по EXPLAIN (ANALYZE, WAL) на отдельном стенде. Обрати внимание на индексы и число полных образов страниц. Не отключай защиту данных ради красивой цифры."),journal)
+
+sql("bytes","Расстояние между метками",
+    "Из marker верни одно число — разницу finish минус start в байтах. При отсутствии любой из двух меток верни одну строку с NULL. Посторонние метки игнорируй.",
+    "Строковое представление позиции не подходит для обычной арифметики.",
+    "Передай два скалярных подзапроса в pg_wal_lsn_diff.",
+    "SELECT pg_wal_lsn_diff((SELECT pos FROM marker WHERE label='finish'), (SELECT pos FROM marker WHERE label='start'));",
+    """    db.execute("BEGIN")
+    db.execute("CREATE TEMP TABLE marker AS TABLE public.marker")
+    for step in range(3):
+        if step==1: db.execute("INSERT INTO marker VALUES('other','F/0'); UPDATE marker SET pos='1/10' WHERE label='finish'; UPDATE marker SET pos='0/FFFFFFF0' WHERE label='start'")
+        if step==2: db.execute("DELETE FROM marker WHERE label='start'")
+        val=db.execute("SELECT (SELECT pos FROM marker WHERE label='finish')-(SELECT pos FROM marker WHERE label='start')").fetchall()
+        assert db.execute(source).fetchall()==val,"Проверь порядок позиций и поведение без метки"
+    db.execute("ROLLBACK")""")
+
+sql("flush","Какие отметки уже сохранены",
+    "Выведи в алфавитном порядке только label меток, позиция которых не дальше текущей локальной границы flush включительно. Учитывай все имена. Не меняй данные.",
+    "Для сравнения pg_lsn подходят обычные операторы отношений.",
+    "Сравни pos с pg_current_wal_flush_lsn().",
+    "SELECT label FROM marker WHERE pos <= pg_current_wal_flush_lsn() ORDER BY label;",
+    """    db.execute("BEGIN")
+    db.execute("CREATE TEMP TABLE marker (LIKE public.marker)")
+    for a,b in [('past','later'),('z','a')]:
+        db.execute("INSERT INTO marker VALUES(%s,'0/1'),(%s,'7FFFFFFF/0')",(a,b))
+        want=db.execute("SELECT label FROM marker WHERE pos<=pg_current_wal_flush_lsn() ORDER BY label").fetchall()
+        assert db.execute(source).fetchall()==want,"Проверь границу flush, порядок и состав результата"
+    db.execute("ROLLBACK")""")
+
+receipt_log = """CREATE TABLE deliveries(id int PRIMARY KEY, label text NOT NULL);
+INSERT INTO deliveries VALUES(1,'before');"""
+
+lesson(140,"Восстановление до ошибочного удаления",
+    "Собери физическую копию и восстанови второй кластер до выбранной точки журнала.",
+    ("Заказа ещё нет в утренней копии",
+     "В 9 часов закончилась резервная копия. В 10 появился заказ 2. В 11 оператор удалил его, а в 12 уже приняли заказ 3. Если просто вернуть утренние данные, исчезнут оба новых заказа.",
+     "09:00   в копии есть 1\n10:00   добавили 2\n10:30   точка before_cleanup\n11:00   удалили 2\n12:00   добавили 3",
+     "Чтобы увидеть заказ 2, восстановим копию отдельно и применим WAL до точки before_cleanup. Этот подход называют восстановлением на момент времени, или PITR.",
+     "Найдём ли мы заказ 3 во втором кластере при остановке в 10:30?", "Нет", "Да",
+     "Заказ 3 появится позже. Исходный сервер нужен, чтобы сохранить последующие корректные изменения."),
+    [
+    ("Чем отличается физическая копия","Логическая выгрузка pg_dump описывает объекты и данные выбранной базы. pg_basebackup копирует весь кластер на уровне файлов. Вместе с ним необходим WAL для приведения копии в согласованное состояние. Для запуска физической копии здесь используется та же сборка PostgreSQL 15."),
+    ("Копия и её продолжение","В первом задании pg_basebackup получает данные через соединение репликации. Параметр -X stream одновременно забирает журнал, нужный для самой копии. Для движения дальше конца копирования потребуются последующие сегменты WAL. В рабочей системе их непрерывно архивируют и хранят отдельно. В упражнении короткий фрагмент журнала сохранён рядом в том же контейнере."),
+    ("Как выбрать точку","До рискованной операции можно создать именованную точку функцией pg_create_restore_point. Она оставляет метку в журнале. Восстановление запускается с файлом recovery.signal. Параметр restore_command отвечает за доставку очередного файла. PostgreSQL заменяет %f запрошенным именем, а %p путём назначения. Параметр recovery_target_name указывает точку остановки."),
+    ("Что делать после запуска","Проверка манифеста обнаруживает многие повреждения, но не гарантирует, что восстановление получится. В лаборатории второй сервер запускается на отдельном порту и после достижения цели переходит в самостоятельный режим. Сверяем набор заказов в обеих базах. Для реального исправления сначала проверь зависимости пропавшей строки, затем перенеси только согласованные изменения."),
+    ("Оцени последствия","RPO описывает, сколько последних данных допустимо потерять. RTO задаёт допустимое время восстановления. Для их оценки нужны реальные измерения от получения копии до проверки приложения. Здесь все файлы локальны и объём мал. Не переноси время учебного запуска на рабочий сервер.",
+     "$ psql -c 'TABLE deliveries'\n$ pg_basebackup --version")
+    ],
+    "SELECT pg_create_restore_point('before_cleanup');",
+    ("Второй стенд уже содержит такую метку. Пример показывает команду администратора до удаления. Повторно создавать метку не нужно.",
+     "Что произойдёт при разрыве цепочки WAL до цели?", "Сервер не сможет дойти до выбранной точки. Поздние файлы не заменяют пропущенный сегмент."),
+    ("Вернули заказ и потеряли новые","Коллега предлагает заменить текущую базу восстановленной, ведь заказ 2 снова на месте. Что проверить?",
+     "В копии нет заказа 3. Сравни изменения после точки восстановления и согласуй способ возврата пропавших данных. Для единичной потери обычно разумно проверить точечное восстановление на отдельном стенде."),receipt_log)
+
+base_check = """set -eu
+d=$(mktemp -d)
+trap 'rm -rf -- "$d"' EXIT
+export DEST="$d/base"
+bash -eu pipeline.sh
+test -f "$DEST/backup_manifest" || { echo 'Не найден backup_manifest в DEST'; exit 1; }
+test -f "$DEST/PG_VERSION"
+test -f "$DEST/backup_label"
+pg_verifybackup "$DEST"
+primary=$(psql -XAtqc 'SELECT system_identifier FROM pg_control_system()')
+LC_ALL=C pg_controldata "$DEST" | grep -Eq "system identifier: +$primary$" || { echo 'Нужна копия текущего кластера'; exit 1; }
+"""
+
+task("base","Сделай физическую копию",
+    "В pipeline.sh запусти pg_basebackup. Каталог назначения передан в переменной DEST. Нужен обычный файловый формат с манифестом и необходимым WAL. Попроси быстрый checkpoint для небольшого стенда. Подключение уже настроено.",
+    "Проверка выделяет новый путь при каждом запуске и проверяет манифест утилитой pg_verifybackup. Для ручного запуска задай новый путь, например DEST=/tmp/mybackup bash pipeline.sh.",
+    "Используй -D для каталога, -X stream для WAL и -c fast для контрольной точки.",
+    'pg_basebackup -D "$DEST" -X stream -c fast',base_check,
+    file="pipeline.sh",starter='# Переменная DEST уже содержит новый путь.\n')
+
+# A short, sealed WAL range, local to this disposable cluster. No host paths.
+seed = """set -eu
+mkdir -m 700 /tmp/lesson-wal
+pg_basebackup -D /tmp/lesson-base -X stream -c fast
+psql -X -v ON_ERROR_STOP=1 <<'SQL'
+INSERT INTO deliveries VALUES (2,'keep');
+SELECT pg_create_restore_point('before_cleanup');
+DELETE FROM deliveries WHERE id=2;
+INSERT INTO deliveries VALUES (3,'later');
+SELECT pg_switch_wal();
+SQL
+for file in /tmp/forgepg/pg_wal/00000001????????????????; do
+    cp "$file" /tmp/lesson-wal/
+done
+"""
+
+recover_check = """set -eu
+d=$(mktemp -d)
+export PGDATA="$d/copy" ARCHIVE=/tmp/lesson-wal
+cp -a /tmp/lesson-base "$PGDATA"
+cleanup() {
+    if test -f "$PGDATA/postmaster.pid"; then
+        pg_ctl -D "$PGDATA" -m immediate -w -t 5 stop >/dev/null 2>&1 || true
+    fi
+    rm -rf -- "$d"
+}
+trap cleanup EXIT
+bash -eu pipeline.sh
+test -f "$PGDATA/recovery.signal" || { echo 'Не создан recovery.signal'; exit 1; }
+pg_ctl -D "$PGDATA" -l "$d/recovery.log" -w -t 18 -o "-p 5541 -k $d -c listen_addresses='' -c shared_buffers=16MB -c hot_standby=off" start || { tail -14 "$d/recovery.log"; exit 1; }
+grep -Fq 'before_cleanup' "$d/recovery.log" || { echo 'Сервер не остановился на именованной точке'; exit 1; }
+actual=$(psql -X -h "$d" -p 5541 -Atq -v ON_ERROR_STOP=1 -c "SELECT id,label FROM deliveries ORDER BY id")
+printf 'Восстановленная копия\n%s\n' "$actual"
+test "$actual" = "$(printf '1|before\n2|keep')" || { echo 'Проверь целевую точку'; exit 1; }
+test "$(psql -XAtq -c 'SELECT id,label FROM deliveries ORDER BY id')" = "$(printf '1|before\n3|later')" || { echo 'Изменился исходный сервер'; exit 1; }
+"""
+
+task("target","Верни заказ 2 отдельно",
+    "В pipeline.sh подготовь уже развёрнутую копию в PGDATA. Создай recovery.signal. Допиши в postgresql.auto.conf команду копирования архивного файла из ARCHIVE, цель before_cleanup и действие promote. Сервер запустит проверка. Исходная база должна сохранить заказы 1 и 3, копия — 1 и 2.",
+    "Переменные PGDATA и ARCHIVE передаются только при проверке. Исходный архив можно посмотреть командой ls /tmp/lesson-wal. Для каждой попытки выделяется свежая копия.",
+    "Используй touch и cat >> с here-document без кавычек вокруг ограничителя. Внутри restore_command нужны cp $ARCHIVE/%f %p, затем recovery_target_name и recovery_target_action.",
+    """touch "$PGDATA/recovery.signal"
+cat >> "$PGDATA/postgresql.auto.conf" <<CONF
+restore_command = 'cp $ARCHIVE/%f %p'
+recovery_target_name = 'before_cleanup'
+recovery_target_action = 'promote'
+CONF""",recover_check,setup=seed,file="pipeline.sh",
+    starter="# Работай с копией в PGDATA. Сервер запустит проверка.\n")
+
+for key in ("140-base", "140-target"):
+    tasks[key]["physical_backup"] = True
