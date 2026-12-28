@@ -1081,3 +1081,11 @@ body:not(.portal) .tabs button,body:not(.portal) footer button { padding:8px 13p
 #read .metricDemo button { padding:10px 14px; background:white; border-radius:10px; color:#4e3dae; margin:6px 6px 10px 0 }
 #read .metricDemo button:hover { background:#e6e1ff }
 #read .metricDemo button:disabled { opacity:.45 }
+#read .sagaDemo ol { margin:8px 0; padding-left:22px; line-height:1.55 }
+#read .sagaDemo li { padding:5px 0 }
+#read .sagaDemo output,#read .snapshotDemo output { margin:7px 0; font-variant-numeric:tabular-nums }
+#read .metricDemo button:focus-visible { outline:2px solid #5744c4; outline-offset:2px }
+.frameBytes { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; margin:15px 0 }
+.frameBytes span { font:600 16px/2.5 monospace; text-align:center; border-radius:8px; background:white; color:#67677b; border:1px dashed #bbb8d6 }
+.frameBytes .seen { color:white; background:#5942bb; border-style:solid }
+.frameBytes .seen.data { background:#12675e }

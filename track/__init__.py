@@ -3,11 +3,13 @@
 import json
 from pathlib import Path
 from backend.spec import PG, REDIS, SCHEMA, write
+from .dispatch import chapters
 
 TRAFFIC = """CREATE TABLE traffic(id int PRIMARY KEY, client_id int NOT NULL, status text NOT NULL);
 INSERT INTO traffic SELECT i,i%1000,CASE WHEN i%500=0 THEN 'new' ELSE 'paid' END FROM generate_series(1,60000) i;
 ANALYZE traffic;"""
 modules = json.loads(Path(__file__).with_name("compiled.json").read_text())
+modules.extend(chapters)
 tasks = {}
 for m in modules:
     for t in m["items"]:
@@ -17,7 +19,7 @@ for m in modules:
             boot += [
                 PG,
                 write(
-                    "schema.sql", SCHEMA + ("\n" + TRAFFIC if m["id"] == "52" else "")
+                    "schema.sql", SCHEMA + "\n" + (TRAFFIC if m["id"] == "52" else m.get("extra_schema", ""))
                 ),
                 "psql -X -v ON_ERROR_STOP=1 -f schema.sql >/dev/null",
             ]

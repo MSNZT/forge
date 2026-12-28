@@ -20,6 +20,7 @@ const professions = [
       ["Обмен событиями","Пройди путь от записи в БД до доставки события и повторной обработки.",[53,54,64,55,65,66]],
       ["Упаковка и выпуск","Собери образ и запусти несколько сервисов с общей конфигурацией.",[12,13,14,82,15]],
       ["Наблюдаемость","От запроса с высокой задержкой доберись до конкретного участка кода.",[57,67,71,58,68]],
+      ["Склад и доставка","Передай заказ по TCP, проверь остаток и переживи повторный ответ банка.",[93,94,95,96,97]],
       ["Проект · бронирование","Прими заказ один раз даже при повторах и конкурирующих запросах.",[60]]
     ]
   },
@@ -187,7 +188,8 @@ const assessmentPairs = {
   68:"smoke threshold",69:"metric retain",70:"unary watch",71:"child error",72:"service undo",
   73:"copy handler",75:"token policy",76:"add batch",77:"limit debit",78:"count filter",
   79:"lookup freq",80:"review merge",81:"admin probe",82:"env verify",
-  83:"subtotal batch",84:"last index",85:"budget fetch",86:"offer limit",87:"health drain",89:"sku line",90:"snapshot split",91:"base daily",92:"first weighted"
+  83:"subtotal batch",84:"last index",85:"budget fetch",86:"offer limit",87:"health drain",89:"sku line",90:"snapshot split",91:"base daily",92:"first weighted",
+  93:"length exchange",94:"snapshot claim",95:"rule decorator",96:"timeout history",97:"lock apply"
 };
 function assessmentIds(block,exam) {
   return blockModules(block).flatMap(m => {
@@ -279,5 +281,103 @@ function metricDemo() {
   box.append(E("b","Что меняет повторная покупка?"),E("p","Добавь оплату первому клиенту, затем второму. Сравни долю покупателей."),
     count,...buttons,B("Сбросить",()=>{orders=[1,0,0,0];paint()}),answer);
   paint();
+  return box;
+}
+
+// These are local timelines. The SQL exercise opens independent database sessions.
+function snapshotDemo() {
+  const box=E("section","","hostDemo metricDemo snapshotDemo");
+  const button=B("",advance);
+  const a=E("output"), b=E("output"), caption=E("p");
+  const labels=["Касса Б продаёт одну коробку","Повторить чтение в А","Начать новую транзакцию в А","Сначала"];
+  const notes=[
+    "А открыла транзакцию и прочитала остаток. Сравни два варианта одного отчёта.",
+    "Б уже зафиксировала продажу. Какое число увидит А при повторном чтении?",
+    "В первом случае запрос видит свежую продажу. Во втором продолжает читать прежний снимок.",
+    "Теперь обе новые транзакции видят продажу."
+  ];
+  let step=0;
+  function advance() {step=(step+1)%4;paint()}
+  function paint() {
+    button.textContent=labels[step];
+    caption.textContent=notes[step];
+    a.textContent="Read Committed · "+["5","5 → ?","5 → 4","5 → 4 → 4"][step];
+    b.textContent="Repeatable Read · "+["5","5 → ?","5 → 5","5 → 5 → 4"][step];
+  }
+  const live=E("div");
+  live.setAttribute("aria-live","polite");
+  live.append(a,b,caption);
+  box.append(E("b","Два снимка одной продажи"),live,button);
+  paint();
+  return box;
+}
+
+function sagaDemo() {
+  const box=E("section","","hostDemo metricDemo sagaDemo");
+  const output=E("output"), history=E("ol"), controls=E("div");
+  const states={pending:"Ждём ответ банка",unknown:"Проверяем платёж",confirmed:"Заказ оплачен",
+    releasing:"Ждём освобождения резерва",cancelled:"Резерв снят",review:"Нужна ручная сверка"};
+  const events={timeout:"Время вышло",paid:"Оплата прошла",declined:"Банк отказал",released:"Резерв снят"};
+  const commands={check:"запросить статус",ship:"отправить товар",release:"снять резерв"};
+  const rules={
+    pending:{timeout:["unknown","check"],paid:["confirmed","ship"],declined:["releasing","release"]},
+    unknown:{paid:["confirmed","ship"],declined:["releasing","release"]},
+    releasing:{released:["cancelled"],paid:["review"]},
+    cancelled:{paid:["review"]}
+  };
+  let state="pending";
+  function paint() {output.textContent=states[state]+" · "+state}
+  function apply(event) {
+    const [next,command]=rules[state]?.[event] || [state];
+    const action=command ? commands[command] : next===state ? "без изменений" : "без новой команды";
+    state=next;
+    history.append(E("li",events[event]+" → "+state+" · "+action));
+    if(history.children.length>6) history.firstChild.remove();
+    paint();
+  }
+  for(const [event,name] of Object.entries(events)) controls.append(B(name,()=>apply(event)));
+  controls.append(B("Сначала",()=>{state="pending";history.replaceChildren();paint()}));
+  output.setAttribute("aria-live","polite");
+  box.append(E("b","Один заказ, разные исходы"),E("p","Дождись таймаута, затем дважды подтверди оплату. Сколько раз склад получит команду?"),
+    output,controls,history,E("small","На экране последние шесть событий. Отдельно попробуй отказ, снятие резерва и запоздалую оплату."));
+  paint();
+  return box;
+}
+
+function frameDemo() {
+  const box=E("section","","hostDemo metricDemo frameDemo");
+  const stream=[0,2,79,75,0,1,65];
+  const cells=E("div","","frameBytes");
+  const output=E("output");
+  output.setAttribute("aria-live","polite");
+  let offset=0;
+  const one=B("Прочитать 1 байт",()=>advance(1));
+  const three=B("Прочитать до 3 байтов",()=>advance(3));
+  function advance(n) {
+    offset=Math.min(stream.length,offset+n);
+    cells.replaceChildren();
+    stream.forEach((value,i)=>{
+      const header=[0,1,4,5].includes(i);
+      const cell=E("span",header ? String(value) : String.fromCharCode(value),header?"size":"data");
+      if(i<offset)cell.classList.add("seen");
+      cells.append(cell);
+    });
+    const parsed=[];
+    let i=0;
+    while(offset-i>=2) {
+      const size=stream[i]*256+stream[i+1];
+      if(offset-i<2+size)break;
+      parsed.push(String.fromCharCode(...stream.slice(i+2,i+2+size)));
+      i+=2+size;
+    }
+    const waiting=offset===stream.length?"Поток разобран.":offset-i<2?
+      "Для длины нужно ещё байтов — "+(2-offset+i)+".":
+      "Для тела нужно ещё байтов — "+(stream[i]*256+stream[i+1]+2-offset+i)+".";
+    output.textContent="Прочитано "+offset+" из 7. Готовые сообщения — "+(parsed.join(", ")||"пока нет")+". "+waiting;
+    one.disabled=three.disabled=offset===stream.length;
+  }
+  box.append(E("b","Два сообщения в одном потоке"),E("p","Числа задают длину, буквы составляют тело. Дважды прочитай по три байта. Какое сообщение уже можно передать приложению?"),
+    cells,one,three,B("Сначала",()=>{offset=0;advance(0)}),output);
+  advance(0);
   return box;
 }

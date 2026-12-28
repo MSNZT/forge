@@ -56,6 +56,28 @@ window.addEventListener("load", async () => {
         people[1].click();
         expect($("#read .metricDemo output").textContent.includes("50%"),"Покупатель");
       }
+      if (m.id === "93") {
+        const controls = document.querySelectorAll("#read .frameDemo button");
+        controls[1].click();
+        controls[1].click();
+        expect($("#read .frameDemo output").textContent.includes("OK."), "Первый кадр");
+        controls[0].click();
+        expect($("#read .frameDemo output").textContent.includes("OK, A"), "Второй кадр");
+      }
+      if (m.id === "94") {
+        const advance = $("#read .snapshotDemo button");
+        advance.click();
+        advance.click();
+        const outputs = document.querySelectorAll("#read .snapshotDemo output");
+        expect(outputs[0].textContent.endsWith("4") && outputs[1].textContent.endsWith("5"),"Видимость продажи");
+      }
+      if (m.id === "96") {
+        const controls = document.querySelectorAll("#read .sagaDemo button");
+        for (const i of [0,1,1]) controls[i].click();
+        expect($("#read .sagaDemo li:last-child").textContent.includes("без изменений"),"Дубликат платежа");
+        for (const i of [4,2,3,1]) controls[i].click();
+        expect($("#read .sagaDemo output").textContent.includes("review"),"Поздняя оплата");
+      }
       const left = $("article").getBoundingClientRect();
       const right = consoleNode.getBoundingClientRect();
       expect(left.width && right.width && left.right <= right.left && right.height > 100, "Разметка " + m.id);

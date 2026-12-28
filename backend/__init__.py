@@ -24,6 +24,7 @@ for section in (
     "go_project",
     "modeling",
     "analytics",
+    "isolation",
 ):
     import_module("." + section, __name__)
 for m in modules:

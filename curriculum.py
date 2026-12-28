@@ -131,6 +131,11 @@ requirements = [
     "89",
     "11",
     "91 21",
+    "10 35",
+    "21 22",
+    "83 35 36 38",
+    "95 53",
+    "94 96 39 66",
 ]
 routes = [(name, ids, goal) for _, name, _, goal, ids in tracks]
 
@@ -138,6 +143,11 @@ def apply(modules, tasks):
     by = {int(m["id"]): m for m in modules}
     assert sorted(i for _, ids, _ in routes for i in ids) == sorted(by)
     extra = {
+        93: ["https://pkg.go.dev/io#ReadFull","https://pkg.go.dev/net#Conn"],
+        94: ["https://www.postgresql.org/docs/15/transaction-iso.html","https://www.postgresql.org/docs/15/explicit-locking.html"],
+        95: ["https://go.dev/doc/effective_go#interfaces_and_types"],
+        96: ["https://microservices.io/patterns/data/saga.html"],
+        97: ["https://go.dev/doc/database/execute-transactions","https://microservices.io/patterns/data/transactional-outbox.html"],
         83: ["https://go.dev/tour/methods/1"],
         84: ["https://go.dev/doc/tutorial/generics"],
         85: ["https://pkg.go.dev/context", "https://pkg.go.dev/net/http#Client.Do"],
@@ -209,6 +219,9 @@ def apply(modules, tasks):
                     .replace("; ", ";\n")
                 )
             if m.get("env") in ("pg", "both"):
+                if m.get("extra_schema"):
+                    m["schema"] = m["extra_schema"]
+                    continue
                 m["schema"] = SCHEMA + (
                     {
                         52: "\n" + TRAFFIC,
