@@ -21,6 +21,7 @@ for section in (
     "quality",
     "incidents",
     "foundation",
+    "go_project",
 ):
     import_module("." + section, __name__)
 for m in modules:

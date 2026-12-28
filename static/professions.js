@@ -8,10 +8,12 @@ const professions = [
       ["Язык Go","Посчитай стоимость заказа, обработай скидку и сгруппируй позиции.",[76,77,78,79]],
       ["Рабочая среда","Найди данные в журнале, проверь права и автоматизируй обработку.",[1,2,3,4,5,6,7,8]],
       ["Командная разработка","Проведи изменение через ветку и разреши конфликт.",[9,80]],
-      ["Данные и ошибки Go","Разбери поток ввода, не потеряв данные и причину ошибки.",[34,35]],
+      ["Проект на Go","Собери программу из нескольких пакетов и поймай ошибку в расчёте скидки.",[88]],
+      ["Данные и ошибки Go","Разбери поток ввода, не потеряв данные и причину ошибки.",[34,83,84,35]],
       ["Алгоритмы для сервиса","Выбери структуру для поиска, очереди и кеша. Обоснуй стоимость.",[42,43,44,45,46,47]],
       ["Конкурентность","Ограничь число обработчиков, останови их и найди узкое место.",[36,37,69]],
       ["HTTP от клиента до обработчика","Найди нужный хост, реализуй API и проверь обработчик.",[10,81,38,73]],
+      ["Надёжность сервиса","Ограничь повторы и параллельную нагрузку. Заверши принятые запросы перед выпуском.",[85,86,87]],
       ["Хранение заказов","Свяжи Go с PostgreSQL, разбери блокировки и обновление кеша.",[11,21,22,39,52,40]],
       ["Контракты и доступ","Свяжи сервисы по gRPC и проверь права клиента.",[41,70,56,75]],
       ["Обмен событиями","Пройди путь от записи в БД до доставки события и повторной обработки.",[53,54,64,55,65,66]],
@@ -38,7 +40,8 @@ const professions = [
   }
 ];
 const blockModules = block => block[2].map(n=>moduleBy(String(n).padStart(2,"0")));
-const blockKey = (role,block) => role.key + "-" + block[2][0];
+const blockKey = (role,block) => role.key + "-" + block[2][0] +
+  (block[2].includes(83) ? "-methods" : "");
 const examPassed = (role,block) => draftStore.getItem("exam:"+blockKey(role,block)) === "passed";
 const roleBy = key => professions.find(p=>p.key===key);
 let career = null;
@@ -182,10 +185,12 @@ const assessmentPairs = {
   63:"log grace",64:"seek group",65:"routing dlx",66:"relay inbox",67:"fraction board",
   68:"smoke threshold",69:"metric retain",70:"unary watch",71:"child error",72:"service undo",
   73:"copy handler",75:"token policy",76:"add batch",77:"limit debit",78:"count filter",
-  79:"lookup freq",80:"review merge",81:"admin probe",82:"env verify"
+  79:"lookup freq",80:"review merge",81:"admin probe",82:"env verify",
+  83:"subtotal batch",84:"last index",85:"budget fetch",86:"offer limit",87:"health drain"
 };
 function assessmentIds(block,exam) {
   return blockModules(block).flatMap(m => {
+    if(m.id==="88") return exam ? ["88-import","88-boundary"] : ["88-init","88-build"];
     if(m.id==="60") return exam ? ["60-reserve","60-final"] : ["60-input","60-stock"];
     const slug=assessmentPairs[Number(m.id)].split(" ")[Number(exam)];
     return [m.id+"-"+slug];
@@ -212,6 +217,45 @@ function hostDiagram() {
   }
   host.onchange=path.onchange=paint;
   box.append(E("b","Прогноз для 127.0.0.1:8080"),host,path,code,answer);
+  paint();
+  return box;
+}
+
+// Small models for predicting a result before opening the exercise.
+function loadExperiment(id) {
+  const retry=id==="85";
+  const box=E("section","","hostDemo loadDemo");
+  const slider=E("input");
+  const title=retry ? "Пауза перед повтором" : "Среднее время обработки";
+  Object.assign(slider,{type:"range",min:retry?0:50,max:retry?250:1000,
+    step:retry?10:50,value:retry?100:150});
+  slider.setAttribute("aria-label",title);
+  const label=E("b"), bar=E("progress"), result=E("output");
+  bar.max=retry?150:20;
+  bar.setAttribute("aria-label",retry?"Оставшееся время в мс":"Занятые места в модели");
+  result.setAttribute("aria-live","polite");
+  function paint() {
+    const ms=Number(slider.value);
+    label.textContent=title+" · "+ms+" мс";
+    slider.setAttribute("aria-valuetext",ms+" мс");
+    if(retry) {
+      const remaining=Math.max(0,150-ms);
+      bar.value=remaining;
+      result.textContent="На повтор осталось "+remaining+" мс. "+
+        (remaining>=80?"Можно выделить 80 мс на попытку.":"Для попытки нужно 80 мс. Остановись или сократи паузу.");
+      box.classList.toggle("tight",remaining<80);
+    } else {
+      const demand=100*ms/1000;
+      bar.value=Math.min(20,demand);
+      result.textContent="100 × "+(ms/1000).toLocaleString("ru-RU")+" с → в среднем нужно "+demand+" мест из 20. "+
+        (demand>20?"При такой нагрузке очередь будет расти, если принимать все запросы.":
+          demand===20?"Запаса на всплески нет.":"Есть запас. Короткий всплеск всё равно может занять все места.");
+      box.classList.toggle("tight",demand>=20);
+    }
+  }
+  slider.oninput=paint;
+  box.append(E("p",retry?"Из 500 мс уже потрачено 300. Оставь 50 мс на отправку ответа. При какой паузе ещё поместится повтор?":
+    "Приходит 100 запросов в секунду. Одновременно можно обрабатывать 20. Увеличь время обработки и найди предел."),label,slider,bar,result);
   paint();
   return box;
 }

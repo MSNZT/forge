@@ -19,7 +19,7 @@ case "$mode" in
   echo "[2/3] Интерфейс в Chrome"
   "$PY" check_ui.py
   echo "[3/3] Задания в Docker. Первая сборка Go может занять несколько минут."
-  FORGE_MODULES=01,76,80,81 exec bash dev.sh test ;;
+  FORGE_MODULES=01,76,80,81,83,84,85,86,87,88 exec bash dev.sh test ;;
  audit) "$PY" build_images.py --check; exec "$PY" -m unittest audit test_sessions test_launch ;;
  smoke|test)
   if [[ $mode == smoke ]]; then export FORGE_SMOKE=1; fi

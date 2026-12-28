@@ -4072,5 +4072,465 @@
    "question": "Если передать Ticket по значению и изменить поле внутри функции, увидит ли изменение вызывающий код?",
    "answer": "Нет. Функция получила копию структуры с полем bool. Когда поле само ссылается на данные, ситуация интереснее. Это тема следующей главы."
   }
+ },
+ {
+  "id": "83",
+  "section": "Go · ядро",
+  "title": "Методы и маленькие интерфейсы",
+  "summary": "Отдели расчёт стоимости заказа от конкретного способа доставки.",
+  "theory": "У заказа есть цена, а у службы доставки — собственное правило расчёта. Если добавить ещё одну службу, хочется поменять только правило. Начнём с метода. Это функция с дополнительным параметром перед именем. Его называют получателем. У вызова box.Cost() получатель — box.\n\nПолучатель со значением получает копию. Если метод должен менять исходный счётчик, напиши (c *Counter). При вызове на переменной c компилятор может сам взять её адрес. При присваивании интерфейсу это правило не работает. Если метод объявлен только на *Counter, передай в интерфейс &c.\n\nИнтерфейс перечисляет нужные действия. Например, функция оформления заказа может принимать любой тип с методом Fee(int) int. Курьер и самовывоз реализуют это требование независимо. В Go для этого не нужно объявлять implements. Опиши интерфейс рядом с тем кодом, который вызывает метод.\n\nУ интерфейса есть динамический тип и значение. Интерфейс с указателем (*Courier)(nil) внутри отличается от пустого интерфейса. В следующем уроке с ошибками ты встретишь тот же эффект.",
+  "env": "go",
+  "requires": [
+   "79"
+  ],
+  "refs": [
+   30
+  ],
+  "engine": false,
+  "backend": true,
+  "go": true,
+  "items": [
+   {
+    "id": "83-subtotal",
+    "title": "Стоимость позиции",
+    "goal": "Реализуй метод Subtotal у Line. Верни цену Price, умноженную на количество Qty. Не меняй позицию.",
+    "note": "Стоимость зависит только от полей позиции.",
+    "hint": "Через точку обратись к полям получателя l.",
+    "starter": "package lab\ntype Line struct { Price, Qty int }\nfunc (l Line) Subtotal() int {\npanic(\"реализуй функцию\")\n}",
+    "answer": "package lab\ntype Line struct { Price, Qty int }\nfunc (l Line) Subtotal() int {\nreturn l.Price * l.Qty\n}",
+    "test": "package lab\nimport \"testing\"\nimport \"reflect\"\n\nfunc TestContract(t *testing.T) {\n eq:=func(got,want any){t.Helper();if !reflect.DeepEqual(got,want){t.Fatalf(\"Получено %#v, ожидалось %#v\",got,want)}}\n must:=func(valid bool){t.Helper();if !valid{t.Fatal(\"Нарушено условие проверки\")}}\n _,_=eq,must\n a:=Line{Price:80,Qty:3};eq(a.Subtotal(),240);eq(a,Line{80,3});eq((Line{Price:17}).Subtotal(),0);eq((Line{12,2}).Subtotal(),24)\n}\n",
+    "visual": "",
+    "engine": false,
+    "backend": true,
+    "go": true,
+    "file": "solution.go"
+   },
+   {
+    "id": "83-debit",
+    "title": "Списание с остатка",
+    "goal": "Метод Take списывает положительное n при достаточном остатке и возвращает true. При nil, нехватке или неверном n верни false без изменений.",
+    "note": "Получатель-указатель даёт доступ к исходному остатку.",
+    "hint": "Проверь s == nil до чтения s.Left.",
+    "starter": "package lab\ntype Stock struct { Left int }\nfunc (s *Stock) Take(n int) bool {\npanic(\"реализуй функцию\")\n}",
+    "answer": "package lab\ntype Stock struct { Left int }\nfunc (s *Stock) Take(n int) bool {\nif s == nil || n <= 0 || s.Left < n { return false }\n    s.Left -= n\n    return true\n}",
+    "test": "package lab\nimport \"testing\"\nimport \"reflect\"\n\nfunc TestContract(t *testing.T) {\n eq:=func(got,want any){t.Helper();if !reflect.DeepEqual(got,want){t.Fatalf(\"Получено %#v, ожидалось %#v\",got,want)}}\n must:=func(valid bool){t.Helper();if !valid{t.Fatal(\"Нарушено условие проверки\")}}\n _,_=eq,must\n s:=Stock{4};must(!s.Take(-1)&&!s.Take(0)&&!s.Take(5));eq(s.Left,4);must(s.Take(3));eq(s.Left,1);must(s.Take(1));eq(s.Left,0);must(!(*Stock)(nil).Take(1))\n}\n",
+    "visual": "",
+    "engine": false,
+    "backend": true,
+    "go": true,
+    "file": "solution.go"
+   },
+   {
+    "id": "83-shipping",
+    "title": "Новый тариф",
+    "goal": "Объяви метод Fee(km int) int для значения Courier. Тариф равен Base плюс PerKM за каждый километр. Для отрицательного расстояния используй ноль километров. Значение Courier должно подходить под Delivery.",
+    "note": "Если получатель — значение, метод доступен и через указатель.",
+    "hint": "Сигнатуру задаёт интерфейс. Не меняй поля тарифа.",
+    "starter": "package lab\ntype Delivery interface { Fee(int) int }\ntype Courier struct { Base, PerKM int }\nfunc (c Courier) Fee(km int) int {\npanic(\"реализуй функцию\")\n}",
+    "answer": "package lab\ntype Delivery interface { Fee(int) int }\ntype Courier struct { Base, PerKM int }\nfunc (c Courier) Fee(km int) int {\nreturn c.Base + max(0, km)*c.PerKM\n}",
+    "test": "package lab\nimport \"testing\"\nimport \"reflect\"\n\nfunc TestContract(t *testing.T) {\n eq:=func(got,want any){t.Helper();if !reflect.DeepEqual(got,want){t.Fatalf(\"Получено %#v, ожидалось %#v\",got,want)}}\n must:=func(valid bool){t.Helper();if !valid{t.Fatal(\"Нарушено условие проверки\")}}\n _,_=eq,must\n var d Delivery=Courier{50,12};eq(d.Fee(3),86);eq(d.Fee(-2),50);d=&Courier{20,5};eq(d.Fee(0),20);eq(d.Fee(8),60)\n}\n",
+    "visual": "",
+    "engine": false,
+    "backend": true,
+    "go": true,
+    "file": "solution.go"
+   },
+   {
+    "id": "83-quote",
+    "title": "Цена с доставкой",
+    "goal": "Верни стоимость товаров goods плюс тариф d за km. При пустом интерфейсе верни goods. Для непустого вызови Fee один раз. Типизированных nil в задаче нет.",
+    "note": "Клиенту важно поведение, способ доставки ему неизвестен.",
+    "hint": "Сначала проверь d == nil. Передай в метод исходное расстояние.",
+    "starter": "package lab\ntype Delivery interface { Fee(int) int }\ntype FeeFunc func(int) int\nfunc (f FeeFunc) Fee(km int) int { return f(km) }\nfunc Quote(goods, km int, d Delivery) int {\npanic(\"реализуй функцию\")\n}",
+    "answer": "package lab\ntype Delivery interface { Fee(int) int }\ntype FeeFunc func(int) int\nfunc (f FeeFunc) Fee(km int) int { return f(km) }\nfunc Quote(goods, km int, d Delivery) int {\nif d == nil { return goods }\n    return goods + d.Fee(km)\n}",
+    "test": "package lab\nimport \"testing\"\nimport \"reflect\"\n\nfunc TestContract(t *testing.T) {\n eq:=func(got,want any){t.Helper();if !reflect.DeepEqual(got,want){t.Fatalf(\"Получено %#v, ожидалось %#v\",got,want)}}\n must:=func(valid bool){t.Helper();if !valid{t.Fatal(\"Нарушено условие проверки\")}}\n _,_=eq,must\n eq(Quote(50,2,nil),50);calls:=0;d:=FeeFunc(func(k int)int{calls++;eq(k,7);return 12});eq(Quote(100,7,d),112);eq(calls,1);eq(Quote(20,1,FeeFunc(func(int)int{return 0})),20)\n}\n",
+    "visual": "",
+    "engine": false,
+    "backend": true,
+    "go": true,
+    "file": "solution.go"
+   },
+   {
+    "id": "83-batch",
+    "title": "Сравнение предложений",
+    "goal": "Верни индекс самого дешёвого непустого тарифа для km. При равенстве выбери первый. Если тарифов нет, верни -1. Нулевая цена допустима. Каждый непустой тариф вызови один раз.",
+    "note": "Индекс -1 отличает отсутствие ответа от первого элемента.",
+    "hint": "Храни индекс и уже вычисленную цену лучшего тарифа.",
+    "starter": "package lab\ntype Delivery interface { Fee(int) int }\ntype Fixed int\nfunc (p Fixed) Fee(int) int { return int(p) }\ntype FeeFunc func(int) int\nfunc (f FeeFunc) Fee(km int) int { return f(km) }\nfunc Cheapest(options []Delivery, km int) int {\npanic(\"реализуй функцию\")\n}",
+    "answer": "package lab\ntype Delivery interface { Fee(int) int }\ntype Fixed int\nfunc (p Fixed) Fee(int) int { return int(p) }\ntype FeeFunc func(int) int\nfunc (f FeeFunc) Fee(km int) int { return f(km) }\nfunc Cheapest(options []Delivery, km int) int {\nbest, price := -1, 0\n    for i,d := range options {\n        if d == nil { continue }\n        v := d.Fee(km)\n        if best < 0 || v < price { best, price = i, v }\n    }\n    return best\n}",
+    "test": "package lab\nimport \"testing\"\nimport \"reflect\"\n\nfunc TestContract(t *testing.T) {\n eq:=func(got,want any){t.Helper();if !reflect.DeepEqual(got,want){t.Fatalf(\"Получено %#v, ожидалось %#v\",got,want)}}\n must:=func(valid bool){t.Helper();if !valid{t.Fatal(\"Нарушено условие проверки\")}}\n _,_=eq,must\n eq(Cheapest(nil,2),-1);eq(Cheapest([]Delivery{nil},3),-1);eq(Cheapest([]Delivery{nil,Fixed(0),Fixed(0)},1),1);n:=0;f:=FeeFunc(func(k int)int{n++;return k*10});eq(Cheapest([]Delivery{Fixed(15),f},1),1);eq(Cheapest([]Delivery{Fixed(15),f},2),0);eq(n,2)\n}\n",
+    "visual": "",
+    "engine": false,
+    "backend": true,
+    "go": true,
+    "file": "solution.go"
+   }
+  ],
+  "example": {
+   "name": "Пример с разбором",
+   "code": "type Pickup struct{}\nfunc (Pickup) Fee(km int) int { return 0 }\n\ntype Delivery interface { Fee(int) int }\nfunc Total(goods, km int, d Delivery) int {\n    return goods + d.Fee(km)\n}",
+   "why": "Total(500, 3, Pickup{}) вернёт 500. Вместо Pickup можно передать курьера с платной доставкой. Код Total останется прежним.",
+   "question": "Почему функция Total не принимает сразу Courier?",
+   "answer": "Тогда пришлось бы переделывать функцию для самовывоза. Ей достаточно одного метода Fee."
+  }
+ },
+ {
+  "id": "84",
+  "section": "Go · ядро",
+  "title": "Обобщения без потери типа",
+  "summary": "Напиши один алгоритм для разных типов данных и сохрани проверку типов компилятором.",
+  "theory": "Два обработчика собирают уникальные значения. Один получает номера заказов, другой — коды товаров. Различается тип, а шаги одни и те же. Параметр типа T позволяет записать эти шаги один раз. В вызове First([]int{7}) компилятор выводит T из аргумента.\n\nЗапись [T any] допускает любой тип. Можно получить элемент среза и вернуть его как T. Нельзя просто сравнить два T через ==, ведь T может быть срезом. Для ключа словаря используй [K comparable]. Ограничение указывает, какие операции доступны уже при написании функции.\n\nУ пустого среза нет первого элемента. Объявление var zero T даёт нулевое значение нужного типа. Отдельный bool показывает, был ли элемент. Это важно для пустой строки, нулевой цены и nil-указателя.\n\nЕсли код вызывает один и тот же метод разных сервисов, часто проще использовать интерфейс. Обобщения особенно полезны, когда тип результата связан с типом входа. Пример — функция, которая возвращает часть исходного среза с тем же типом элементов.",
+  "env": "go",
+  "requires": [
+   "34",
+   "83"
+  ],
+  "refs": [
+   30
+  ],
+  "engine": false,
+  "backend": true,
+  "go": true,
+  "items": [
+   {
+    "id": "84-last",
+    "title": "Последний элемент",
+    "goal": "Верни последний элемент и true. Для пустого среза верни нулевое значение T и false.",
+    "note": "Проверь длину до вычисления индекса.",
+    "hint": "Для пустого результата объяви var zero T.",
+    "starter": "package lab\n\nfunc Last[T any](xs []T) (T, bool) {\npanic(\"реализуй функцию\")\n}",
+    "answer": "package lab\n\nfunc Last[T any](xs []T) (T, bool) {\nif len(xs)==0 { var zero T; return zero,false }\n    return xs[len(xs)-1],true\n}",
+    "test": "package lab\nimport \"testing\"\nimport \"reflect\"\n\nfunc TestContract(t *testing.T) {\n eq:=func(got,want any){t.Helper();if !reflect.DeepEqual(got,want){t.Fatalf(\"Получено %#v, ожидалось %#v\",got,want)}}\n must:=func(valid bool){t.Helper();if !valid{t.Fatal(\"Нарушено условие проверки\")}}\n _,_=eq,must\n n,ok:=Last([]int{4,0});eq(n,0);must(ok);s,ok:=Last([]string(nil));eq(s,\"\");must(!ok);v,ok:=Last([][]byte{{1},{2,3}});eq(v,[]byte{2,3});must(ok)\n}\n",
+    "visual": "",
+    "engine": false,
+    "backend": true,
+    "go": true,
+    "file": "solution.go"
+   },
+   {
+    "id": "84-unique",
+    "title": "Сохранить порядок",
+    "goal": "Верни новый срез уникальных значений в порядке первого появления. Для пустого ввода верни nil. Не меняй вход.",
+    "note": "Итерируйся по исходным данным, порядок обхода map не определён.",
+    "hint": "Множество можно представить как map[T]bool.",
+    "starter": "package lab\n\nfunc Unique[T comparable](xs []T) []T {\npanic(\"реализуй функцию\")\n}",
+    "answer": "package lab\n\nfunc Unique[T comparable](xs []T) []T {\nseen := make(map[T]bool)\n    var out []T\n    for _,x := range xs { if !seen[x] { seen[x]=true; out=append(out,x) } }\n    return out\n}",
+    "test": "package lab\nimport \"testing\"\nimport \"reflect\"\n\nfunc TestContract(t *testing.T) {\n eq:=func(got,want any){t.Helper();if !reflect.DeepEqual(got,want){t.Fatalf(\"Получено %#v, ожидалось %#v\",got,want)}}\n must:=func(valid bool){t.Helper();if !valid{t.Fatal(\"Нарушено условие проверки\")}}\n _,_=eq,must\n a:=[]int{3,1,3,2};b:=Unique(a);eq(b,[]int{3,1,2});b[0]=0;eq(a,[]int{3,1,3,2});eq(Unique([]string{\"z\",\"a\",\"z\"}),[]string{\"z\",\"a\"});must(Unique([]string{})==nil)\n}\n",
+    "visual": "",
+    "engine": false,
+    "backend": true,
+    "go": true,
+    "file": "solution.go"
+   },
+   {
+    "id": "84-map",
+    "title": "Преобразование результатов",
+    "goal": "Примени f к каждому элементу слева направо один раз. Верни []B той же длины. Для nil верни nil, для входа []A{} верни []B{}.",
+    "note": "Тип элемента на выходе может отличаться от входного.",
+    "hint": "Выдели make([]B,len(xs)) и заполни по индексу.",
+    "starter": "package lab\n\nfunc Transform[A, B any](xs []A, f func(A) B) []B {\npanic(\"реализуй функцию\")\n}",
+    "answer": "package lab\n\nfunc Transform[A, B any](xs []A, f func(A) B) []B {\nif xs == nil { return nil }\n    out:=make([]B,len(xs))\n    for i,x:=range xs { out[i]=f(x) }\n    return out\n}",
+    "test": "package lab\nimport \"testing\"\nimport \"reflect\"\n\nfunc TestContract(t *testing.T) {\n eq:=func(got,want any){t.Helper();if !reflect.DeepEqual(got,want){t.Fatalf(\"Получено %#v, ожидалось %#v\",got,want)}}\n must:=func(valid bool){t.Helper();if !valid{t.Fatal(\"Нарушено условие проверки\")}}\n _,_=eq,must\n var seen []string;f:=func(s string)int{seen=append(seen,s);return len(s)};eq(Transform([]string{\"ab\",\"\",\"xyz\"},f),[]int{2,0,3});eq(seen,[]string{\"ab\",\"\",\"xyz\"});must(Transform(nil,f)==nil);must(Transform([]string{},f)!=nil);eq(Transform([]int{1,2},func(n int)bool{return n>1}),[]bool{false,true})\n}\n",
+    "visual": "",
+    "engine": false,
+    "backend": true,
+    "go": true,
+    "file": "solution.go"
+   },
+   {
+    "id": "84-index",
+    "title": "Дубликат ключа",
+    "goal": "Построй map из элементов по ключу key. При первом дубликате сразу верни nil, false. Для пустого ввода верни готовую к записи карту и true.",
+    "note": "У карты нулевое значение элемента может быть настоящими данными.",
+    "hint": "Воспользуйся формой _, exists := out[k].",
+    "starter": "package lab\n\nfunc Index[T any, K comparable](xs []T, key func(T) K) (map[K]T, bool) {\npanic(\"реализуй функцию\")\n}",
+    "answer": "package lab\n\nfunc Index[T any, K comparable](xs []T, key func(T) K) (map[K]T, bool) {\nout:=make(map[K]T,len(xs))\n    for _,x:=range xs { k:=key(x);if _,exists:=out[k];exists{return nil,false};out[k]=x }\n    return out,true\n}",
+    "test": "package lab\nimport \"testing\"\nimport \"reflect\"\n\nfunc TestContract(t *testing.T) {\n eq:=func(got,want any){t.Helper();if !reflect.DeepEqual(got,want){t.Fatalf(\"Получено %#v, ожидалось %#v\",got,want)}}\n must:=func(valid bool){t.Helper();if !valid{t.Fatal(\"Нарушено условие проверки\")}}\n _,_=eq,must\n f:=func(s string)int{return len(s)};m,ok:=Index([]string{\"\",\"bb\"},f);must(ok);eq(m,map[int]string{0:\"\",2:\"bb\"});calls:=0;m,ok=Index([]string{\"\",\"\",\"abc\"},func(s string)int{calls++;return len(s)});must(!ok&&m==nil);eq(calls,2);z,ok:=Index([]int{},func(int)string{return \"x\"});must(ok&&z!=nil);z[\"x\"]=1\n}\n",
+    "visual": "",
+    "engine": false,
+    "backend": true,
+    "go": true,
+    "file": "solution.go"
+   }
+  ],
+  "example": {
+   "name": "Пример с разбором",
+   "code": "func First[T any](xs []T) (T, bool) {\n    if len(xs) == 0 {\n        var zero T\n        return zero, false\n    }\n    return xs[0], true\n}",
+   "why": "First([]string{\"\"}) вернёт пустую строку и true. Вызов First([]string{}) вернёт ту же строку и false.",
+   "question": "Почему для First хватает any?",
+   "answer": "Функция не сравнивает значения и не вызывает их методы. Ей нужен доступ к элементу среза по индексу."
+  }
+ },
+ {
+  "id": "85",
+  "section": "Надёжность",
+  "title": "Бюджет времени и повтор запроса",
+  "summary": "Определи, когда повтор поможет, и останови попытки до истечения срока запроса.",
+  "theory": "Клиент готов ждать 500 мс. Первая попытка заняла 300 мс. На ответ оставим 50 мс. Если подождать ещё 100 мс, на вторую попытку останется всего 50 мс. Три попытки по 300 мс сюда не помещаются.\n\nПередавай один родительский context на всю операцию. Для отдельной попытки можно задать меньший таймаут. После неё освободи ресурсы вызовом cancel. Если клиент ушёл во время паузы, ожидание должно завершиться вместе с контекстом.\n\nПовтор способен усугубить перегрузку. Ограничь число попыток, увеличивай паузу с верхним пределом и добавляй случайный разброс для разных клиентов. Проверь, на каком уровне уже есть повторы. Три попытки на каждом из двух уровней могут породить девять обращений.\n\nДля задач ниже политика специально узкая. Повторяем только GET при 502, 503 и 504. Это договорённость нашего клиента. Запрос оплаты без защиты от повторного списания опасен даже после таймаута — деньги могли уже уйти.",
+  "env": "go",
+  "requires": [
+   "38",
+   "36"
+  ],
+  "refs": [],
+  "engine": false,
+  "backend": true,
+  "go": true,
+  "items": [
+   {
+    "id": "85-budget",
+    "title": "Хватит ли времени",
+    "goal": "Все величины в миллисекундах от 0 до 60000. Из remaining вычти pause и reserve. Верни доступное время новой попытки в пределах от 0 до capMS.",
+    "note": "Часть времени нужна сервису для отправки ответа.",
+    "hint": "Используй min и max.",
+    "starter": "package lab\n\nfunc Budget(remaining, pause, reserve, capMS int) int {\npanic(\"реализуй функцию\")\n}",
+    "answer": "package lab\n\nfunc Budget(remaining, pause, reserve, capMS int) int {\nreturn max(0,min(capMS,remaining-pause-reserve))\n}",
+    "test": "package lab\nimport \"testing\"\nimport \"reflect\"\n\nfunc TestContract(t *testing.T) {\n eq:=func(got,want any){t.Helper();if !reflect.DeepEqual(got,want){t.Fatalf(\"Получено %#v, ожидалось %#v\",got,want)}}\n must:=func(valid bool){t.Helper();if !valid{t.Fatal(\"Нарушено условие проверки\")}}\n _,_=eq,must\n eq(Budget(200,100,50,300),50);eq(Budget(90,80,30,500),0);eq(Budget(500,20,50,100),100);eq(Budget(40,20,20,9),0);eq(Budget(30,0,0,0),0)\n}\n",
+    "visual": "",
+    "engine": false,
+    "backend": true,
+    "go": true,
+    "file": "solution.go"
+   },
+   {
+    "id": "85-policy",
+    "title": "Безопасная попытка",
+    "goal": "Верни true только для GET при 502, 503 или 504 и когда сделано от 1 до 2 попыток. Лимит включает первый запрос.",
+    "note": "Повтор после третьего ответа означал бы четвёртый вызов.",
+    "hint": "Отдели проверку метода и счётчика от статусов.",
+    "starter": "package lab\n\nfunc Retryable(method string, status, used int) bool {\npanic(\"реализуй функцию\")\n}",
+    "answer": "package lab\n\nfunc Retryable(method string, status, used int) bool {\nreturn method==\"GET\" && used>=1 && used<3 && (status==502 || status==503 || status==504)\n}",
+    "test": "package lab\nimport \"testing\"\nimport \"reflect\"\n\nfunc TestContract(t *testing.T) {\n eq:=func(got,want any){t.Helper();if !reflect.DeepEqual(got,want){t.Fatalf(\"Получено %#v, ожидалось %#v\",got,want)}}\n must:=func(valid bool){t.Helper();if !valid{t.Fatal(\"Нарушено условие проверки\")}}\n _,_=eq,must\n for _,s:=range []int{502,503,504}{must(Retryable(\"GET\",s,1)&&Retryable(\"GET\",s,2));must(!Retryable(\"POST\",s,1)&&!Retryable(\"GET\",s,3)&&!Retryable(\"GET\",s,0))};for _,s:=range []int{200,400,404,429,500,505}{must(!Retryable(\"GET\",s,1))}\n}\n",
+    "visual": "",
+    "engine": false,
+    "backend": true,
+    "go": true,
+    "file": "solution.go"
+   },
+   {
+    "id": "85-backoff",
+    "title": "Пауза с потолком",
+    "goal": "Перед первым повтором пауза 50 мс. Далее удваивай её до потолка 800 мс. Для номера повтора меньше 1 верни 0. Учти очень большой номер.",
+    "note": "Сдвиг на слишком большое число разрядов может дать неожиданный ноль.",
+    "hint": "Сначала ограничь номер повтора, потом применяй сдвиг.",
+    "starter": "package lab\nimport \"time\"\n\nfunc Backoff(retry int) time.Duration {\npanic(\"реализуй функцию\")\n}",
+    "answer": "package lab\nimport \"time\"\n\nfunc Backoff(retry int) time.Duration {\nif retry<1{return 0}\n    return 50*time.Millisecond << (min(retry,5)-1)\n}",
+    "test": "package lab\nimport \"testing\"\nimport \"reflect\"\nimport \"time\"\n\nfunc TestContract(t *testing.T) {\n eq:=func(got,want any){t.Helper();if !reflect.DeepEqual(got,want){t.Fatalf(\"Получено %#v, ожидалось %#v\",got,want)}}\n must:=func(valid bool){t.Helper();if !valid{t.Fatal(\"Нарушено условие проверки\")}}\n _,_=eq,must\n for n,ms:=range map[int]int{-1:0,0:0,1:50,2:100,3:200,4:400,5:800,6:800,1000000000:800}{eq(Backoff(n),time.Duration(ms)*time.Millisecond)}\n}\n",
+    "visual": "",
+    "engine": false,
+    "backend": true,
+    "go": true,
+    "file": "solution.go"
+   },
+   {
+    "id": "85-wait",
+    "title": "Клиент ушёл",
+    "goal": "Дождись паузы d или отмены ctx. Верни nil после паузы и ctx.Err() при отмене. Уже отменённый контекст имеет приоритет даже при d=0.",
+    "note": "Проверь ctx.Err() до постановки таймера.",
+    "hint": "Дождись одного из двух каналов через select.",
+    "starter": "package lab\nimport \"context\"\nimport \"time\"\n\nfunc Pause(ctx context.Context, d time.Duration) error {\npanic(\"реализуй функцию\")\n}",
+    "answer": "package lab\nimport \"context\"\nimport \"time\"\n\nfunc Pause(ctx context.Context, d time.Duration) error {\nif err:=ctx.Err();err!=nil{return err}\n    timer:=time.NewTimer(d)\n    defer timer.Stop()\n    select {case <-ctx.Done():return ctx.Err();case <-timer.C:return nil}\n}",
+    "test": "package lab\nimport \"testing\"\nimport \"reflect\"\nimport \"context\"\nimport \"time\"\n\nfunc TestContract(t *testing.T) {\n eq:=func(got,want any){t.Helper();if !reflect.DeepEqual(got,want){t.Fatalf(\"Получено %#v, ожидалось %#v\",got,want)}}\n must:=func(valid bool){t.Helper();if !valid{t.Fatal(\"Нарушено условие проверки\")}}\n _,_=eq,must\n ctx,cancel:=context.WithCancel(context.Background());defer cancel();ch:=make(chan error,1);go func(){ch<-Pause(ctx,time.Hour)}();select{case <-ch:t.Fatal(\"пауза закончилась до отмены\");case <-time.After(15*time.Millisecond):};cancel();select{case err:=<-ch:eq(err,context.Canceled);case <-time.After(time.Second):t.Fatal(\"не остановилось\")};eq(Pause(ctx,0),context.Canceled);must(Pause(context.Background(),time.Millisecond)==nil)\n}\n",
+    "visual": "",
+    "engine": false,
+    "backend": true,
+    "go": true,
+    "file": "solution.go"
+   },
+   {
+    "id": "85-fetch",
+    "title": "Клиент каталога",
+    "goal": "Выполни GET с ctx через c. При 502, 503 или 504 повтори запрос без паузы, максимум три вызова Do. Закрывай тело каждого ответа. Верни последний статус и nil. При отмене, ошибке URL или транспорта немедленно верни 0 и ошибку. В тесте нет перенаправлений.",
+    "note": "Быстрые повторы здесь нужны для изолированной проверки логики. В сервисе добавь паузу и общий бюджет.",
+    "hint": "Создай запрос с NewRequestWithContext. Закрывай Body до следующей попытки.",
+    "starter": "package lab\nimport \"context\"\nimport \"net/http\"\n\nfunc Fetch(ctx context.Context, c *http.Client, url string) (int,error) {\npanic(\"реализуй функцию\")\n}",
+    "answer": "package lab\nimport \"context\"\nimport \"net/http\"\n\nfunc Fetch(ctx context.Context, c *http.Client, url string) (int,error) {\nfor n:=1;;n++ {\n        if err:=ctx.Err();err!=nil{return 0,err}\n        req,err:=http.NewRequestWithContext(ctx,\"GET\",url,nil);if err!=nil{return 0,err}\n        resp,err:=c.Do(req);if err!=nil{return 0,err}\n        resp.Body.Close()\n        s:=resp.StatusCode\n        if n==3 || (s!=502 && s!=503 && s!=504){return s,nil}\n    }\n}",
+    "test": "package lab\nimport \"testing\"\nimport \"reflect\"\nimport \"context\"\nimport \"net/http\"\nimport \"net/http/httptest\"\nimport \"sync/atomic\"\nimport \"errors\"\nimport \"io\"\nimport \"strings\"\ntype checkedBody struct {\n    io.Reader\n    closed bool\n}\n\nfunc (b *checkedBody) Close() error {\n    b.closed = true\n    return nil\n}\n\ntype checkedTransport struct {\n    last *checkedBody\n    calls int\n    failure error\n}\n\nfunc (tr *checkedTransport) RoundTrip(req *http.Request) (*http.Response, error) {\n    tr.calls++\n    if tr.failure != nil {\n        return nil, tr.failure\n    }\n    if tr.last != nil && !tr.last.closed {\n        return nil, errors.New(\"закрой Body до следующей попытки\")\n    }\n    tr.last = &checkedBody{Reader: strings.NewReader(\"catalog\")}\n    code := http.StatusServiceUnavailable\n    if tr.calls == 2 {\n        code = http.StatusOK\n    }\n    return &http.Response{StatusCode:code, Body:tr.last, Request:req}, nil\n}\n\nfunc TestContract(t *testing.T) {\n eq:=func(got,want any){t.Helper();if !reflect.DeepEqual(got,want){t.Fatalf(\"Получено %#v, ожидалось %#v\",got,want)}}\n must:=func(valid bool){t.Helper();if !valid{t.Fatal(\"Нарушено условие проверки\")}}\n _,_=eq,must\n for _,codes:=range [][]int{{503,502,200},{504,404},{503,503,503},{500},{200}}{var n atomic.Int32;s:=httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){i:=int(n.Add(1))-1;if i>=len(codes)||r.Method!=\"GET\"{w.WriteHeader(400);return};w.WriteHeader(codes[i])}));defer s.Close();got,e:=Fetch(context.Background(),s.Client(),s.URL);if e!=nil{t.Fatal(e)};eq(got,codes[len(codes)-1]);eq(int(n.Load()),len(codes));ctx,cancel:=context.WithCancel(context.Background());cancel();v,e:=Fetch(ctx,s.Client(),s.URL);must(v==0&&errors.Is(e,context.Canceled));eq(int(n.Load()),len(codes));s.Close()};v,e:=Fetch(context.Background(),http.DefaultClient,\":\");must(v==0&&e!=nil);\ntr:=&checkedTransport{};client:=&http.Client{Transport:tr};v,e=Fetch(context.Background(),client,\"http://catalog.test/\");if e!=nil{t.Fatal(e)};eq(v,200);eq(tr.calls,2);if tr.last==nil||!tr.last.closed{t.Fatal(\"закрой Body последнего ответа\")};tr.calls=0;tr.failure=errors.New(\"connection failed\");v,e=Fetch(context.Background(),client,\"http://catalog.test/\");must(v==0&&e!=nil);eq(tr.calls,1)\n}\n",
+    "visual": "",
+    "engine": false,
+    "backend": true,
+    "go": true,
+    "file": "solution.go"
+   }
+  ],
+  "example": {
+   "name": "Пример с разбором",
+   "code": "timer := time.NewTimer(delay)\ndefer timer.Stop()\nselect {\ncase <-ctx.Done():\n    return ctx.Err()\ncase <-timer.C:\n    return nil\n}",
+   "why": "Таймер и сигнал отмены участвуют в одном select. При обычном time.Sleep обработчик дождался бы конца паузы даже после ухода клиента.",
+   "question": "Почему ограничение числа попыток не заменяет таймаут?",
+   "answer": "Даже первая попытка может занять всё доступное время. Для внешнего вызова нужен собственный предел внутри общего бюджета."
+  }
+ },
+ {
+  "id": "86",
+  "section": "Надёжность",
+  "title": "Перегрузка и обратное давление",
+  "summary": "Ограничи число одновременных запросов и проверь поведение перегруженного API.",
+  "theory": "Запросы приходят со скоростью 100 в секунду. Пока один запрос занимает 50 мс, одновременно в обработке в среднем около пяти. Если база замедлилась до секунды, при той же интенсивности понадобится уже около ста мест. Память и соединения конечны.\n\nОграничение частоты отвечает на вопрос «сколько запросов принять за секунду». Ограничение параллелизма отвечает на вопрос «сколько сейчас внутри». Первое не спасёт от зависания уже принятых операций. В этом уроке защищаем число одновременных обращений к дорогой зависимости.\n\nКанал с буфером можно использовать как набор мест. Чтобы занять место, отправляем в канал пустую структуру. Чтобы освободить, читаем один элемент. Вызывай defer сразу после успешного захвата. Нельзя освобождать место, которое ты не получил.\n\nКогда места кончились, можно ограниченно ждать или сразу отказать. В этих задачах сервис отвечает 503 при общей перегрузке. Для превышения персональной квоты клиента обычно выбирают 429. Не складывай очередь без ограничений перед уже заполненным пулом.",
+  "env": "race",
+  "requires": [
+   "37",
+   "38"
+  ],
+  "refs": [
+   1
+  ],
+  "engine": false,
+  "backend": true,
+  "go": true,
+  "items": [
+   {
+    "id": "86-offer",
+    "title": "Очередь заполнена",
+    "goal": "Попробуй отправить id в открытый канал q без ожидания. Верни true только при успешной отправке. Для nil верни false. Не извлекай старые задания.",
+    "note": "default позволяет сразу отказаться от записи.",
+    "hint": "Не делай предварительную проверку длины очереди.",
+    "starter": "package lab\n\nfunc Offer(q chan<- int,id int) bool {\npanic(\"реализуй функцию\")\n}",
+    "answer": "package lab\n\nfunc Offer(q chan<- int,id int) bool {\nselect {case q<-id:return true;default:return false}\n}",
+    "test": "package lab\nimport \"testing\"\nimport \"reflect\"\n\nfunc TestContract(t *testing.T) {\n eq:=func(got,want any){t.Helper();if !reflect.DeepEqual(got,want){t.Fatalf(\"Получено %#v, ожидалось %#v\",got,want)}}\n must:=func(valid bool){t.Helper();if !valid{t.Fatal(\"Нарушено условие проверки\")}}\n _,_=eq,must\n q:=make(chan int,1);must(Offer(q,7));must(!Offer(q,8));eq(<-q,7);must(!Offer(nil,1));must(!Offer(make(chan int),9))\n}\n",
+    "visual": "",
+    "engine": false,
+    "backend": true,
+    "go": true,
+    "file": "solution.go"
+   },
+   {
+    "id": "86-slot",
+    "title": "Освободить место",
+    "goal": "Займи место отправкой в slots без ожидания. Если мест нет, верни ErrBusy и не вызывай f. Иначе верни ошибку f и освободи место даже при панике. Панику передай вызывающему коду.",
+    "note": "Захват и освобождение образуют пару.",
+    "hint": "После успешной отправки отложи чтение из канала.",
+    "starter": "package lab\nimport \"errors\"\nvar ErrBusy = errors.New(\"busy\")\nfunc Run(slots chan struct{},f func() error) error {\npanic(\"реализуй функцию\")\n}",
+    "answer": "package lab\nimport \"errors\"\nvar ErrBusy = errors.New(\"busy\")\nfunc Run(slots chan struct{},f func() error) error {\nselect {case slots<-struct{}{}:defer func(){<-slots}();return f();default:return ErrBusy}\n}",
+    "test": "package lab\nimport \"testing\"\nimport \"reflect\"\nimport \"errors\"\n\nfunc TestContract(t *testing.T) {\n eq:=func(got,want any){t.Helper();if !reflect.DeepEqual(got,want){t.Fatalf(\"Получено %#v, ожидалось %#v\",got,want)}}\n must:=func(valid bool){t.Helper();if !valid{t.Fatal(\"Нарушено условие проверки\")}}\n _,_=eq,must\n q:=make(chan struct{},1);e:=errors.New(\"source\");got:=Run(q,func()error{eq(len(q),1);return e});must(got==e);eq(len(q),0);q<-struct{}{};must(Run(q,func()error{t.Fatal(\"занято\");return nil})==ErrBusy);<-q;func(){defer func(){eq(recover(),\"stop\")}();Run(q,func()error{panic(\"stop\")})}();eq(len(q),0)\n}\n",
+    "visual": "",
+    "engine": false,
+    "backend": true,
+    "go": true,
+    "file": "solution.go"
+   },
+   {
+    "id": "86-acquire",
+    "title": "Ожидание с отменой",
+    "goal": "Дождись места в slots или отмены ctx. При успехе оставь один занятый слот и верни nil. Освобождать его будет вызывающий код. При отмене верни ctx.Err(). Уже отменённый ctx не должен занимать свободное место.",
+    "note": "Пока обработчик ждёт, клиент может закрыть соединение.",
+    "hint": "Сначала проверь ctx.Err(), затем используй select.",
+    "starter": "package lab\nimport \"context\"\n\nfunc Acquire(ctx context.Context, slots chan struct{}) error {\npanic(\"реализуй функцию\")\n}",
+    "answer": "package lab\nimport \"context\"\n\nfunc Acquire(ctx context.Context, slots chan struct{}) error {\nif err:=ctx.Err();err!=nil{return err}\n    select {case slots<-struct{}{}:return nil;case <-ctx.Done():return ctx.Err()}\n}",
+    "test": "package lab\nimport \"testing\"\nimport \"reflect\"\nimport \"context\"\nimport \"time\"\n\nfunc TestContract(t *testing.T) {\n eq:=func(got,want any){t.Helper();if !reflect.DeepEqual(got,want){t.Fatalf(\"Получено %#v, ожидалось %#v\",got,want)}}\n must:=func(valid bool){t.Helper();if !valid{t.Fatal(\"Нарушено условие проверки\")}}\n _,_=eq,must\n q:=make(chan struct{},1);ctx,cancel:=context.WithCancel(context.Background());defer cancel();must(Acquire(ctx,q)==nil);eq(len(q),1);ch:=make(chan error,1);go func(){ch<-Acquire(ctx,q)}();select{case <-ch:t.Fatal(\"нет мест\");case <-time.After(15*time.Millisecond):};cancel();eq(<-ch,context.Canceled);eq(len(q),1);<-q;eq(Acquire(ctx,q),context.Canceled);eq(len(q),0)\n}\n",
+    "visual": "",
+    "engine": false,
+    "backend": true,
+    "go": true,
+    "file": "solution.go"
+   },
+   {
+    "id": "86-limit",
+    "title": "Защитить HTTP-обработчик",
+    "goal": "Верни middleware с общим лимитом n одновременных вызовов next. При занятом лимите немедленно отвечай 503, не вызывая next. При n ≤ 0 отклоняй всё. Освобождай слот после обработки.",
+    "note": "Создай канал снаружи возвращаемой функции, иначе лимит будет у каждого запроса свой.",
+    "hint": "Используй http.HandlerFunc и неблокирующий select.",
+    "starter": "package lab\nimport \"net/http\"\n\nfunc Limit(n int,next http.Handler) http.Handler {\npanic(\"реализуй функцию\")\n}",
+    "answer": "package lab\nimport \"net/http\"\n\nfunc Limit(n int,next http.Handler) http.Handler {\nslots:=make(chan struct{},max(n,0))\n    return http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){\n        select {case slots<-struct{}{}:defer func(){<-slots}();next.ServeHTTP(w,r);default:w.WriteHeader(503)}\n    })\n}",
+    "test": "package lab\nimport \"testing\"\nimport \"reflect\"\nimport \"net/http\"\nimport \"net/http/httptest\"\nimport \"time\"\n\nfunc TestContract(t *testing.T) {\n eq:=func(got,want any){t.Helper();if !reflect.DeepEqual(got,want){t.Fatalf(\"Получено %#v, ожидалось %#v\",got,want)}}\n must:=func(valid bool){t.Helper();if !valid{t.Fatal(\"Нарушено условие проверки\")}}\n _,_=eq,must\n for _,n:=range []int{-1,0,1,2}{func(){entered:=make(chan struct{},4);gate:=make(chan struct{});defer func(){if gate!=nil{close(gate)}}();hold:=gate;h:=Limit(n,http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){entered<-struct{}{};<-hold;w.WriteHeader(204)}));call:=func()int{w:=httptest.NewRecorder();h.ServeHTTP(w,httptest.NewRequest(\"GET\",\"/\",nil));return w.Code};results:=make(chan int,4);for i:=0;i<n;i++{go func(){results<-call()}();select{case <-entered:case <-time.After(time.Second):t.Fatal(\"нет свободного слота\")}};go func(){results<-call()}();select{case v:=<-results:eq(v,503);case <-time.After(time.Second):t.Fatal(\"запрос завис вместо 503\")};close(gate);gate=nil;for i:=0;i<n;i++{eq(<-results,204)};if n>0{eq(call(),204)}}()}\n}\n",
+    "visual": "",
+    "engine": false,
+    "backend": true,
+    "go": true,
+    "file": "solution.go"
+   }
+  ],
+  "example": {
+   "name": "Пример с разбором",
+   "code": "select {\ncase slots <- struct{}{}:\n    defer func(){ <-slots }()\n    work()\ndefault:\n    return ErrBusy\n}",
+   "why": "Ветка default выполняется сразу, если отправка заблокирована. Общий канал создают один раз и передают всем обработчикам.",
+   "question": "Почему нельзя сначала проверить len(slots), а потом отправить значение?",
+   "answer": "Между проверкой и отправкой место может занять другой обработчик. Используй одну попытку отправки внутри select."
+  }
+ },
+ {
+  "id": "87",
+  "section": "Надёжность",
+  "title": "Остановка сервиса без потери запросов",
+  "summary": "Сними сервис с приёма новых запросов и дождись завершения текущих операций.",
+  "theory": "Идёт выпуск новой версии. Старый процесс уже получил сигнал завершения, но один клиент ещё ждёт ответ. Если немедленно выйти из main, клиент может потерять подтверждение выполненной операции и отправить её снова.\n\nПроверка жизни отвечает, работает ли процесс. Проверка готовности сообщает балансировщику, можно ли направить процессу новый запрос. При остановке сначала сбрасывают готовность. Балансировщик замечает это с задержкой, поэтому в задачах ниже новые бизнес-запросы дополнительно отклоняются самим обработчиком.\n\nМетод http.Server.Shutdown закрывает слушатели и свободные соединения, затем ждёт завершения активных HTTP-запросов. Для ожидания задай отдельный срок. Контекст, отменённый сигналом остановки, уже бесполезен для отсчёта этого времени. Если срок истёк, Shutdown возвращает ошибку, а решение о принудительном закрытии принимает вызывающий код.\n\nСервер при штатной остановке возвращает http.ErrServerClosed из Serve. Не завершай весь процесс в этой точке до возврата Shutdown. Фоновые обработчики очередей и соединения, перешедшие под управление приложения, например WebSocket, требуют отдельного завершения.",
+  "env": "race",
+  "requires": [
+   "85",
+   "86"
+  ],
+  "refs": [],
+  "engine": false,
+  "backend": true,
+  "go": true,
+  "items": [
+   {
+    "id": "87-health",
+    "title": "Жив, но ещё не готов",
+    "goal": "Верни обработчик. Для /live всегда отдавай 200, для /ready возвращай 200 при ready.Load()==true и 503 иначе. Остальные пути получают 404. Флаг меняется во время работы.",
+    "note": "Флаг нужно читать на каждом запросе. atomic.Bool нельзя копировать после начала использования.",
+    "hint": "Сравни r.URL.Path, затем вызови w.WriteHeader.",
+    "starter": "package lab\nimport \"net/http\"\nimport \"sync/atomic\"\n\nfunc Health(ready *atomic.Bool) http.Handler {\npanic(\"реализуй функцию\")\n}",
+    "answer": "package lab\nimport \"net/http\"\nimport \"sync/atomic\"\n\nfunc Health(ready *atomic.Bool) http.Handler {\nreturn http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){\n        switch r.URL.Path {case \"/live\":w.WriteHeader(200);case \"/ready\":if ready.Load(){w.WriteHeader(200)}else{w.WriteHeader(503)};default:w.WriteHeader(404)}\n    })\n}",
+    "test": "package lab\nimport \"testing\"\nimport \"reflect\"\nimport \"net/http/httptest\"\nimport \"sync/atomic\"\n\nfunc TestContract(t *testing.T) {\n eq:=func(got,want any){t.Helper();if !reflect.DeepEqual(got,want){t.Fatalf(\"Получено %#v, ожидалось %#v\",got,want)}}\n must:=func(valid bool){t.Helper();if !valid{t.Fatal(\"Нарушено условие проверки\")}}\n _,_=eq,must\n var ready atomic.Bool;h:=Health(&ready);call:=func(path string)int{w:=httptest.NewRecorder();h.ServeHTTP(w,httptest.NewRequest(\"GET\",path,nil));return w.Code};eq(call(\"/live\"),200);eq(call(\"/ready\"),503);ready.Store(true);eq(call(\"/ready?x=1\"),200);eq(call(\"/other\"),404);ready.Store(false);eq(call(\"/ready\"),503);eq(call(\"/live\"),200)\n}\n",
+    "visual": "",
+    "engine": false,
+    "backend": true,
+    "go": true,
+    "file": "solution.go"
+   },
+   {
+    "id": "87-serve",
+    "title": "Штатное завершение",
+    "goal": "Преобразуй http.ErrServerClosed в nil, даже если ошибка обёрнута. Верни остальные ошибки без изменения. Для nil верни nil.",
+    "note": "Запись штатного завершения как сбоя портит мониторинг.",
+    "hint": "Примени errors.Is вместо сравнения текста.",
+    "starter": "package lab\nimport \"errors\"\nimport \"net/http\"\n\nfunc ServeError(err error) error {\npanic(\"реализуй функцию\")\n}",
+    "answer": "package lab\nimport \"errors\"\nimport \"net/http\"\n\nfunc ServeError(err error) error {\nif errors.Is(err,http.ErrServerClosed){return nil}\n    return err\n}",
+    "test": "package lab\nimport \"testing\"\nimport \"reflect\"\nimport \"net/http\"\nimport \"fmt\"\nimport \"errors\"\n\nfunc TestContract(t *testing.T) {\n eq:=func(got,want any){t.Helper();if !reflect.DeepEqual(got,want){t.Fatalf(\"Получено %#v, ожидалось %#v\",got,want)}}\n must:=func(valid bool){t.Helper();if !valid{t.Fatal(\"Нарушено условие проверки\")}}\n _,_=eq,must\n must(ServeError(nil)==nil);must(ServeError(http.ErrServerClosed)==nil);must(ServeError(fmt.Errorf(\"serve: %w\",http.ErrServerClosed))==nil);e:=errors.New(http.ErrServerClosed.Error());must(ServeError(e)==e)\n}\n",
+    "visual": "",
+    "engine": false,
+    "backend": true,
+    "go": true,
+    "file": "solution.go"
+   },
+   {
+    "id": "87-stop",
+    "title": "Сначала снять готовность",
+    "goal": "Сбрось ready до вызова shutdown. Вызови shutdown один раз с новым контекстом, ограниченным grace от текущего момента. Освободи контекст при выходе, передай ошибку без изменения.",
+    "note": "Сигнал остановки и время на завершение — разные события.",
+    "hint": "Используй context.WithTimeout от context.Background().",
+    "starter": "package lab\nimport \"context\"\nimport \"sync/atomic\"\nimport \"time\"\n\nfunc Stop(ready *atomic.Bool,grace time.Duration,shutdown func(context.Context) error) error {\npanic(\"реализуй функцию\")\n}",
+    "answer": "package lab\nimport \"context\"\nimport \"sync/atomic\"\nimport \"time\"\n\nfunc Stop(ready *atomic.Bool,grace time.Duration,shutdown func(context.Context) error) error {\nready.Store(false)\n    ctx,cancel:=context.WithTimeout(context.Background(),grace)\n    defer cancel()\n    return shutdown(ctx)\n}",
+    "test": "package lab\nimport \"testing\"\nimport \"reflect\"\nimport \"context\"\nimport \"sync/atomic\"\nimport \"time\"\nimport \"errors\"\n\nfunc TestContract(t *testing.T) {\n eq:=func(got,want any){t.Helper();if !reflect.DeepEqual(got,want){t.Fatalf(\"Получено %#v, ожидалось %#v\",got,want)}}\n must:=func(valid bool){t.Helper();if !valid{t.Fatal(\"Нарушено условие проверки\")}}\n _,_=eq,must\n var r atomic.Bool;r.Store(true);e:=errors.New(\"timeout\");var saved context.Context;calls:=0;start:=time.Now();err:=Stop(&r,3*time.Second,func(c context.Context)error{calls++;saved=c;must(!r.Load());d,ok:=c.Deadline();must(ok&&!d.Before(start.Add(3*time.Second))&&!d.After(time.Now().Add(3*time.Second)));must(c.Err()==nil);return e});eq(calls,1);must(err==e&&!r.Load());must(saved.Err()!=nil);must(Stop(&r,0,func(c context.Context)error{eq(c.Err(),context.DeadlineExceeded);return nil})==nil)\n}\n",
+    "visual": "",
+    "engine": false,
+    "backend": true,
+    "go": true,
+    "file": "solution.go"
+   },
+   {
+    "id": "87-drain",
+    "title": "Выпуск при активном запросе",
+    "goal": "Реализуй остановку реального HTTP-сервера. Установи ready=false, затем вызови srv.Shutdown с новым таймаутом grace. Дождись возврата метода и верни его ошибку. Не обрывай текущий ответ и не вызывай Close при таймауте.",
+    "note": "Проверка держит запрос открытым, пока наблюдает за готовностью. В другом сценарии срок уже истёк.",
+    "hint": "Передай метод srv.Shutdown как функцию в логику предыдущего задания либо реализуй её здесь.",
+    "starter": "package lab\nimport \"net/http\"\nimport \"sync/atomic\"\nimport \"time\"\nimport \"context\"\n\nfunc Drain(srv *http.Server,ready *atomic.Bool,grace time.Duration) error {\npanic(\"реализуй функцию\")\n}",
+    "answer": "package lab\nimport \"net/http\"\nimport \"sync/atomic\"\nimport \"time\"\nimport \"context\"\n\nfunc Drain(srv *http.Server,ready *atomic.Bool,grace time.Duration) error {\nready.Store(false)\n    ctx,cancel:=context.WithTimeout(context.Background(),grace)\n    defer cancel()\n    return srv.Shutdown(ctx)\n}",
+    "test": "package lab\nimport \"testing\"\nimport \"reflect\"\nimport \"net/http\"\nimport \"net/http/httptest\"\nimport \"sync/atomic\"\nimport \"time\"\nimport \"context\"\nimport \"errors\"\nimport \"sync\"\nimport \"net\"\n\nfunc TestContract(t *testing.T) {\n eq:=func(got,want any){t.Helper();if !reflect.DeepEqual(got,want){t.Fatalf(\"Получено %#v, ожидалось %#v\",got,want)}}\n must:=func(valid bool){t.Helper();if !valid{t.Fatal(\"Нарушено условие проверки\")}}\n _,_=eq,must\n for _,grace:=range []time.Duration{3*time.Second,0}{func(){entered:=make(chan struct{});release:=make(chan struct{});var once sync.Once;unblock:=func(){once.Do(func(){close(release)})};s:=httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){close(entered);<-release;w.WriteHeader(201)}));defer s.Close();defer unblock();var ready atomic.Bool;ready.Store(true);resp:=make(chan int,1);go func(){r,err:=s.Client().Get(s.URL);if err!=nil{resp<-0;return};r.Body.Close();resp<-r.StatusCode}();select{case <-entered:case <-time.After(time.Second):t.Fatal(\"обработчик не начал работу\")};end:=make(chan error,1);go func(){end<-Drain(s.Config,&ready,grace)}();deadline:=time.Now().Add(time.Second);for ready.Load()&&time.Now().Before(deadline){time.Sleep(time.Millisecond)};must(!ready.Load());if grace==0{select{case e:=<-end:must(errors.Is(e,context.DeadlineExceeded));case <-time.After(time.Second):t.Fatal(\"нет таймаута\")}}else{select{case <-end:t.Fatal(\"остановка раньше ответа\");case <-time.After(20*time.Millisecond):}};unblock();eq(<-resp,201);if grace>0{must(<-end==nil)};conn,err:=net.DialTimeout(\"tcp\",s.Listener.Addr().String(),time.Second);if err==nil{conn.Close();t.Fatal(\"порт всё ещё открыт\")}}()}\n}\n",
+    "visual": "",
+    "engine": false,
+    "backend": true,
+    "go": true,
+    "file": "solution.go"
+   }
+  ],
+  "example": {
+   "name": "Пример с разбором",
+   "code": "ready.Store(false)\nctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)\ndefer cancel()\nreturn srv.Shutdown(ctx)",
+   "why": "Сначала сигнализируем, что трафик пора переключить. Затем даём текущим запросам отдельное время для завершения.",
+   "question": "Почему нельзя ждать завершения бесконечно?",
+   "answer": "Зависший обработчик остановит весь выпуск. Обычно задают общий бюджет остановки и отдельно наблюдают случаи превышения."
+  }
  }
 ]

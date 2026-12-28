@@ -77,9 +77,10 @@ function colorExamples(root, m) {
       (primer && /^(?:student \/lab )?\$ /m.test(raw));
     const shell = transcript || /^(?:\(?[\w-]+\s+)?(?:docker|kubectl|curl|printf|git|psql|mkdir|cd|cat|ls|echo|go test)\b/m.test(raw) ||
       commands.test(raw.trim().split(/\s/)[0]) || (+m.id <= 16 && !pre.closest(".primer") && !pre.classList.contains("signature") && !/^(?:CREATE|SELECT|UPDATE|INSERT|DELETE) /i.test(raw));
-    if(!shell && !/\b(func|return|SELECT|def|package)\b/.test(raw)) continue;
+    if(!shell && !/\b(func|return|SELECT|def|package|select|defer|type)\b/.test(raw)) continue;
     pre.classList.add("snippet");
     if(shell) pre.dataset.lang="Bash";
+    else if((m.go || m.id==="88") && !pre.closest(".primer") && !/^SELECT/i.test(raw)) pre.dataset.lang="Go";
     const inputs = [];
     pre.replaceChildren();
     raw.split("\n").forEach((line,i)=>{

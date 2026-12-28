@@ -121,6 +121,12 @@ requirements = [
     "9",
     "10",
     "12",
+    "79",
+    "34 83",
+    "38 36",
+    "37 38",
+    "85 86",
+    "01 79",
 ]
 routes = [(name, ids, goal) for _, name, _, goal, ids in tracks]
 
@@ -128,6 +134,12 @@ def apply(modules, tasks):
     by = {int(m["id"]): m for m in modules}
     assert sorted(i for _, ids, _ in routes for i in ids) == sorted(by)
     extra = {
+        83: ["https://go.dev/tour/methods/1"],
+        84: ["https://go.dev/doc/tutorial/generics"],
+        85: ["https://pkg.go.dev/context", "https://pkg.go.dev/net/http#Client.Do"],
+        86: ["https://go.dev/doc/effective_go#channels"],
+        87: ["https://pkg.go.dev/net/http#Server.Shutdown"],
+        88: ["https://go.dev/doc/modules/layout", "https://pkg.go.dev/testing"],
         64: [
             "https://kafka.apache.org/39/quickstart/",
             "https://pkg.go.dev/github.com/twmb/franz-go/pkg/kgo",

@@ -132,7 +132,7 @@ function catalog(key) {
       const card = B("", () => catalog(t.key), "trackCard");
       const badge = E("b", {
         go:"Go",linux:">_",data:"SQL",containers:"◫",algo:"[ ]",web:"//",
-        events:"⇄",ops:"↗",git:"±",python:"Py"
+        reliability:"↻",events:"⇄",ops:"↗",git:"±",python:"Py"
       }[t.key], "badge " + t.key);
       const title = E("div","","cardTitle");
       title.append(badge,E("h2", t.name),E("i","→"));
@@ -412,6 +412,7 @@ function lessonBody(root, m) {
   } else root.append(intro);
   if(m.id === "76" && !brief) root.append(traceTicket());
   if(m.id === "81") root.append(hostDiagram());
+  if(["85","86"].includes(m.id)) root.append(loadExperiment(m.id));
   const parts = m.theory.split("\n\n");
   const example = [E("pre",x.code), E("p",x.why)];
   if (Number(m.id) <= 16) example[0].dataset.commands = "true";

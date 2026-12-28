@@ -55,6 +55,16 @@ window.addEventListener("load", async () => {
         expect($("#read .tok-command")?.textContent === "pwd", "Команда");
         expect($("#read .tok-output")?.textContent === "/lab", "Вывод");
       }
+      if (["85","86"].includes(m.id)) {
+        const slider = $("#read .loadDemo input");
+        slider.value = slider.max;
+        slider.dispatchEvent(new Event("input"));
+        expect($("#read .loadDemo.tight output").textContent.includes(m.id === "85" ? "осталось 0 мс" : "100 мест"), "Перегрузка " + m.id);
+        slider.value = slider.min;
+        slider.dispatchEvent(new Event("input"));
+        expect(!$("#read .loadDemo.tight"), "Запас " + m.id);
+      }
+      if (m.id === "88") expect($("#start").closest("#welcome"), "Терминал проекта");
       if (m.id === "76") {
         expect($("#source").getBoundingClientRect().height > 0, "Редактор до запуска Docker");
         expect($("#start").closest("#draftDock"), "Запуск из черновика");

@@ -101,9 +101,15 @@ def read(p):
                 else "// Реализуй контракт ниже\n"
             )
             solution = top + body + ("\n}" if sig != "-" else "")
+            helpers = ""
+            if "@response" in tests:
+                helpers = (root / "response.inc").read_text()
+                ti += " io strings"
+                tests = tests.replace("@response", "")
             test = (
                 modcode
                 + imp("testing reflect " + ti)
+                + helpers
                 + """
 func TestContract(t *testing.T) {
  eq:=func(got,want any){t.Helper();if !reflect.DeepEqual(got,want){t.Fatalf("Получено %#v, ожидалось %#v",got,want)}}
@@ -141,10 +147,11 @@ def format_item(t):
     return t
 
 
-for p in sorted(root.glob("*.lab")):
-    read(p)
-with ThreadPoolExecutor(5) as pool:
-    batch = list(pool.map(format_item, [t for m in rows for t in m["items"]]))
-assert len(set(t["id"] for t in batch)) == len(batch)
-(root / "compiled.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1))
-print(len(rows), len(batch))
+if __name__ == "__main__":
+    for p in sorted(root.glob("*.lab")):
+        read(p)
+    with ThreadPoolExecutor(5) as pool:
+        batch = list(pool.map(format_item, [t for m in rows for t in m["items"]]))
+    assert len(set(t["id"] for t in batch)) == len(batch)
+    (root / "compiled.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1))
+    print(len(rows), len(batch))

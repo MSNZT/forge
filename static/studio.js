@@ -419,7 +419,7 @@ function setup(kind) {
           : (!m.engine || state.engine) &&
             (!m.kind || state.kind) &&
             ({
-              go: m.go,
+              go: m.go || m.id==="88",
               live: m.items.some((t) => t.services),
               here: m === moduleNow,
               alg: +m.id >= 42 && +m.id <= 51,
