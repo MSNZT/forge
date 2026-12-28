@@ -15,6 +15,7 @@ const professions = [
       ["HTTP от клиента до обработчика","Найди нужный хост, реализуй API и проверь обработчик.",[10,81,38,73]],
       ["Надёжность сервиса","Ограничь повторы и параллельную нагрузку. Заверши принятые запросы перед выпуском.",[85,86,87]],
       ["Хранение заказов","Свяжи Go с PostgreSQL, разбери блокировки и обновление кеша.",[11,21,22,39,52,40]],
+      ["Проектирование БД","Проверь связи и перенеси продажи без потери истории цен.",[89,90]],
       ["Контракты и доступ","Свяжи сервисы по gRPC и проверь права клиента.",[41,70,56,75]],
       ["Обмен событиями","Пройди путь от записи в БД до доставки события и повторной обработки.",[53,54,64,55,65,66]],
       ["Упаковка и выпуск","Собери образ и запусти несколько сервисов с общей конфигурацией.",[12,13,14,82,15]],
@@ -186,7 +187,7 @@ const assessmentPairs = {
   68:"smoke threshold",69:"metric retain",70:"unary watch",71:"child error",72:"service undo",
   73:"copy handler",75:"token policy",76:"add batch",77:"limit debit",78:"count filter",
   79:"lookup freq",80:"review merge",81:"admin probe",82:"env verify",
-  83:"subtotal batch",84:"last index",85:"budget fetch",86:"offer limit",87:"health drain"
+  83:"subtotal batch",84:"last index",85:"budget fetch",86:"offer limit",87:"health drain",89:"sku line",90:"snapshot split",91:"base daily",92:"first weighted"
 };
 function assessmentIds(block,exam) {
   return blockModules(block).flatMap(m => {
@@ -256,6 +257,27 @@ function loadExperiment(id) {
   slider.oninput=paint;
   box.append(E("p",retry?"Из 500 мс уже потрачено 300. Оставь 50 мс на отправку ответа. При какой паузе ещё поместится повтор?":
     "Приходит 100 запросов в секунду. Одновременно можно обрабатывать 20. Увеличь время обработки и найди предел."),label,slider,bar,result);
+  paint();
+  return box;
+}
+
+function metricDemo() {
+  const box=E("section","","hostDemo metricDemo");
+  const count=E("p"), answer=E("output");
+  answer.setAttribute("aria-live","polite");
+  let orders=[1,0,0,0];
+  const buttons=orders.map((_,i)=>B("Клиент "+(i+1),()=>{
+    orders[i]++;
+    paint();
+  }));
+  function paint() {
+    const total=orders.reduce((sum,n)=>sum+n,0);
+    const buyers=orders.filter(n=>n>0).length;
+    count.textContent="Оплаты по клиентам · "+orders.join(" / ");
+    answer.textContent="Оплат "+total+" · Покупателей "+buyers+" из 4 · Конверсия "+buyers*25+"%";
+  }
+  box.append(E("b","Что меняет повторная покупка?"),E("p","Добавь оплату первому клиенту, затем второму. Сравни долю покупателей."),
+    count,...buttons,B("Сбросить",()=>{orders=[1,0,0,0];paint()}),answer);
   paint();
   return box;
 }

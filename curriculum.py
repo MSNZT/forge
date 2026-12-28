@@ -127,6 +127,10 @@ requirements = [
     "37 38",
     "85 86",
     "01 79",
+    "11",
+    "89",
+    "11",
+    "91 21",
 ]
 routes = [(name, ids, goal) for _, name, _, goal, ids in tracks]
 
@@ -139,6 +143,10 @@ def apply(modules, tasks):
         85: ["https://pkg.go.dev/context", "https://pkg.go.dev/net/http#Client.Do"],
         86: ["https://go.dev/doc/effective_go#channels"],
         87: ["https://pkg.go.dev/net/http#Server.Shutdown"],
+        89: ["https://www.postgresql.org/docs/15/ddl-constraints.html"],
+        90: ["https://www.postgresql.org/docs/15/sql-insert.html"],
+        91: ["https://www.postgresql.org/docs/15/functions-aggregate.html"],
+        92: ["https://www.postgresql.org/docs/15/queries-with.html"],
         88: ["https://go.dev/doc/modules/layout", "https://pkg.go.dev/testing"],
         64: [
             "https://kafka.apache.org/39/quickstart/",

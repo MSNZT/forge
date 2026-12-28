@@ -29,3 +29,18 @@ def attach(modules):
     ):
         key, title, body = line.split("~")
         index[key]["intro"].setdefault("bridges", []).append([title, body])
+
+    cases = {}
+    for line in Path(__file__).with_name("cases.txt").read_text(encoding="utf-8").splitlines():
+        key, title, prompt, explanation = line.split("~")
+        if key in cases:
+            raise ValueError(f"Два разбора для урока {key}")
+        cases[key] = dict(title=title, prompt=prompt, explanation=explanation)
+    for key, lesson in index.items():
+        lesson["caseStudy"] = cases.pop(key)
+    if cases:
+        raise ValueError(f"Неизвестные уроки в cases.txt: {list(cases)}")
+
+    for line in Path(__file__).with_name("sections.txt").read_text(encoding="utf-8").splitlines():
+        key, *headings = line.split("~")
+        index[key]["headings"] = headings

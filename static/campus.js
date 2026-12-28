@@ -132,7 +132,7 @@ function catalog(key) {
       const card = B("", () => catalog(t.key), "trackCard");
       const badge = E("b", {
         go:"Go",linux:">_",data:"SQL",containers:"◫",algo:"[ ]",web:"//",
-        reliability:"↻",events:"⇄",ops:"↗",git:"±",python:"Py"
+        model:"ER",analytics:"%",reliability:"↻",events:"⇄",ops:"↗",git:"±",python:"Py"
       }[t.key], "badge " + t.key);
       const title = E("div","","cardTitle");
       title.append(badge,E("h2", t.name),E("i","→"));
@@ -410,9 +410,11 @@ function lessonBody(root, m) {
   if(brief) {
     root.append(E("p",m.summary,"goal"),fold("Вводный пример",intro));
   } else root.append(intro);
+  if(terms.length) root.append(fold("Словарь урока",...terms));
   if(m.id === "76" && !brief) root.append(traceTicket());
   if(m.id === "81") root.append(hostDiagram());
   if(["85","86"].includes(m.id)) root.append(loadExperiment(m.id));
+  if(m.id==="91") root.append(metricDemo());
   const parts = m.theory.split("\n\n");
   const example = [E("pre",x.code), E("p",x.why)];
   if (Number(m.id) <= 16) example[0].dataset.commands = "true";
@@ -425,13 +427,27 @@ function lessonBody(root, m) {
     root.append(E("h2",m.id === "76" ? "Как прочитать функцию" : x.name),
       E("p",parts[0]),...example);
     if(parts.length > 1) root.append(E("p",parts[1]));
-    if(parts.length > 2) root.append(fold("Подробнее · " + m.title,
-      ...parts.slice(2).map(p=>E("p",p))));
+    const further=[];
+    for (const [i,paragraph] of parts.slice(2).entries()) {
+      const heading=m.headings?.[i];
+      if(heading) further.push(E("h3",heading,"lessonSection"));
+      further.push(E("p",paragraph));
+    }
+    if (further.length) {
+      if(brief) root.append(fold("Подробный разбор", ...further));
+      else root.append(...further);
+    }
   }
   root.append(brief ? fold("Самопроверка",quiz) : quiz,fold(x.question,E("p",x.answer)));
+  if(m.caseStudy) {
+    const c=m.caseStudy;
+    const story=E("section","","caseStudy");
+    story.append(E("small","СИТУАЦИЯ ИЗ ПРАКТИКИ"),E("h2",c.title),
+      E("p",c.prompt),fold("Показать ход решения", E("p",c.explanation)));
+    root.append(brief ? fold("Разобрать ситуацию",story) : story);
+  }
   const coach = state.school.coaching[m.id];
   if(coach) root.append(fold("Ещё пример · " + coach.title, E("p",coach.intro), E("pre",coach.code), E("p",coach.why)));
-  if(terms.length) root.append(fold("Словарь урока",...terms));
   if(m.links.length) root.append(fold("Документация", ...m.links.map(url=>{
     const a=E("a", new URL(url).hostname + " / " + url.split("/").filter(Boolean).pop(),"reference");
     a.href=url;

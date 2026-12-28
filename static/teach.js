@@ -65,7 +65,7 @@ function colorExamples(root, m) {
       const cls = commands.test(word) ? "command" :
         /^['"]/.test(word) ? "literal" : /^--?\w/.test(word) ? "flag" :
         /^[|><&;$]/.test(word) ? "operator" :
-        /^(func|return|package|import|var|int|string|if|else|for|range|type|struct|select|from|where|join|order|by|group|as|limit|def|class)$/i.test(word) ? "keyword" :
+        /^(func|return|package|import|var|int|string|if|else|for|range|type|struct|select|from|where|join|order|by|group|as|limit|with|distinct|create|table|primary|key|references|update|insert|into|null|not|check|unique|having|count|avg|sum|filter|def|class)$/i.test(word) ? "keyword" :
         /^\d+$/.test(word) ? "number" : word.startsWith("//") ? "comment" : "";
       node.append(cls ? element("span",word,"tok-"+cls) : document.createTextNode(word));
     }
@@ -77,9 +77,11 @@ function colorExamples(root, m) {
       (primer && /^(?:student \/lab )?\$ /m.test(raw));
     const shell = transcript || /^(?:\(?[\w-]+\s+)?(?:docker|kubectl|curl|printf|git|psql|mkdir|cd|cat|ls|echo|go test)\b/m.test(raw) ||
       commands.test(raw.trim().split(/\s/)[0]) || (+m.id <= 16 && !pre.closest(".primer") && !pre.classList.contains("signature") && !/^(?:CREATE|SELECT|UPDATE|INSERT|DELETE) /i.test(raw));
-    if(!shell && !/\b(func|return|SELECT|def|package|select|defer|type)\b/.test(raw)) continue;
+    const sql = /^(SELECT|WITH|CREATE|INSERT|ALTER|UPDATE|DELETE|EXPLAIN)\b/i.test(raw.trim());
+    if(!shell && !sql && !/\b(func|return|SELECT|def|package|select|defer|type)\b/.test(raw)) continue;
     pre.classList.add("snippet");
-    if(shell) pre.dataset.lang="Bash";
+    if(sql) pre.dataset.lang="SQL";
+    else if(shell) pre.dataset.lang="Bash";
     else if((m.go || m.id==="88") && !pre.closest(".primer") && !/^SELECT/i.test(raw)) pre.dataset.lang="Go";
     const inputs = [];
     pre.replaceChildren();

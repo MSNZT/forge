@@ -1060,3 +1060,24 @@ body:not(.portal) .tabs button,body:not(.portal) footer button { padding:8px 13p
 .loadDemo progress { height:10px; accent-color:#168268 }
 .loadDemo.tight progress { accent-color:#bb5d13 }
 .loadDemo b,.loadDemo output { font-variant-numeric:tabular-nums }
+
+#read .caseStudy {
+  padding:clamp(16px,2vw,24px);
+  margin:24px 0;
+  background:#f0f7f6;
+  color:#183e39;
+  border-radius:16px;
+  overflow-wrap:anywhere;
+}
+#read .caseStudy small { font-size:12px; font-weight:700; color:#26685e; letter-spacing:.06em }
+#read .caseStudy h2 { font-size:19px; line-height:1.35; margin:9px 0 10px }
+#read .caseStudy p { font-size:16px; line-height:1.65; margin:8px 0 14px }
+#read .caseStudy details { margin:0; border-color:#c3dfda; background:#fff }
+#read .caseStudy summary { color:#185e53; padding:13px 15px }
+#read .caseStudy summary:hover { background:#e2f1ed }
+#read .caseStudy details p { margin:10px 15px 16px }
+#read .lessonSection { margin:24px 0 8px; font-size:18px; line-height:1.35 }
+#read .caseStudy summary:focus-visible { outline:2px solid #185e53; outline-offset:3px }
+#read .metricDemo button { padding:10px 14px; background:white; border-radius:10px; color:#4e3dae; margin:6px 6px 10px 0 }
+#read .metricDemo button:hover { background:#e6e1ff }
+#read .metricDemo button:disabled { opacity:.45 }

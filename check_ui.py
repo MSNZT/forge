@@ -47,6 +47,15 @@ window.addEventListener("load", async () => {
     for (const m of state.modules) {
       await learn(m);
       expect($("#read").dataset.mode === "theory" && moduleNow === m, m.id);
+      const study = $("#read .caseStudy details");
+      expect(study && !study.open && study.querySelector("p").textContent === m.caseStudy.explanation, "Разбор " + m.id);
+      if (m.id === "91") {
+        const people = document.querySelectorAll("#read .metricDemo button");
+        people[0].click();
+        expect($("#read .metricDemo output").textContent.includes("25%"),"Повтор");
+        people[1].click();
+        expect($("#read .metricDemo output").textContent.includes("50%"),"Покупатель");
+      }
       const left = $("article").getBoundingClientRect();
       const right = consoleNode.getBoundingClientRect();
       expect(left.width && right.width && left.right <= right.left && right.height > 100, "Разметка " + m.id);
