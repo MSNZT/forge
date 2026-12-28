@@ -14,7 +14,17 @@ function prediction(x) {
     wrap.append(term);
   }
   const reasoning=node("section","","reasoning");
-  reasoning.append(node("h3",x.prompt),node("p",x.options[x.correct]+". "+x.why));
+  const feedback=node("p","");
+  feedback.setAttribute("role","status");
+  const options=x.options.map((label,i)=>{
+    const choice=node("button",label,"thinkAction");
+    choice.onclick=()=>{
+    options.forEach((b,j)=>{b.disabled=true; b.classList.toggle("correct",j===x.correct);});
+    feedback.textContent=(i===x.correct?"Верно. ":"Правильный ответ — "+x.options[x.correct]+". ")+x.why;
+    };
+    return choice;
+  });
+  reasoning.append(node("h3",x.prompt),...options,feedback);
   wrap.append(reasoning);
   return wrap;
 }
@@ -89,4 +99,36 @@ function colorExamples(root, m) {
     const pieces = p.textContent.split(/(student \/lab \$|\$\?|\$|\b(?:pwd|ls|cat|cd|echo|whoami|return|int|func|panic|solution\.go|where\.txt|greeting\.txt|Ctrl\+C|Tab|Enter)\b|\/lab(?:\/[\w.-]+)*|>>?)/g);
     if(pieces.length>1) p.replaceChildren(...pieces.map((v,i)=> i%2 ? element("code",v) : v));
   }
+}
+
+// A single tracked file. Branch switching, conflicts and untracked paths are outside this model.
+function indexExperiment(){
+  const lab=element("section","","indexLab");
+  const values=element("div","","snapshots");
+  const output=element("output","");
+  output.setAttribute("aria-live","polite");
+  let head=1,index=1,file=2,serial=2;
+  const show=message=>{
+    values.replaceChildren();
+    for(const [name,value] of [["HEAD",head],["Индекс",index],["Файл",file]]){
+      const cell=element("div","");
+      cell.append(element("small",name),element("strong","v"+value));
+      values.append(cell);
+    }
+    const status=(head===index?" ":"M")+(index===file?" ":"M");
+    output.textContent=message+"\n"+(status.trim()?"git status --short → "+status+" version":"Рабочая папка чиста")+
+      "\n"+(head===index?"Для коммита пока нет изменений.":"В коммит попадёт v"+index+".");
+  };
+  lab.append(element("h3","Какую версию сохранит Git?"),
+    element("p","В модели один файл version. Подготовь v2 через add, измени файл ещё раз и сделай commit. Сравни три значения. Твой репозиторий в терминале останется без изменений."),values);
+  for(const [label,action] of [
+    ["Изменить файл",()=>{file=++serial;return "Обновился только файл."}],
+    ["git add version",()=>{index=file;return "Файл скопирован в индекс."}],
+    ["git commit -m update",()=>{if(index===head)return "Нечего коммитить.";head=index;return "Сохранён снимок v"+head+"."}],
+    ["git restore --staged version",()=>{index=head;return "Индекс снова совпадает с HEAD."}],
+    ["Сначала",()=>{head=index=1;file=serial=2;return "В файле уже есть правка."}]
+  ])lab.append(button(label,()=>show(action()),"thinkAction"));
+  lab.append(output);
+  show("В файле уже есть правка.");
+  return lab;
 }

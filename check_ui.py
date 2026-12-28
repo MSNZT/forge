@@ -67,6 +67,12 @@ window.addEventListener("load", async () => {
     for (const m of state.modules) {
       await learn(m);
       expect($("#read").dataset.mode === "theory" && moduleNow === m, m.id);
+      expect(!$("#read .caseStudy .explanation"),"Сначала условие "+m.id);
+      $("#read .caseStudy button").click();
+      const quiz = $("#read .reasoning");
+      expect(!quiz.querySelector('[role=status]').textContent,"Прогноз "+m.id);
+      quiz.querySelectorAll("button")[m.intro.correct].click();
+      expect(quiz.textContent.includes(m.intro.why),"Обратная связь "+m.id);
       const study = $("#read .caseStudy .explanation");
       expect(study && !$("#read details") && study.textContent === m.caseStudy.explanation, "Разбор " + m.id);
       if (m.readingSections) {

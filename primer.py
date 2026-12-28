@@ -24,6 +24,29 @@ def attach(modules):
     if agenda:
         raise ValueError(f"Нет введения для {list(agenda)}")
     index = {m["id"]: m for m in modules}
+    for lesson in modules:
+        if lesson["theory"].startswith("###"):
+            chapters = []
+            for part in lesson["theory"][3:].split("\n\n###"):
+                title, *lines = part.splitlines()
+                blocks = []
+                for line in lines:
+                    if line.startswith(("$ ", "    ")):
+                        if blocks and blocks[-1].startswith(("$ ", "    ")):
+                            blocks[-1] += "\n" + line
+                        else:
+                            blocks.append(line)
+                    elif line and blocks and blocks[-1].startswith("$ ") and line.isascii():
+                        blocks[-1] += "\n" + line
+                    elif line:
+                        blocks.append(line)
+                chapters.append(dict(title=title, blocks=blocks))
+            lesson["chapters"] = chapters
+            lesson["theory"] = lesson["theory"].replace("###", "")
+    for line in Path(__file__).with_name("guides.tsv").read_text().splitlines():
+        if line.strip():
+            key, title, body, sample, walk = line.split("\t")
+            index[key].setdefault("guide", []).append([title, body, sample.replace("↵", "\n"), walk])
     for line in (
         Path(__file__).with_name("bridges.txt").read_text(encoding="utf-8").splitlines()
     ):

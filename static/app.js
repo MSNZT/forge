@@ -125,7 +125,11 @@ function nav() {
         .toLowerCase()
         .includes(q),
     );
-    if (!hits.length) continue;
+    const reading = q && !session && JSON.stringify([
+      m.title,m.summary,m.intro,m.guide,m.theory,m.algorithmSections,m.readingSections,
+      m.example?.code,m.example?.why,m.caseStudy?.prompt,state.school.coaching[m.id]
+    ]).toLowerCase().includes(q);
+    if (!hits.length && !reading) continue;
     if (group !== m.section) n.append(element("small", (group = m.section)));
     const show = q || expanded === m.id;
     const b = button(
@@ -139,6 +143,7 @@ function nav() {
     b.prepend(element("b", m.id));
     b.append(element("em", m.items.filter(done).length + "/" + m.items.length));
     n.append(b);
+    if (reading) n.append(routing.link("Открыть теорию →",routing.lessonPath(m,career),"sub"));
     if (show)
       for (const t of hits) {
         const cell = session ? button(t.title,()=>choose(t),"sub"+(item===t?" active":"")) : routing.link(
@@ -181,7 +186,7 @@ function read(mode = "task") {
       "span",
       session
         ? session.kind
-        : mode === "theory" ? trackFor(moduleNow).name + " / Урок " + (trackFor(moduleNow).ids.indexOf(moduleNow.id)+1) : moduleNow.title,
+        : mode === "theory" ? trackFor(moduleNow).name + " / Урок " + moduleNow.id : moduleNow.title,
       "eyebrow",
     ),
     element("h1", title),
@@ -232,7 +237,9 @@ function read(mode = "task") {
       );
     const blind=session?.blind && (session.assessment || !session.passed[item.id]);
     if (!blind) {
-      r.append(element("p",item.note,"taskReason"),element("p",item.hint,"taskHint"));
+      const clue = element("section","","clues");
+      const note = element("p",item.note,"taskReason");
+      const hint = element("p",item.hint,"taskHint");
       const body=item.answer;
       const d=element("section","","workedAnswer");
       d.append(element("h3","Разбор решения"),element("pre",body));
@@ -254,7 +261,21 @@ function read(mode = "task") {
             },
           ),
         );
-      r.append(d);
+      const reveal = button("Нужен ориентир", () => {
+        if (!note.isConnected) {
+          clue.prepend(note);
+          reveal.textContent = "Получить подсказку";
+        } else if (!hint.isConnected) {
+          reveal.before(hint);
+          reveal.textContent = "Показать решение";
+        } else {
+          d.hidden = false;
+          reveal.remove();
+        }
+      }, "thinkAction");
+      d.hidden = true;
+      clue.append(reveal,d);
+      r.append(clue);
     }
     const p = state.progress[item.id];
     if (p)

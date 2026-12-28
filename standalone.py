@@ -43,6 +43,7 @@ const taskCount=courseData.reduce((n,m)=>n+m.items.length,0);
 const book=document.createElement('div');book.id='book';document.querySelector("main").append(book);
 const make=(tag,s)=>{let d=document.createElement(tag);d.textContent=s;return d}
 const detail=(label,s,tag='p')=>{let d=make('div','');d.append(make('h3',label),make(tag,s));return d}
+const reveal=(label,...nodes)=>{const b=make('button',label);b.onclick=()=>b.replaceWith(...nodes);return b}
 const nav=make('select','');nav.setAttribute('aria-label','Раздел курса');
 courseData.forEach((m,i)=>nav.add(new Option((i+1)+' / '+courseData.length+' · '+m.title,i)));
 const chapter=make('div','');
@@ -50,18 +51,20 @@ book.append(make('small','GO  /  '+courseData.length+' ГЛАВ  /  '+taskCount+
 function showChapter(i){
  const m=courseData[i];nav.value=i;chapter.replaceChildren(make('h2',m.title),make('strong',m.summary));
  chapter.append(prediction(m.intro));
+ for(const [title,body,sample,walk] of m.guide||[])chapter.append(detail(title,body),make('pre',sample),make('p',walk));
  algorithmLab(chapter,m.id);
+ if(m.reasonCheck)chapter.append(make('p',m.reasonCheck.question),reveal('Сверить объяснение',make('p',m.reasonCheck.answer)));
  if(m.algorithmReason)chapter.append(detail(...m.algorithmReason));
  if(m.algorithmSections)for(const part of m.algorithmSections)chapter.append(detail(...part));
  else
  for(let s of m.theory.split('\\n\\n'))chapter.append(make('p',s))
- chapter.append(make('pre',m.example.code),make('p',m.example.why),detail(m.example.question,m.example.answer));
- chapter.append(detail(m.caseStudy.title,m.caseStudy.prompt),make("p",m.caseStudy.explanation));
+ chapter.append(make('pre',m.example.code),make('p',m.example.why),reveal(m.example.question,make('p',m.example.answer)));
+ chapter.append(detail(m.caseStudy.title,m.caseStudy.prompt),reveal("Сверить рассуждение",make("p",m.caseStudy.explanation)));
  const offset=courseData.slice(0,i).reduce((n,c)=>n+c.items.length,0);
  for(let [j,t] of m.items.entries()){
  const a=make('article','');a.append(make('small','ЗАДАЧА  '+(offset+j+1)+' / '+taskCount),make('h3',t.title),make('p',t.goal));
  if(t.visual){let b=make('button','▷  '+config[t.visual][0]);b.onclick=()=>{let s=document.querySelector('#algo');s.value=t.visual;s.dispatchEvent(new Event('change'));window.scrollTo(0,0)};a.append(b)}
- a.append(make('pre',t.starter),detail('Подсказка',t.hint),detail('Разобрать подход',t.note),detail('Сравнить с решением',t.answer,'pre'));
+ a.append(make('pre',t.starter),reveal('Получить ориентир',make('p',t.note),reveal('Подсказка',make('p',t.hint),reveal('Сравнить с решением',make('pre',t.answer)))));
  let l=make('label','Решил самостоятельно'),c=make('input','');c.type='checkbox';try{c.checked=localStorage.getItem('independent-'+t.id)==='1'}catch{}c.onchange=()=>{try{localStorage.setItem('independent-'+t.id,c.checked?'1':'0')}catch{}};l.prepend(c);a.append(l);chapter.append(a)
  }
  if(i<courseData.length-1){let next=make('button','Следующая глава →');next.onclick=()=>{showChapter(i+1);book.scrollIntoView()};chapter.append(next)}

@@ -21,7 +21,7 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
             )
             self.assertEqual(len(set(x["options"])), 2)
             self.assertTrue(all(a.strip() for a in x["options"]))
-        self.assertEqual([m["id"] for m in modules[:5]], ["76", "77", "78", "79", "34"])
+        self.assertEqual([m["id"] for m in modules[:5]], ["76", "77", "78", "79", "88"])
 
     def test_independent_tracks(self):
         from school import school

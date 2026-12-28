@@ -1139,3 +1139,26 @@ body:not(.portal) .tabs button,body:not(.portal) footer button { padding:8px 13p
 .console .bar #grafana:not([hidden]):hover {background:#62402f;color:white}
 .console .bar:has(#grafana:not([hidden])) #clear {display:none}
 .console .bar:has(#grafana:not([hidden])) #status {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+
+#read .thinkAction {
+  margin: .55rem .55rem .3rem 0;
+  padding: .68rem 1rem;
+  color: #4936aa;
+  background: #f4f2ff;
+  border: 1px solid #d6cff6;
+  border-radius: .75rem;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  white-space: normal;
+}
+#read .thinkAction:hover:enabled { background: #e7e1ff; cursor: pointer }
+#read .thinkAction:disabled { opacity: .58; cursor: default }
+#read .thinkAction.correct { background: #daf6ea; color: #085944; opacity: 1; border-color: #9cdbc4 }
+#read .workedAnswer[hidden] {display:none}
+#read .clues {margin-block: 1rem}
+.indexLab {padding: 1.15rem; background: #f7f8fc; border: 1px solid #e1e4ef; border-radius: 16px}
+.indexLab .snapshots {display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem}
+.indexLab .snapshots div {display:grid;gap:.3rem; padding:.75rem .25rem; text-align:center; background:white;border-radius:10px}
+.indexLab .snapshots strong {font:600 1.25rem monospace;color:#5039ba}
+.indexLab output {display:block;white-space:pre-wrap;overflow-wrap:anywhere; margin-top:.8rem; font: .9rem/1.65 monospace}

@@ -134,7 +134,7 @@ function catalog(key) {
           E("p","Посчитай стоимость билетов в редакторе справа. Параллельно осваивай терминал Linux и Git. Базы данных понадобятся, когда начнёшь сохранять заказы."),
           routing.link("Начать первый урок →",routing.lessonPath(moduleBy("76"),roleBy("backend")),"cta"),
           routing.link("Программа Go-бэкенда","/careers/backend","back"));
-      } else info.append(E("small", t.name + "   /   Урок " + (t.ids.indexOf(lesson.id)+1)),
+      } else info.append(E("small", t.name + "   /   Урок " + lesson.id),
         E("h1",current ? current.title : lesson.title),
         E("p",current ? lesson.title : lesson.summary),
         B(active ? "Вернуться в лабораторию →" : selected ? "Продолжить →" : "Начать урок →",
@@ -186,7 +186,7 @@ function catalog(key) {
     const txt = E("div");
     txt.append(E("b", m.title), E("span", m.summary));
     s.append(
-      E("i", String(g.ids.indexOf(id) + 1)),
+      E("i", m.id),
       txt,
       E("em", m.items.filter(done).length + " / " + m.items.length),
     );
@@ -290,7 +290,13 @@ function recap(page, m, a, g) {
   own.value = draftStore.getItem("recall:" + m.id) || "";
   own.oninput = () => draftStore.setItem("recall:" + m.id, own.value);
   page.append(own, E("small", "Заметка остаётся в этом браузере"));
-  page.append(E("h3","Разбор"),E("p",x.answer));
+  const compare=B("Сравнить с разбором",()=>{
+    compare.replaceWith(E("h3","Разбор"),E("p",x.answer));
+  },"thinkAction");
+  const sync=()=>{compare.disabled=!own.value.trim();};
+  own.addEventListener("input",sync);
+  sync();
+  page.append(compare);
   if (todo.length && !state.reading)
     page.append(B("Продолжить практику →", () => launch(todo[0]), "cta"));
   const following=block && career.blocks[career.blocks.indexOf(block)+1];
@@ -330,6 +336,11 @@ function lessonBody(root, m) {
   if(m.id==="72") root.append(section("Что меняется в кластере",E("p","Здесь kind запускает локальный Kubernetes в Docker. Принятый манифест ещё не означает, что приложение отвечает. Проверь состояние Pod, события запуска и доступность через Service. Для этой лаборатории используй отдельную учебную виртуальную машину.")));
   if(m.id==="76") root.append(traceTicket());
   root.append(reasoning);
+  for(const [title,body,sample,walk] of m.guide||[]){
+    root.append(E("h2",title),E("p",body));
+    if(sample)root.append(E("pre",sample,sample.startsWith("$ ")?"transcript":""));
+    if(walk)root.append(E("p",walk));
+  }
   algorithmLab(root,m.id);
   if(m.algorithmReason) root.append(section(m.algorithmReason[0],E("p",m.algorithmReason[1])));
   if(m.id === "81") root.append(hostDiagram());
@@ -354,11 +365,17 @@ function lessonBody(root, m) {
       if(index===0) root.append(lessonExperiment(m));
       if(index===1) root.append(...example);
     });
-  } else if (m.id==="01") {
-    root.append(...terms, E("h2","Папки и пути"),E("p",parts[1]),E("p",parts[2]),
-      E("h2","Как записать ответ в файл"),E("p",parts[0]),
-      E("pre","$ echo hello > greeting.txt\n$ cat greeting.txt\nhello","transcript"),
-      E("h3","Если команда ничего не вывела"),E("p",parts[3]),E("h2",x.name),...example);
+  } else if (m.chapters) {
+    root.append(...terms);
+    for(const [i,chapter] of m.chapters.entries()){
+      root.append(E("h2",chapter.title));
+      for(const text of chapter.blocks) {
+        const transcript=text.startsWith("$ ");
+        root.append(transcript||text.startsWith("    ")?E("pre",text.replace(/^    /gm,""),transcript?"transcript":""):E("p",text));
+      }
+      if(m.id==="09" && i===2) root.append(indexExperiment());
+    }
+    root.append(E("h3",x.name),...example);
   } else {
     root.append(E("h2",m.id==="76"?"Как прочитать функцию":x.name),E("p",parts[0]));
     for(let i=0;i<parts.length;i++){
@@ -372,15 +389,25 @@ function lessonBody(root, m) {
     }
     root.append(...terms.slice(parts.length));
   }
-  root.append(section(x.question,E("p",x.answer)));
+
+  if(m.reasonCheck){
+    const c=m.reasonCheck;
+    root.append(section("Проверка рассуждения",E("p",c.question),
+      E("small","Назови правило, пройди пример по шагам и укажи, когда правило перестаёт работать."),
+      B("Сверить объяснение",ev=>ev.currentTarget.replaceWith(E("p",c.answer)),"thinkAction")));
+  }
   if(m.caseStudy) {
     const c=m.caseStudy;
     const story=E("section","","caseStudy");
     story.append(E("small","СИТУАЦИЯ ИЗ ПРАКТИКИ"),E("h2",c.title),
-      E("p",c.prompt),E("p",c.explanation,"explanation"));
+      E("p",c.prompt),B("Сверить рассуждение",ev=>{
+        ev.currentTarget.replaceWith(E("p",c.explanation,"explanation"));
+      },"thinkAction"));
     root.append(story);
   }
   const coach = state.school.coaching[m.id];
+  if(coach && x.question!==coach.question)root.append(section(x.question,
+    B("Сверить ответ",ev=>ev.currentTarget.replaceWith(E("p",x.answer)),"thinkAction")));
   if(coach) root.append(section(coach.title, E("p",coach.intro), E("pre",coach.code), E("p",coach.why)));
   if(deps.length) root.append(section("Связанные темы",...deps.map(pre =>
     B(trackFor(pre).name+" / "+pre.title+" →",()=>learn(pre),"topicLink"))));
