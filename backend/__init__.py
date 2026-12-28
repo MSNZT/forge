@@ -31,6 +31,7 @@ for section in (
     "storage",
     "storefront",
     "release_intro",
+    "service_path",
 ):
     import_module("." + section, __name__)
 for m in modules:

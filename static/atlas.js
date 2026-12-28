@@ -1214,7 +1214,11 @@ if (typeof document !== "undefined") {
   algo.value = Object.hasOwn(config, location.hash.slice(1))
     ? location.hash.slice(1)
     : "brackets";
-  algo.onchange = change;
+  algo.onchange = () => {
+    change();
+    if(parent!==window)parent.postMessage({forgeAlgorithm:algo.value},"*");
+    else history.replaceState(null,"","#"+algo.value);
+  };
   $("#reset").onclick = change;
   $("form").onsubmit = (e) => {
     e.preventDefault();

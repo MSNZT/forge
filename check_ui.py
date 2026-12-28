@@ -29,6 +29,8 @@ window.addEventListener("load", async () => {
   const expect = (ok, msg) => {if (!ok) throw Error(msg)};
   const finish = msg => {document.body.replaceChildren(document.createTextNode(msg))};
   try {
+    expect(item?.id==="01-pwd" && $("#read").dataset.mode==="notes" && career?.key==="backend","Вход по прямой ссылке");
+    catalog();
     expect(!document.querySelector("#myCourse"), "Лишняя вкладка");
     expect(document.querySelectorAll(".trackCard").length === tracks.length, "Каталог");
     const idle = () => new Promise(resolve=>setTimeout(resolve,30));
@@ -70,6 +72,12 @@ window.addEventListener("load", async () => {
       if (m.readingSections) {
         expect($("#read [data-lab]")?.dataset.lab === m.id, "Схема урока " + m.id);
         expect($("#read [data-lab] output").textContent.length > 10, "Вывод опыта " + m.id);
+      }
+      if (m.id === "117") {
+        const flow=$("#read forge-flow");
+        const result=flow.querySelector("output").textContent;
+        flow.querySelector("input").click();
+        expect(flow.querySelector("output").textContent!==result,"Модель TCP");
       }
       if (m.id === "110") {
         const flags = document.querySelectorAll("#read .demoControls input");
@@ -170,7 +178,8 @@ fixture = dict(modules=modules, school=school(modules), progress={}, current=Non
                engine=True, kind=True, reading=False)
 page = (root / "index.html").read_text().replace("</body>", "<script>window.forgeBook=" +
     json.dumps(fixture,ensure_ascii=False).replace("<",r"\u003c") + "</script>" + script + "</body>")
-files = {"/": ("text/html", page.encode())}
+entry="/learn/01-pwd/notes?career=backend"
+files = {"/": ("text/html", page.encode()),entry:("text/html",page.encode())}
 for file in root.rglob("*"):
     if file.suffix in (".js", ".css", ".svg"):
         files["/static/" + file.relative_to(root).as_posix()] = (
@@ -196,7 +205,7 @@ with tempfile.TemporaryDirectory() as profile, ThreadingHTTPServer(("127.0.0.1",
         proc = subprocess.run([browser, "--headless", "--no-first-run", "--disable-gpu",
             "--disable-background-networking", "--user-data-dir="+profile,
             "--window-size=1366,860", "--virtual-time-budget=8000", "--dump-dom",
-            f"http://127.0.0.1:{http.server_port}/"], timeout=90, text=True, capture_output=True, errors="replace")
+            f"http://127.0.0.1:{http.server_port}{entry}"], timeout=90, text=True, capture_output=True, errors="replace")
     except subprocess.TimeoutExpired as exc:
         detail = (exc.stderr or b"")[-2000:].decode(errors="replace")
         raise SystemExit("Chrome не завершил проверку за 90 с.\n" + detail) from None

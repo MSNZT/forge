@@ -121,7 +121,7 @@ function catalog(key) {
         lastTrack.ids.map(moduleBy).find(m => !m.items.every(done));
     const focusTask = selected === start && start && lastMode === 2 &&
       start.items.includes(byID(lastTask)) && !done(byID(lastTask)) ? byID(lastTask) : null;
-    const active = run ? item : routing.parkedTask() || (session && byID(session.ids[session.pos]));
+    const active = session ? byID(session.ids[session.pos]) : run ? item : routing.parkedTask();
     const current = active || focusTask;
     const lesson = current ? locate(current) : start;
     if (lesson) {
@@ -339,11 +339,11 @@ function lessonBody(root, m) {
   if(m.id==="96") root.append(sagaDemo());
   const parts = m.theory.split("\n\n");
   const example = [E("pre",x.code), E("p",x.why)];
-  if (Number(m.id) <= 16 || ["98","99","100","101","104"].includes(m.id)) example[0].dataset.commands = "true";
+  if (Number(m.id) <= 16 || ["115","117","119","120","98","99","100","101","104"].includes(m.id)) example[0].dataset.commands = "true";
   if (m.readingSections) {
     m.readingSections.forEach(([heading,body],index)=>{
       root.append(E("h2",heading),E("p",body));
-      if(index===0) root.append(m.section==="Git" ? gitDemo(m.id) : rentalDemo(m.id));
+      if(index===0) root.append(lessonExperiment(m));
       if(index===1) root.append(...example);
     });
   } else if (m.id==="01") {

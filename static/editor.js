@@ -22,10 +22,11 @@
     go:"package import func return type struct interface var const if else switch case default break continue for range go defer select chan map error string int int64 uint byte rune bool float64 true false nil make append copy len cap delete panic recover close new any context.Context context.Background context.WithTimeout fmt.Println fmt.Sprintf fmt.Errorf errors.New errors.Is strings.TrimSpace strings.Split strings.Contains strconv.Atoi time.Second time.Now http.HandlerFunc http.Error http.StatusOK json.Marshal json.Unmarshal sync.Mutex sync.WaitGroup",
     sql:"SELECT FROM AS WHERE AND OR NOT IN IS NULL DISTINCT GROUP BY ORDER ASC DESC LIMIT OFFSET JOIN LEFT INNER ON HAVING COUNT SUM AVG MIN MAX COALESCE CASE WHEN THEN ELSE END CREATE TABLE PRIMARY KEY FOREIGN REFERENCES UNIQUE CHECK INSERT INTO VALUES UPDATE SET DELETE RETURNING WITH EXISTS FILTER PARTITION OVER",
     py:"import from def class return if elif else for in while break continue is and or not None True False try except finally raise assert async await with as pass len range enumerate str int dict list print isinstance",
+    conf:"http server listen upstream location root try_files return proxy_pass proxy_set_header proxy_next_upstream proxy_next_upstream_tries proxy_read_timeout add_header always timeout error http_503",
     sh:"if then else fi for do done case esac while exit echo printf test set export grep awk sed sort curl cat"
   };
   const keywords = Object.fromEntries(Object.entries(dictionaries).map(([k,v])=>[k,new Set(v.split(" "))]));
-  const comments = {go:"//",sql:"--",py:"#",sh:"#" };
+  const comments = {go:"//",sql:"--",py:"#",sh:"#",conf:"#" };
   let language="go", cached=null, rows=[], active=0, prefix="";
   const piece = /\/\*[\s\S]*?(?:\*\/|$)|`[^`]*`?|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|[a-zA-Z_]\w*|\d+(?:\.\d+)?|:=|==|!=|<=|>=|<-|&&|\|\||[+*/%=<>!-]|\s+|./gu;
   function colorize(value) {
@@ -65,7 +66,7 @@
     const before=input.value.slice(0,input.selectionStart);
     const line=before.split("\n").length;
     const column=before.length-before.lastIndexOf("\n");
-    help.textContent=(language==="go"?"Go":language.toUpperCase())+"  ·  Стр. "+line+", ст. "+column+"   ·   Ctrl + пробел — подсказки";
+    help.textContent=(language==="go"?"Go":language==="conf"?"Nginx":language.toUpperCase())+"  ·  Стр. "+line+", ст. "+column+"   ·   Ctrl + пробел — подсказки";
     return line;
   }
   function close() {

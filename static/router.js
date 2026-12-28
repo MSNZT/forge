@@ -123,7 +123,7 @@ const routing = (() => {
       if(fromBrowser)pending=true;
       return;
     }
-    if(!initial&&path===current&&path===address())return;
+    if(!initial&&path===current&&path===address()){document.body.classList.remove("show");return}
     const previous=current;
     const savedTop=Number(roundStore.getItem("position:"+path))||0;
     restoring=true;
@@ -163,6 +163,11 @@ const routing = (() => {
     }
     window.addEventListener("scroll",savePosition,{passive:true});
     $("#read").addEventListener("scroll",savePosition,{passive:true});
+    addEventListener("message",event=>{
+      const key=event.data?.forgeAlgorithm;
+      if($("#viewer").open && event.source===$("#screen iframe")?.contentWindow &&
+          typeof key==="string" && /^[a-zA-Z0-9_-]+$/.test(key)) panel("atlas-"+key);
+    });
     addEventListener("popstate",()=>go(address(),true));
     if(offline)addEventListener("hashchange",()=>{if(address()!==current)go(address(),true)});
     document.addEventListener("click",event=>{

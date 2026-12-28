@@ -145,6 +145,7 @@ requirements = [
     "", "89",
     "103", "105", "107", "108", "109", "90 109",
     "09", "80", "09",
+    "07", "08", "10 81 116", "32 117", "14", "14 06",
 ]
 routes = [(name, ids, goal) for _, name, _, goal, ids in tracks]
 
@@ -152,6 +153,12 @@ def apply(modules, tasks):
     by = {int(m["id"]): m for m in modules}
     assert sorted(i for _, ids, _ in routes for i in ids) == sorted(by)
     extra = {
+        115: ["https://man7.org/linux/man-pages/man2/open.2.html","https://man7.org/linux/man-pages/man5/proc_pid_fd.5.html"],
+        116: ["https://www.gnu.org/software/bash/manual/html_node/Pipelines.html"],
+        117: ["https://curl.se/docs/manpage.html","https://curl.se/libcurl/c/libcurl-errors.html"],
+        118: ["https://nginx.org/en/docs/http/ngx_http_proxy_module.html","https://nginx.org/en/docs/http/ngx_http_upstream_module.html"],
+        119: ["https://docs.docker.com/engine/network/drivers/bridge/"],
+        120: ["https://docs.docker.com/engine/storage/volumes/"],
         112: ["https://git-scm.com/docs/git-reflog", "https://git-scm.com/docs/git-restore"],
         113: ["https://git-scm.com/docs/git-cherry-pick", "https://git-scm.com/docs/git-rebase"],
         114: ["https://git-scm.com/docs/git-bisect"],
