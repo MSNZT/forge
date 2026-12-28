@@ -4,8 +4,38 @@ import asyncio
 import os
 import time
 
+import aiohttp
+from live.dashboard import Dashboard
 from course import tasks
 from runtime import Lab, LabError
+
+
+async def check_viewer(container):
+    """Check the same read path the Grafana tab uses, with no browser credentials."""
+    viewer=Dashboard()
+    try:
+        await viewer.open(container,True)
+        origin="http://"+viewer.host
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=35)) as remote:
+            async with remote.get(viewer.url) as result:
+                if result.status!=200 or "grafana" not in (await result.text()).lower():
+                    raise RuntimeError("Не открылась страница Grafana")
+            async with remote.get(origin+"/api/dashboards/uid/forge-live") as result:
+                result.raise_for_status()
+                doc=(await result.json())["dashboard"]
+                assert len(doc["panels"])==12, "Проверь панели Checkout"
+            async with remote.post(origin+"/api/ds/query",headers={"Origin":origin},json={
+                "from":str(int(time.time()*1000)-60000),"to":str(int(time.time()*1000)),
+                "queries":[{"refId":"A","datasource":{"uid":"forge-prom","type":"prometheus"},
+                            "expr":'up{job="checkout"}',"instant":True,"range":False,"intervalMs":1000,
+                            "maxDataPoints":100}]}) as result:
+                result.raise_for_status()
+                response=(await result.json())["results"]["A"]
+                assert response.get("frames") and not response.get("error"),response.get("error","Нет данных Grafana")
+            async with remote.post(origin+"/api/dashboards/db",headers={"Origin":origin},json={}) as result:
+                assert result.status==403,"Через вкладку разрешён только просмотр"
+    finally:
+        await viewer.close()
 
 
 async def report(lab, started):
@@ -89,6 +119,9 @@ async def main():
         failure = None
         try:
             await lab.start(t)
+            if uid=="143-dashboard":
+                lab.stage="Проверка просмотра Grafana"
+                await check_viewer(lab.name)
             lab.stage = "Проверка начального состояния"
             if (await lab.check(t))[0]:
                 raise ValueError("зачёт до решения")
@@ -112,7 +145,7 @@ async def main():
                 ok, detail = await lab.check(t)
                 if not ok:
                     raise ValueError("Повторная проверка: " + detail)
-        except (LabError, ValueError, OSError) as exc:
+        except (LabError, ValueError, OSError, AssertionError, RuntimeError, aiohttp.ClientError, KeyError) as exc:
             failure = str(exc)
             errors.append(uid)
         finally:

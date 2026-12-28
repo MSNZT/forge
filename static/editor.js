@@ -23,10 +23,13 @@
     sql:"SELECT FROM AS WHERE AND OR NOT IN IS NULL DISTINCT GROUP BY ORDER ASC DESC LIMIT OFFSET JOIN LEFT INNER ON HAVING COUNT SUM AVG MIN MAX COALESCE CASE WHEN THEN ELSE END CREATE TABLE PRIMARY KEY FOREIGN REFERENCES UNIQUE CHECK INSERT INTO VALUES UPDATE SET DELETE RETURNING WITH EXISTS FILTER PARTITION OVER EXPLAIN ANALYZE BUFFERS FORMAT JSON VACUUM BEGIN COMMIT ROLLBACK RELEASE SAVEPOINT TRANSACTION ISOLATION LEVEL REPEATABLE READ LOCK NOWAIT SHARE INDEX INCLUDE pg_blocking_pids pg_stat_activity pg_current_wal_flush_lsn pg_wal_lsn_diff",
     py:"import from def class return if elif else for in while break continue is and or not None True False try except finally raise assert async await with as pass len range enumerate str int dict list print isinstance",
     conf:"http server listen upstream location root try_files return proxy_pass proxy_set_header proxy_next_upstream proxy_next_upstream_tries proxy_read_timeout add_header always timeout error http_503",
+    prom:"rate sum by histogram_quantile increase avg max min count le route code json status service checkout checkout_requests_total checkout_duration_seconds_bucket checkout_inflight checkout_outbox_pending checkout_projected_total checkout_reads_total",
+    json:"true false null datasource uid type expr unit panels targets refId",
+    js:"import export const default function from if return sleep check http get post options thresholds duration vus",
     sh:"if then else fi for do done case esac while exit echo printf test set export grep awk sed sort curl cat"
   };
   const keywords = Object.fromEntries(Object.entries(dictionaries).map(([k,v])=>[k,new Set(v.split(" "))]));
-  const comments = {go:"//",sql:"--",py:"#",sh:"#",conf:"#" };
+  const comments = {prom:"#",json:"//",js:"//",go:"//",sql:"--",py:"#",sh:"#",conf:"#" };
   let language="go", cached=null, rows=[], active=0, prefix="";
   const piece = /\/\*[\s\S]*?(?:\*\/|$)|`[^`]*`?|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|[a-zA-Z_]\w*|\d+(?:\.\d+)?|:=|==|!=|<=|>=|<-|&&|\|\||[+*/%=<>!-]|\s+|./gu;
   function colorize(value) {
@@ -66,7 +69,7 @@
     const before=input.value.slice(0,input.selectionStart);
     const line=before.split("\n").length;
     const column=before.length-before.lastIndexOf("\n");
-    help.textContent=(language==="go"?"Go":language==="conf"?"Nginx":language.toUpperCase())+"  ·  Стр. "+line+", ст. "+column+"   ·   Ctrl + пробел — подсказки";
+    help.textContent=(language==="prom"?(item?.id==="144-missing"?"LogQL":"PromQL"):language==="go"?"Go":language==="conf"?"Nginx":language.toUpperCase())+"  ·  Стр. "+line+", ст. "+column+"   ·   Ctrl + пробел — подсказки";
     return line;
   }
   function close() {

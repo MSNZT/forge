@@ -1134,3 +1134,8 @@ body:not(.portal) .tabs button,body:not(.portal) footer button { padding:8px 13p
   .program .blockActions {grid-column:1/-1}
   .program .lessonLink {min-width:0;white-space:normal;overflow-wrap:anywhere}
 }
+
+.console .bar #grafana {flex:none;color:#ffd2a3;text-decoration:none;padding:7px 10px;border-radius:8px;font-size:13px;font-weight:650}
+.console .bar #grafana:not([hidden]):hover {background:#62402f;color:white}
+.console .bar:has(#grafana:not([hidden])) #clear {display:none}
+.console .bar:has(#grafana:not([hidden])) #status {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}

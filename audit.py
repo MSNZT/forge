@@ -34,6 +34,28 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all(all(c.values()) for c in spec["coaching"].values()))
         self.assertCountEqual([t["id"] for m in modules for t in m["items"]], list(tasks))
 
+    def test_checkout_project(self):
+        from live import root,services
+        checkout=[m for m in modules if m.get("capstone")]
+        self.assertEqual([int(m["id"]) for m in checkout],list(range(141,146)))
+        assets=root/"capstone"
+        compile((assets/"lab.py").read_text(),"lab.py","exec")
+        for key in ("signals","loki","alerts"):
+            self.assertTrue((root/services[key].config).is_file())
+        self.assertTrue((root/"workshop-rules.yml").is_file())
+        for m in checkout:
+            self.assertEqual(len(m["items"]),2)
+            for item in m["items"]:
+                with self.subTest(task=item["id"]):
+                    t=tasks[item["id"]]
+                    self.assertTrue(t["sdk"])
+                    self.assertEqual(set(t["services"]),{"kafka","grafana","signals","loki","alerts","jaeger","k6"})
+                    self.assertIn("initdb -D /tmp/forgepg",t["setup"])
+                    self.assertIn("redis-server",t["setup"])
+                    if "<<'GRADE'" in t["check"]:
+                        body=t["check"].split("<<'GRADE'\n",1)[1].rsplit("\nGRADE",1)[0]
+                        compile(body,item["id"],"exec")
+
     def test_postgres_workshop(self):
         lessons = [m for m in modules if m.get("pgLab")]
         self.assertEqual({int(m["id"]) for m in lessons}, set(range(134, 141)))

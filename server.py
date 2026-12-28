@@ -18,6 +18,7 @@ from pathlib import Path
 from aiohttp import WSMsgType, web
 
 from course import modules, tasks
+from live.dashboard import Dashboard
 from roadmap import stages
 from runtime import Lab, LabError, docker
 from school import school
@@ -25,6 +26,7 @@ from school import school
 ROOT = Path(__file__).parent.resolve()
 HOST = "127.0.0.1:7840"
 TOKEN = secrets.token_urlsafe(32)
+viewer = Dashboard()
 lab = Lab(False)
 lab.allow_kind = False
 db = sqlite3.connect(ROOT / "progress.sqlite")
@@ -101,6 +103,7 @@ async def data(req):
 
 
 async def disconnect():
+    await viewer.close()
     await a.gather(*(ws.close() for ws in tuple(clients)), return_exceptions=True)
 
 
@@ -234,6 +237,12 @@ async def action(req):
                 lab.allow_engine = bool(t["engine"])
                 lab.allow_kind = bool(t.get("kind"))
                 await lab.start(t)
+                if "grafana" in t.get("services", []):
+                    try:
+                        await viewer.open(lab.name, "signals" in t["services"])
+                    except BaseException:
+                        await lab.stop()
+                        raise
             finally:
                 lab.allow_engine = lab.allow_kind = False
                 lab.stage = ""
@@ -244,6 +253,7 @@ async def action(req):
         return web.json_response(
             {
                 "run": lab.name,
+                "dashboard": viewer.url,
                 "revision": revision(initial) if initial is not None else "",
             }
         )

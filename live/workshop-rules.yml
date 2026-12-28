@@ -1,0 +1,16 @@
+groups:
+  - name: orders
+    rules:
+      - alert: CheckoutErrors
+        expr: |
+          (sum(rate(checkout_requests_total{code=~"5.."}[10s]))
+            / sum(rate(checkout_requests_total[10s])) > 0.20)
+          and sum(increase(checkout_requests_total[10s])) >= 5
+        for: 3s
+        labels: {severity: page, service: checkout}
+        annotations:
+          summary: "Доля ошибок заказов выше 20%"
+      - alert: CheckoutDown
+        expr: up{job="checkout"} == 0
+        for: 30s
+        labels: {severity: page, service: checkout}

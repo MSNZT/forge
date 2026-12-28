@@ -122,7 +122,9 @@ function enrich(r, mode) {
         element("b", item.stack),
         element(
           "small",
-          item.kind
+          m.capstone
+            ? "После запуска открой Grafana в панели терминала. Сводка в терминале — ./inspect"
+            : item.kind
             ? "Отдельный кластер kind"
             : item.services?.includes("k6")
               ? "k6 и Go API внутри лаборатории"
@@ -141,7 +143,7 @@ function enrich(r, mode) {
           "filetip",
         ),
       );
-    if (item.go) {
+    if (item.go || item.id==='142-observe') {
       const signature = item.starter
         .split("\n")
         .filter((line) => line.startsWith("func "))
@@ -344,7 +346,7 @@ function setup(kind) {
   show(
     kind,
     duty
-      ? "Сбои HTTP-сервиса, витрины магазина и очередей сообщений. Смена начинается с первого оповещения. Найди причину, восстанови сервис и запиши разбор. Следующее оповещение приходит по кнопке «Далее»."
+      ? "Сбои HTTP-сервиса, витрины, очередей сообщений и Checkout. Смена начинается с первого оповещения. Найди причину, восстанови сервис и запиши разбор. Следующее оповещение приходит по кнопке «Далее»."
       : "Серия без повторов с секундомером и отдельными черновиками. Успешные проверки идут в общий прогресс. Переходи дальше или вернись к пропущенным через итоги.",
   );
   if (session) {
@@ -393,6 +395,7 @@ function setup(kind) {
     ["61", "HTTP и Linux"],
     ["100", "Витрина · PostgreSQL и Redis"],
     ["74", "Kafka и RabbitMQ"],
+    ["145","Checkout · тревога 503"],
   ]);
   if (duty) field("Смена", dutyArea);
   field("Размер серии", size);
@@ -403,12 +406,12 @@ function setup(kind) {
     return state.modules
       .filter((m) =>
         duty
-          ? ["61", "74", "100"].includes(m.id) &&
+          ? ["61", "74", "100", "145"].includes(m.id) &&
             (dutyArea.value === "both" || dutyArea.value === m.id)
           : (!m.engine || state.engine) &&
             (!m.kind || state.kind) &&
             ({
-              go: m.go || m.id==="88",
+              go: m.go || m.id==="88" || m.id==="142",
               live: m.items.some((t) => t.services),
               here: m === moduleNow,
               alg: trackFor(m)?.key === "algo",
@@ -420,6 +423,7 @@ function setup(kind) {
               m.id === topic.value),
       )
       .flatMap((m) => m.items)
+      .filter(t=>(!duty || t.id!=="145-load") && (duty || topic.value!=="go" || t.id!=="142-rate"))
       .filter(
         (t) =>
           pool.value === "all" ||
@@ -552,6 +556,9 @@ const probes = {
     "127.0.0.1:9092 · Kafka API\nВ кодовых задачах — go test -v. В дежурстве — ./inspect",
   rabbit:
     "127.0.0.1:5672 · AMQP\ncurl -su guest:guest http://127.0.0.1:15672/api/queues | jq '.[ ] | {name, messages_ready, messages_unacknowledged}'",
+  signals: "curl -s http://127.0.0.1:9090/api/v1/alerts | jq .",
+  alerts: "curl -s http://127.0.0.1:9193/api/v2/alerts | jq .",
+  loki: "curl -s http://127.0.0.1:3100/loki/api/v1/labels | jq .",
   prom: "curl -s http://127.0.0.1:8088/metrics\ncurl -sG http://127.0.0.1:9090/api/v1/query --data-urlencode 'query=up' | jq .",
   grafana: "curl -su admin:localforge http://127.0.0.1:3000/api/search | jq .",
   k6: "/tmp/k6 run --no-usage-report load.js\ntail access.log",
@@ -597,7 +604,8 @@ async function inspectLab() {
           "Исполняемый файл k6 взят из образа grafana/k6 и работает внутри основного контейнера.",
         ),
       );
-    let cmds = (item.services || []).map((k) => probes[k]);
+    let cmds = moduleNow.capstone ? ["./inspect", "curl -s http://127.0.0.1:8088/metrics | grep ^checkout_",probes.signals,probes.alerts,probes.loki] :
+      (item.services || []).map((k) => probes[k]);
     if (moduleNow.env === "pg" || moduleNow.env === "both")
       cmds.push("pg_isready");
     if (item.kind) cmds.push("kubectl get deploy,rs,pods,svc");

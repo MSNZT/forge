@@ -88,6 +88,7 @@ customElements.define("forge-flow",class extends HTMLElement {
   }
 });
 function lessonExperiment(m){
+  if(m.capstone)return checkoutExperiment(m.id);
   if(m.pgLab)return postgresExperiment(m.id);
   if(m.trace){
     const player=E("forge-trace");

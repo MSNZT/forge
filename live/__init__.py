@@ -77,6 +77,24 @@ services = {
             "--storage.tsdb.retention.time=1h",
         ),
     ),
+    "signals": Service(
+        "Prometheus · правила", "prom/prometheus:v3.5.0", "http://127.0.0.1:9090/-/ready",
+        448, config="workshop-prom.yml",command=(
+            "--config.file=/tmp/workshop-prom.yml","--storage.tsdb.path=/prometheus",
+            "--storage.tsdb.retention.time=1h",
+        ),
+    ),
+    "alerts": Service(
+        "Alertmanager", "prom/alertmanager:v0.28.1", "http://127.0.0.1:9193/-/ready",
+        192, config="alertmanager.yml",command=(
+            "--config.file=/tmp/alertmanager.yml","--storage.path=/alertmanager",
+            "--cluster.listen-address=","--web.listen-address=127.0.0.1:9193",
+        ),
+    ),
+    "loki": Service(
+        "Loki", "grafana/loki:3.5.3", "http://127.0.0.1:3100/ready",
+        600, config="loki.yml",command=("-config.file=/tmp/loki.yml",),
+    ),
     "grafana": Service(
         "Grafana",
         "grafana/grafana:11.6.1",
@@ -86,6 +104,10 @@ services = {
             "GF_ANALYTICS_REPORTING_ENABLED=false",
             "GF_ANALYTICS_CHECK_FOR_UPDATES=false",
             "GF_SECURITY_ADMIN_PASSWORD=localforge",
+            "GF_AUTH_ANONYMOUS_ENABLED=true",
+            "GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer",
+            "GF_AUTH_DISABLE_LOGIN_FORM=true",
+            "GF_LIVE_MAX_CONNECTIONS=0",
             "GF_PLUGINS_PREINSTALL_DISABLED=true",
         ),
     ),
@@ -98,7 +120,9 @@ services = {
     ),
     "k6": Service("k6", "grafana/k6:1.2.3", "binary", 256),
 }
+project_services = ["kafka", "loki", "jaeger", "alerts", "signals", "grafana", "k6"]
 profiles = {
+    **{str(i):project_services for i in range(141,146)},
     "64": ["kafka"],
     "65": ["rabbit"],
     "66": ["kafka"],
@@ -139,6 +163,8 @@ def attach(modules, tasks):
                 [services[n].title for n in use]
                 + (["PostgreSQL"] if m["id"] == "66" else [])
             )
+            if m.get("capstone"):
+                t["stack"]="Go · Nginx · PostgreSQL · Redis · Kafka · Prometheus · Alertmanager · Grafana · Loki · Jaeger · k6"
             data = tasks[t["id"]]
             data.update(services=use, stack=t["stack"], sdk=True)
             if data.get("go"):

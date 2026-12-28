@@ -1,0 +1,11 @@
+route:
+  receiver: local
+  group_by: [alertname, service]
+  group_wait: 1s
+  group_interval: 2s
+  repeat_interval: 5m
+receivers:
+  - name: local
+    webhook_configs:
+      - url: http://127.0.0.1:8098/notify
+        send_resolved: true

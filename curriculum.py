@@ -149,6 +149,7 @@ requirements = [
     "79", "35", "79 121", "34 123", "36", "36 125", "124", "127 37", "83 35",
     "47 50", "42", "49", "47 50 51",
     "22", "134", "94", "94 136", "21 94", "138", "99 139",
+    "32 64 98 97", "141 57 67", "142", "143 71", "144 68",
 ]
 routes = [(name, ids, goal) for _, name, _, goal, ids in tracks]
 
@@ -156,6 +157,11 @@ def apply(modules, tasks):
     by = {int(m["id"]): m for m in modules}
     assert sorted(i for _, ids, _ in routes for i in ids) == sorted(by)
     extra = {
+        141: ["https://kafka.apache.org/39/documentation/","https://redis.io/docs/latest/commands/set/"],
+        142: ["https://prometheus.io/docs/concepts/metric_types/","https://prometheus.io/docs/prometheus/latest/querying/functions/"],
+        143: ["https://prometheus.io/docs/practices/histograms/","https://grafana.com/docs/grafana/latest/dashboards/"],
+        144: ["https://grafana.com/docs/loki/latest/query/","https://opentelemetry.io/docs/concepts/signals/traces/"],
+        145: ["https://prometheus.io/docs/prometheus/latest/configuration/alerting_rules/","https://prometheus.io/docs/alerting/latest/configuration/","https://grafana.com/docs/k6/latest/using-k6/thresholds/"],
         134: ["https://www.postgresql.org/docs/15/indexes-multicolumn.html", "https://www.postgresql.org/docs/15/indexes-index-only-scans.html", "https://www.postgresql.org/docs/15/indexes-partial.html"],
         135: ["https://www.postgresql.org/docs/15/using-explain.html", "https://www.postgresql.org/docs/15/sql-analyze.html"],
         136: ["https://www.postgresql.org/docs/15/transaction-iso.html", "https://www.postgresql.org/docs/15/routine-vacuuming.html", "https://www.postgresql.org/docs/15/ddl-system-columns.html"],

@@ -157,6 +157,8 @@ class Lab:
             await docker(
                 "cp", "-a", "-", name + ":/opt/keycloak/", payload=live.realm_archive()
             )
+        if key == "signals":
+            await docker("cp", str(live.root / "workshop-rules.yml"), name + ":/tmp/workshop-rules.yml")
         if spec.config:
             await docker(
                 "cp", str(live.root / spec.config), name + ":/tmp/" + spec.config

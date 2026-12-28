@@ -104,6 +104,18 @@ window.addEventListener("load", async () => {
             results[m.id][variant],"Результат схемы "+m.id);
         }
       }
+      if (m.capstone) {
+        const player=$("#read forge-trace");
+        const slider=player.querySelector("input");
+        expect($("#grafana").hidden && !$("#grafana").hasAttribute("href"),"Ссылка до запуска");
+        for(let i=0;i<=+slider.max;i++){
+          slider.value=i;
+          slider.dispatchEvent(new Event("input"));
+          expect(player.querySelector("svg title")?.textContent.length>10,"Схема Checkout "+m.id);
+        }
+        const result={141:"booked",142:"+20",143:"100%",144:"74 мс",145:"resolved"};
+        expect(player.querySelector(".traceCells div:last-child b").textContent===result[m.id],"Итог Checkout "+m.id);
+      }
       if (m.trace) {
         const player = $("#read forge-trace");
         if(m.id==="127") expect(player.querySelectorAll("svg rect").length===6,"Корень и пять объектов");

@@ -58,6 +58,7 @@ let state,
   expanded,
   ws,
   run,
+  dashboard = null,
   fileRevision = "",
   busy = false;
 let term = new Terminal({
@@ -372,6 +373,10 @@ function update() {
           ? " · При первом запуске образы загружаются автоматически."
           : "");
   $("#overview").disabled = busy || !run;
+  const link=$("#grafana");
+  link.hidden=!(run && dashboard?.run===run && item.services?.includes("grafana"));
+  if(link.hidden)link.removeAttribute("href");
+  else link.href=dashboard.url;
   document.body.classList.toggle("preview", state.reading);
   $(".console").classList.toggle("idle", !live && !run);
   if (state.reading) {
@@ -636,6 +641,7 @@ async function action(op) {
       old?.close();
       const fresh = data.run !== run;
       run = data.run;
+      dashboard = data.dashboard ? {run,url:data.dashboard} : null;
       if (run) {
         if (item.file && fresh) fileRevision = data.revision;
         if (item.file && !fresh && draftStore.getItem(codeKey()) === null) {
