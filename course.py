@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import backend
+from backend.spec import publish
 import linux_assessments
 import git_assessments
 
@@ -53,9 +54,10 @@ for path in sorted(Path(__file__).with_name("lessons").glob("*.txt")):
             "engine": module["engine"],
         }
         tasks[uid] = task
-        module["items"].append(
-            {k: v for k, v in task.items() if k not in ("setup", "check")}
-        )
+        public = {k: v for k, v in task.items() if k not in ("setup", "check")}
+        publish(module, public, slug)
+        if "assessmentOnly" in public:
+            task["assessmentOnly"] = public["assessmentOnly"]
 modules.extend(backend.modules)
 tasks.update(backend.tasks)
 import track, curriculum, live

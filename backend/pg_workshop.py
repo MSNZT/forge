@@ -101,11 +101,6 @@ sql("partial","Только открытые отправления",
 def sql_variant(phase, title, goal, answer, checks):
     """Reuse the PostgreSQL sandbox without publishing a practice answer."""
     sql(phase, title, goal, "Работай в answer.sql.", "Сверь результат с условием.", answer, checks)
-    lesson = modules[-1]
-    item = lesson["items"].pop()
-    tasks[item["id"]]["assessmentOnly"] = phase
-    public = {key: item[key] for key in ("id","title","goal","file","starter","backend","engine")}
-    lesson.setdefault("assessments", []).append(dict(public, assessmentOnly=phase))
 
 
 sql_variant("entry", "Выгрузка за день",

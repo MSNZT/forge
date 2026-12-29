@@ -139,7 +139,7 @@ def attach(modules, tasks):
     for m in modules:
         if m["id"] == "73":
             m["go"] = True
-            for t in m["items"]:
+            for t in m["items"] + m.get("assessments", []):
                 for d in (t, tasks[t["id"]]):
                     d.update(sdk=True, stack="Go · тесты с подменами")
         if m["id"] == "72":

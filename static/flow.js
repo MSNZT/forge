@@ -2,6 +2,36 @@
 
 // Models are intentionally deterministic. The adjacent terminal uses real processes.
 const serviceModels={
+  10:{
+    title:"Что попадёт в jq после curl?",
+    controls:["Добавить заголовки через -i","Сервер вернул 404 и HTML","Применить --fail"],
+    labels:["HTTP","Вход jq","Код curl"],
+    run([headers,missing,fail]){
+      const reject=missing&&fail;
+      return [[missing?404:200,headers?"HTTP/…":reject?"Пусто":missing?"HTML":"JSON",reject?22:0],
+        headers||missing?1:-1,headers?"Сначала идёт строка статуса HTTP. jq ожидает JSON с первого значения. Отдели заголовки от тела опцией -D.":reject?"Опция --fail не передала тело ошибки в канал. Если последний процесс завершится успешно, без pipefail можно пропустить ошибку curl.":missing?"Сервер вернул страницу ошибки. Для curl обмен окончен успешно, но jq получит HTML.":"В поток идёт только тело ответа. Теперь можно прочитать нужное поле и проверить значение."];
+    }
+  },
+  38:{
+    title:"Что клиент увидит при ошибке в обработчике?",
+    controls:["Сначала записать часть тела","Заранее задать X-Version: v2"],
+    labels:["Первый вызов","X-Version","Код у клиента"],
+    run([started,header]){
+      return [[started?"Write":"WriteHeader",header?"v2":"Нет",started?"200":"503"],started?2:-1,
+        (started?"Первый Write уже зафиксировал 200. Поздний WriteHeader(503) не изменит ответ. ":"Ошибка обнаружена до записи тела. Можно отправить статус 503. ")+
+        (header?"Версия v2 войдёт в первый набор заголовков.":"Если добавить X-Version после записи статуса, клиент не увидит этот заголовок.")];
+    }
+  },
+  73:{
+    title:"Отличит ли тест вес ≤ 10 от веса < 10?",
+    controls:["Проверить 9 кг","Проверить 10 кг","Проверить 11 кг"],
+    labels:["Верный код","Подмена","Итог"],
+    run([low,equal,high]){
+      const outcomes=ok=>[low&&"да",equal&&ok,high&&"нет"].filter(Boolean).join(" · ")||"—";
+      return [[outcomes("да"),outcomes("нет"),equal?"Обнаружена":"Пропущена"],equal?-1:2,
+        !low&&!equal&&!high?"Пока нет ни одного случая. Добавь входы, на которых хочешь проверить программу.":equal?"На границе исправная функция принимает посылку, а подмена отклоняет. Проверка ожидаемого ответа выявит ошибку.":"На выбранных значениях обе функции отвечают одинаково. Зелёный тест не заметит эту подмену."];
+    }
+  },
   80:{
     title:"Что останется после слияния?",
     controls:["Взять таймаут 5 с из main","Включить кеш из feature"],
@@ -264,4 +294,50 @@ function lessonExperiment(m){
     return flow;
   }
   return m.section==="Git"?gitDemo(m.id):rentalDemo(m.id);
+}
+
+// A fixed prefix location, without regexes, rewrites or variables in proxy_pass.
+function routeExperiment() {
+  const box=E("section","","rentalDemo uriLab");
+  const controls=E("div","","uriChoices");
+  const output=E("output");
+  const result=E("samp");
+  const rule=E("samp");
+  const path=E("select");
+  const uri=E("select");
+  const addSelect=(name,select,choices)=>{
+    const label=E("label",name);
+    for(const [text,value] of choices)select.add(new Option(text,value));
+    select.onchange=paint;
+    label.append(select);
+    controls.append(label);
+  };
+  addSelect("Запрос клиента",path,[
+    ["/shop/tea?size=2","/shop/tea?size=2"],
+    ["/shop/cart/7","/shop/cart/7"],
+    ["/shops/tea","/shops/tea"]
+  ]);
+  addSelect("Путь в proxy_pass",uri,[
+    ["Без пути",""],["/","/"],["/inventory/","/inventory/"],["/inventory","/inventory"]
+  ]);
+  function paint() {
+    const p=path.value, prefix="/shop/", target=uri.value;
+    rule.textContent="location /shop/ {\n    proxy_pass http://catalog"+target+";\n}";
+    const hit=p.startsWith(prefix);
+    const route=!target?p:target+p.slice(prefix.length);
+    result.replaceChildren();
+    if(hit){
+      const size=target?target.length:prefix.length;
+      result.append(E("b",route.slice(0,size)),document.createTextNode(route.slice(size)));
+    }else result.textContent="Запрос не передан";
+    output.textContent=!hit?"Путь начинается с /shops/. Правило /shop/ его не выберет. В модели других правил нет.":
+      !target?"После имени сервера нет пути. В приложение уходит весь исходный адрес после имени хоста.":
+      !target.endsWith("/")?"После inventory нет слеша. Nginx соединит части буквально. Проверь название маршрута приложения.":
+      "Подсвеченная часть заменила /shop/. Остаток пути и параметры сохранились.";
+  }
+  output.setAttribute("aria-live","polite");
+  box.append(E("small","МОДЕЛЬ NGINX"),E("h3","Какой адрес получит приложение?"),
+    controls,rule,E("small","ПУТЬ У ПРИЛОЖЕНИЯ"),result,output);
+  paint();
+  return box;
 }

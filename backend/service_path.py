@@ -175,16 +175,17 @@ chapter(117,"Сервер ответил 200, но файл оборвался",
      "Заголовок Content-Length  ·  36 байт\nПолучено                  ·  16 байт",
      "Заголовки идут раньше тела. Получение успешного статуса не гарантирует, что оставшиеся байты дойдут."),
     ("Какой результат следует проверить после завершения curl?", "Код выхода программы", "Только первую строку заголовков", "При преждевременном закрытии соединения curl может обнаружить недостающие байты по Content-Length."),
-    ("""curl -sS -o body -w '%{http_code}' http://127.0.0.1:9000/broken
+    (r"""curl -sS -D response.headers -o body -w '%{http_code}\n' http://127.0.0.1:9000/broken
 echo "$?"
+grep -i '^Content-Length:' response.headers
 wc -c < body""",
-     "Первое число — HTTP-статус. Вторая команда печатает код процесса. Опция -w сама не добавляет перевод строки, поэтому в терминале числа могут стоять вплотную. Для наглядности добавь в формат после скобки обратную косую черту и n."),
+     "Сначала увидишь HTTP 200 и сообщение curl об обрыве. Код процесса равен 18. Сравни размер, который сервер обещал в заголовке, с числом байтов на диске. Файл меньше обещанного на 20 байт."),
     [
     ("До запроса","Имя вроде api.test сначала нужно преобразовать в адрес. Для лаборатории используем числовой адрес 127.0.0.1 внутри контейнера. Выбор порта определяет, к какому слушающему сокету подключится клиент. Посмотри ss -ltn. На порту 9000 есть HTTP-сервер, на 9001 никто не слушает. В последнем случае не будет даже HTTP-заголовков."),
     ("Четыре наблюдения","Открой по очереди /ready, /busy и /broken на порту 9000, затем /ready на 9001. Вариант -sS выключает шкалу прогресса и оставляет ошибки. Ключ -o записывает тело отдельно, а -w выводит выбранную характеристику передачи. Для закрытого порта curl напечатает 000 вместо HTTP-кода. Так он обозначает отсутствие полученного статуса."),
     ("Что означает 503","Сервис временно недоступен. Такой ответ можно полностью и успешно передать по сети. Обычный curl в этом случае завершится с нулём. Опция --fail меняет поведение для HTTP-ошибок. В решении, где нужно различать разные статусы, удобнее сохранить сам код и отдельно разобрать его."),
     ("Что означает 200","На /broken заголовок обещает на двадцать байтов больше, чем приложение отправляет. При закрытии соединения curl возвращает ошибку неполной передачи. Ключ --fail сам по себе не проверяет бизнес-смысл содержимого. Если сервер честно указал длину неполной выгрузки, придётся дополнительно сверять ожидаемое количество записей или другие признаки полноты."),
-    ("Проверка из Bash","Сохрани статус в переменную командой status=$(curl -sS --max-time 2 -o /dev/null -w '%{http_code}' \"$1\"). Сразу забери код выхода через rc=$?. Сначала разберись с ненулевым rc, затем сравни status с 200. Не ставь перед этим безусловный set -e — он может завершить скрипт до обработки ошибки.")
+    ("Что включить в проверку перед выпуском","Получатель прайса ждёт JSON с номером версии. Прокси может вернуть страницу обслуживания с кодом 200. Даже при совпадении длины тела с Content-Length проверь, что ответ разбирается как JSON и содержит обязательное поле. На стенде в этом уроке проверяется только передача и статус, а содержимое ответов — обычный текст.")
     ],
     ("Может ли ошибка клиента сопровождаться HTTP 200?", "Да. В нашем опыте сервер успел передать успешный статус, а потом оборвал передачу тела."),
     ("Кто вернул 503?","Клиент получил полный ответ со статусом 503. Можно ли заключить, что приложение обработало запрос?", "Ответить мог промежуточный прокси. Сопоставь журнал прокси с журналом приложения по идентификатору запроса."),
@@ -218,6 +219,45 @@ probe("decide","Проверка перед выпуском",
 if [[ "$status" != 200 ]]; then echo http; exit 1; fi
 echo ready""",
     ["9000 ready?x=3 0 ready","9000 missing 1 http","9000 busy 1 http","9000 broken 2 transfer","9001 ready 2 transfer"])
+
+probe("entry", "Можно ли повторить загрузку",
+    "Вызов bash pipeline.sh URL печатает ok при полной передаче с HTTP 200, absent при полной передаче с HTTP 404 и retry при 503, обрыве или отсутствии соединения. Во всех случаях завершается с кодом 0. Не печатай тело.",
+    "Проверь и передачу, и статус.", "Сначала выясни, получено ли тело целиком.",
+    """code=$(curl -sS --max-time 2 -o /dev/null -w '%{http_code}' "$1") || { echo retry; exit 0; }
+case "$code" in
+  200) echo ok ;;
+  404) echo absent ;;
+  *) echo retry ;;
+esac""",
+    ["9000 missing 0 absent","9000 ready?x=3 0 ok","9000 busy 0 retry","9000 broken 0 retry","9001 ready 0 retry"])
+
+task("exam", "Загрузить новый прайс без потери старого",
+     "Вызов bash pipeline.sh URL ФАЙЛ заменяет ФАЙЛ полным телом HTTP 200 и возвращает 0. При обрыве, недоступном порте или другом статусе верни ненулевой код. В этих случаях прежний файл должен остаться целым, а отсутствующий не должен появиться. Не оставляй временных файлов рядом с результатом. Путь может содержать пробелы.",
+     "Сначала проверь загруженный ответ.", "Раздели загрузку и замену.",
+     """out=$2
+tmp=$(mktemp "$out.XXXXXX") || exit 1
+trap 'rm -f "$tmp"' EXIT
+code=$(curl -sS --max-time 2 -o "$tmp" -w '%{http_code}' "$1") || exit 1
+test "$code" = 200 || exit 1
+mv -- "$tmp" "$out" """,
+     r"""set -eu
+d=$(mktemp -d)
+trap 'rm -rf "$d"' EXIT
+out="$d/price list"
+for url in 9000/broken 9000/busy 9000/missing 9001/ready; do
+  rm -f "$out"
+  if bash pipeline.sh "http://127.0.0.1:$url" "$out"; then echo "Сбой принят за успех при $url"; exit 1; fi
+  test ! -e "$out" || { echo 'Появился неполный файл'; exit 1; }
+  echo stable > "$out"
+  if bash pipeline.sh "http://127.0.0.1:$url" "$out"; then exit 1; fi
+  echo stable | cmp - "$out"
+done
+for path in 'prices?city=1&day=2' 'report/v2'; do
+  bash pipeline.sh "http://127.0.0.1:9000/$path" "$out"
+  echo "primary /$path" | cmp - "$out"
+done
+test "$(find "$d" -mindepth 1 | wc -l)" = 1 || { echo 'Рядом остались временные файлы'; exit 1; }""", **script)
+
 
 pool=conf.replace("    server {","""    upstream catalog {
         server 127.0.0.1:9000 max_fails=0;
@@ -294,6 +334,63 @@ try:
     assert re.split(r',\\s*',r.headers['X-Attempts'])==['503','200']
 finally:
     flag.unlink(missing_ok=True)""")
+
+proxy("entry","Назвать ответившую копию",
+    "В routes.conf проксируй /read/ в catalog без префикса /read, с сохранением параметров. В ответ добавь X-Source со значением заголовка X-Worker приложения, включая ответы 404 и 503. В этой задаче запрещены повторные попытки. Вне /read/ оставь 404, путь /read без слеша не проверяется.",
+    "Нужна информация от ответившей копии.", "Проверь значение заголовка при ошибке.",
+    """location /read/ {
+    proxy_pass http://catalog/;
+    proxy_next_upstream off;
+    add_header X-Source $upstream_http_x_worker always;
+}""",
+    """from pathlib import Path
+flag=Path('/tmp/outage')
+try:
+    for suffix,status in [('book?lang=ru',200),('missing',404)]:
+        r=c.get('/read/'+suffix)
+        assert r.status_code==status and r.text.strip()=='primary /'+suffix, 'Проверь путь и статус'
+        assert r.headers.get('X-Source')=='primary', 'Нет имени копии'
+    flag.touch()
+    r=c.get('/read/book')
+    assert r.status_code==503 and r.headers.get('X-Source')=='primary', 'Нужен исходный отказ основной копии'
+finally:
+    flag.unlink(missing_ok=True)
+assert c.get('/other').status_code==404""")
+
+proxy("exam","Разные правила для витрины и диагностики",
+    "Настрой в routes.conf два префикса через catalog. Убирай /view и /diag из путей /view/… и /diag/…, сохраняя параметры. При 503 разреши для /view/ вторую попытку на резерве. Для /diag/ всегда возвращай исходный ответ основной копии. При 404 повторять нельзя. Для обоих префиксов добавь X-History со статусами всех попыток даже при ошибке. Остальные пути оставь без проксирования.",
+    "Проверь поведение обоих путей при одной аварии.", "Одинаковый upstream не требует одинаковой политики.",
+    """location /view/ {
+    proxy_pass http://catalog/;
+    proxy_next_upstream error timeout http_503;
+    proxy_next_upstream_tries 2;
+    add_header X-History $upstream_status always;
+}
+location /diag/ {
+    proxy_pass http://catalog/;
+    proxy_next_upstream off;
+    add_header X-History $upstream_status always;
+}""",
+    """from pathlib import Path
+flag=Path('/tmp/outage')
+def verify(prefix,path,worker,codes):
+    r=c.get(prefix+path)
+    assert r.status_code==codes[-1], (prefix,path,r.status_code)
+    assert r.text.strip()==worker+' '+path, 'Проверь копию и путь'
+    assert r.headers.get('X-History','').replace(' ','')==','.join(map(str,codes)), 'Проверь историю попыток'
+try:
+    for prefix in ['/view','/diag']:
+        verify(prefix,'/item?n=7','primary',[200])
+        verify(prefix,'/missing','primary',[404])
+    flag.touch()
+    verify('/diag','/item?a=2&b=3','primary',[503])
+    verify('/view','/item?a=2&b=3','backup',[503,200])
+    verify('/view','/busy','backup',[503,503])
+finally:
+    flag.unlink(missing_ok=True)
+verify('/view','/ready','primary',[200])
+assert c.get('/else').status_code==404""")
+
 
 cluster="""docker network create edge
 docker network create private

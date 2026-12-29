@@ -332,6 +332,8 @@ function update() {
     };
     $("#desc").textContent =
       ({
+        32:"Nginx · /lab/routes.conf",
+        73:"Go · /lab/candidate_test.go",
         118:"Nginx · /lab/routes.conf",
         89:"PostgreSQL · /lab/migration.sql",
         90:"PostgreSQL · /lab/migration.sql",
@@ -602,8 +604,9 @@ async function action(op) {
       await fileRequest(op);
       return true;
     }
-    if (op === "check" && item.file && !$("#editor").hidden)
-      await fileRequest("save");
+    const checkedFile = op === "check" && editorOpen && item.file;
+    const checkedText = checkedFile ? $("#source").value : null;
+    if (checkedFile) await fileRequest("save");
     const headers = { "X-Forge": state.token, "X-Run": run || "" };
     const request = () =>
       fetch("/" + op + "/" + item.id, { method: "POST", headers });
@@ -633,7 +636,7 @@ async function action(op) {
         if (!session && item.id === "60-reserve" && data.solution)
           draftStore.setItem("forge-passed-" + item.id, data.solution);
         if ($("#task").classList.contains("selected")) read();
-      } else
+      } else {
         result(
           "Пока не получилось. " +
             (data.detail
@@ -641,6 +644,9 @@ async function action(op) {
               : "Проверь результат в /lab. " +
                 (session?.blind ? "" : item.hint)),
         );
+        if (data.detail && checkedFile && checkedText === $("#source").value)
+          linkGoDiagnostics($("#result"), checkedFile);
+      }
     } else {
       switched = true;
       const old = ws;

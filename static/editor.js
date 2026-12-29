@@ -77,6 +77,69 @@
     input.removeAttribute("aria-activedescendant");
     rows=[];
   }
+  // Go uses one-based UTF-8 byte columns. Selection offsets are UTF-16.
+  function goOffset(line, column) {
+    const encoder=new TextEncoder();
+    let bytes=1, offset=0;
+    for(const char of line) {
+      if(bytes===column) return offset;
+      bytes+=encoder.encode(char).length;
+      offset+=char.length;
+    }
+    return bytes===column ? offset : -1;
+  }
+  let linkedOutput;
+  function detachDiagnostics() {
+    if(!linkedOutput) return;
+    for(const link of linkedOutput.querySelectorAll(".goLocation"))
+      link.replaceWith(link.textContent);
+    linkedOutput=null;
+  }
+  function linkDiagnostics(output, file) {
+    detachDiagnostics();
+    if(!file?.endsWith(".go") || language!=="go") return;
+    const source=input.value, message=output.textContent;
+    const lines=source.split("\n"), starts=[0];
+    for(const line of lines) starts.push(starts.at(-1)+line.length+1);
+    const fragment=document.createDocumentFragment();
+    let cursor=0;
+    for(const match of message.matchAll(/(?:^|[\s(])((?:\.\/|\/lab\/)?([\w.-]+\.go):(\d+)(?::(\d+))?)(?=[:\s)]|$)/gm)) {
+      const [,label,name,row,col]=match;
+      const index=Number(row)-1;
+      if(name!==file || !Object.hasOwn(lines,index)) continue;
+      const delta=col ? goOffset(lines[index],Number(col)) : 0;
+      if(delta<0) continue;
+      const start=match.index+match[0].length-label.length;
+      const button=document.createElement("button");
+      button.type="button";
+      button.className="goLocation";
+      button.textContent=label;
+      button.title="Перейти к строке "+row+(col?", столбец "+col:"");
+      button.onclick=()=>{
+        if(input.value!==source) {detachDiagnostics();return}
+        if(document.getElementById("editor").hidden) showCode(true);
+        close();
+        input.focus();
+        const pos=starts[index]+delta;
+        input.setSelectionRange(pos,col ? pos : pos+lines[index].length);
+        input.scrollTop=(index+.5)*parseFloat(getComputedStyle(input).lineHeight)-input.clientHeight/2+12;
+        const measure=document.createElement("span");
+        measure.textContent=lines[index].slice(0,delta);
+        ink.append(measure);
+        input.scrollLeft=measure.offsetWidth-input.clientWidth/2;
+        measure.remove();
+        position();
+        scroll();
+      };
+      fragment.append(message.slice(cursor,start),button);
+      cursor=start+label.length;
+    }
+    if(!cursor) return;
+    fragment.append(message.slice(cursor));
+    output.replaceChildren(fragment);
+    linkedOutput=output;
+  }
+  window.linkGoDiagnostics=linkDiagnostics;
   function refresh(file) {
     if (file!==undefined) {
       const ext=(file||"").split(".").pop();
@@ -84,6 +147,7 @@
       cached=null;
     }
     if (cached!==input.value) {
+      detachDiagnostics();
       cached=input.value;
       numbers.textContent=cached.split("\n").map((_,i)=>i+1).join("\n")+"\n";
       colorize(cached);

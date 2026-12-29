@@ -87,6 +87,36 @@ test "$status" = 200'''),
 bash probe.sh http://admin.test:8080/health && ! bash probe.sh http://api.test:8080/orders &&
 ! bash probe.sh http://admin.test:8080/missing && ! bash probe.sh http://127.0.0.1:8081/health""")
 
+task("entry", "Один путь на двух сайтах",
+     "На 127.0.0.1:8080 запроси GET /orders для api.test и admin.test. В orders.codes запиши по одному HTTP-коду на строку. Сначала API, затем административный сайт. Тело не сохраняй.",
+     "Сравни виртуальные узлы.", "Один порт может обслуживать разные сайты.",
+     r"""for host in api.test admin.test; do
+  curl -sS --resolve "$host:8080:127.0.0.1" -o /dev/null -w '%{http_code}\n' "http://$host:8080/orders"
+done > orders.codes""",
+     r"""set -eu
+printf '503\n404\n' | cmp - orders.codes
+grep -Fxq 'api.test /orders 503' http.log
+grep -Fxq 'admin.test /orders 404' http.log""")
+task("exam", "Кто ответил на запрос",
+     "В файле identify.sh реализуй вызов bash identify.sh ИМЯ ПУТЬ. Отправь GET на указанный сайт через 127.0.0.1:8080. В ответе напечатай HTTP-код, пробел и тело одной строкой. Даже при 404 и 503 заверши с нулём. Путь начинается с /, например /health.",
+     "Проверка меняет и имя, и путь.", "Сохрани тело отдельно от кода.",
+     write("identify.sh", """tmp=$(mktemp) || exit 1
+trap 'rm -f "$tmp"' EXIT
+code=$(curl -sS --max-time 2 --resolve "$1:8080:127.0.0.1" -o "$tmp" -w '%{http_code}' "http://$1:8080$2") || exit 1
+printf '%s ' "$code"
+cat "$tmp" """),
+     """set -eu
+check_site(){
+  bash identify.sh "$1" "$2" >/tmp/identity
+  test "$(cat /tmp/identity)" = "$3 $4"
+  grep -Fxq "$1 $2 $3" http.log
+}
+check_site admin.test /health 200 admin-ready
+check_site api.test /health 200 ready
+check_site api.test /orders 503 busy
+check_site admin.test /orders 404 missing
+check_site api.test /other 404 missing""")
+
 module(82,"Docker","YAML для Compose","Прочитай конфигурацию сервиса и проверь её до запуска.",
        """В YAML отступы показывают, кому принадлежит настройка. Под services идут имена сервисов. Под каждым именем лежат его параметры. Для отступов используй пробелы. Два ключа на одной глубине относятся к одному уровню.
 

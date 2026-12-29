@@ -198,3 +198,48 @@ if Run(ctx,fn)!=context.Canceled||n!=0{t.Fatal(n)}
 if Run(context.Background(),fn)!=failure||n!=1{t.Fatal(n)}""",
     'import "context"\nimport "errors"',
 )
+
+mutation("entry", "Граница срока действия",
+    "Fresh(age, ttl int) bool принимает возраст записи и срок хранения в секундах. Свежая запись имеет неотрицательный возраст строго меньше ttl. Проверь эту функцию.",
+    "Различай нулевой возраст и истёкший срок.", "Подбери примеры по обе стороны порога.",
+    """package lab
+func Fresh(age,ttl int) bool { return age>=0 && age<ttl }""",
+    [("age>=0", "age>0", "Проверь только что созданную запись."),
+     ("age>=0", "true", "Проверь отрицательный возраст."),
+     ("age<ttl", "age<=ttl", "Проверь момент истечения."),
+     ("age<ttl", "age+1<ttl", "Проверь последнюю допустимую секунду.")],
+    """for _,tt:=range []struct{age,ttl int; want bool}{
+    {-1,5,false},{0,5,true},{4,5,true},{5,5,false},{6,5,false},{0,0,false},
+}{
+    if got:=Fresh(tt.age,tt.ttl);got!=tt.want { t.Errorf("age=%d ttl=%d got=%t want=%t",tt.age,tt.ttl,got,tt.want) }
+}""")
+
+mutation("exam", "Тест маршрута скачивания",
+    "Проверь обработчик Download(w http.ResponseWriter, r *http.Request). У GET /export ответ 200, заголовок Content-Type равен text/csv, тело в точности id,qty без перевода строки. Другие пути дают 404. Для метода POST по /export нужны 405 и Allow: GET.",
+    "Проверь ответ, увиденный клиентом.", "Сравни статус, данные и заголовки.",
+    """package lab
+import "net/http"
+func Download(w http.ResponseWriter,r *http.Request) {
+    if r.URL.Path!="/export" { w.WriteHeader(404); return }
+    if r.Method!="GET" { w.Header().Set("Allow","GET"); w.WriteHeader(405); return }
+    w.Header().Set("Content-Type","text/csv")
+    w.WriteHeader(200)
+    w.Write([]byte("id,qty"))
+}""",
+    [('404','200','Проверь неизвестный путь.'),
+     ('405','404','Проверь статус POST.'),
+     ('"Allow","GET"','"Allow","PUT"','Проверь разрешённый метод.'),
+     ('"text/csv"','"text/plain"','Проверь тип ответа.'),
+     ('"id,qty"','"id"','Проверь тело.'),
+     ('WriteHeader(200)','WriteHeader(201)','Проверь статус успешного ответа.')],
+    """for _,tt:=range []struct{method,path string; status int}{
+    {"GET","/export",200},{"GET","/other",404},{"POST","/export",405},
+}{
+    w:=httptest.NewRecorder()
+    Download(w,httptest.NewRequest(tt.method,tt.path,nil))
+    res:=w.Result()
+    res.Body.Close()
+    if res.StatusCode!=tt.status {t.Fatalf("%s %s got %d want %d",tt.method,tt.path,res.StatusCode,tt.status)}
+    if tt.status==405 && res.Header.Get("Allow")!="GET" {t.Fatal(res.Header)}
+    if tt.status==200 && (res.Header.Get("Content-Type")!="text/csv" || w.Body.String()!="id,qty") {t.Fatal(res.Header,w.Body.String())}
+}""", 'import "net/http/httptest"')

@@ -202,3 +202,31 @@ proxy(
     """assert c.post('/upload',content=b'a'*1025).status_code==413
 assert c.post('/upload',content=b'a'*1024).status_code==501""",
 )
+
+proxy("entry", "Каталог и его версия",
+      "В routes.conf настрой точный путь /release с кодом 200 и телом v8. Весь префикс /products/ направляй на 127.0.0.1:9000, сохраняя исходный путь и параметры. На прочих путях нужен 404.",
+      "Сравни точный путь и префикс.", "Проверь URI на стороне приложения.",
+      """location = /release { return 200 "v8"; }
+location /products/ { proxy_pass http://127.0.0.1:9000; }""",
+      """for url in ['/release', '/release?v=1']:
+    assert read(url).text.strip()=='v8', 'Проверь локальный ответ'
+for path in ['/products/42?currency=rub','/products/list?page=1&limit=2']:
+    assert read(path).json()['path']==path, 'Приложение должно получить полный путь'
+for url in ['/release/', '/release-old', '/other', '/products2/']:
+    assert c.get(url).status_code==404, url""")
+
+proxy("exam","Перенос внешнего API",
+      "В routes.conf направь /mobile/ на 127.0.0.1:9000. Передавай вместо /mobile/ префикс /v2/ с тем же продолжением пути и параметрами. Приложение должно получать Host со значением catalog.internal и X-Real-IP с адресом прямого TCP-клиента. Запросы вне /mobile/ должны давать 404, кроме /mobile без слеша, который не проверяется.",
+      "Проверь границу префикса.", "Сверь путь и заголовки на стороне приложения.",
+      """location /mobile/ {
+    proxy_set_header Host catalog.internal;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_pass http://127.0.0.1:9000/v2/;
+}""",
+      """for suffix in ['orders/7?view=short', 'items?tag=a&tag=b','']:
+    data=read('/mobile/'+suffix,headers={'Host':'store.test','X-Real-IP':'192.0.2.35'}).json()
+    assert data['path']=='/v2/'+suffix, 'Проверь замену префикса'
+    assert data['host']=='catalog.internal', 'Проверь Host'
+    assert data['ip']=='127.0.0.1', 'Передай адрес прямого клиента'
+for path in ['/v2/orders','/mobile-extra/a','/']:
+    assert c.get(path).status_code==404, path""")

@@ -330,7 +330,6 @@ function lessonBody(root, m) {
 
   intro.querySelector("p").classList.add("goal");
   root.append(intro);
-  if(m.id==="32") root.append(section("Зачем ставить Nginx перед приложением",E("p","Nginx принимает запрос клиента и может ответить файлом или передать запрос дальше, например в Go-сервис. Во втором случае он работает как обратный прокси. Если запрос напрямую проходит, а через Nginx возвращает 404, сравни путь, который отправил клиент, с путём, который увидел обработчик.")));
   if(m.id==="59") root.append(section("Зачем нужен Kubernetes",E("p","Когда копий сервиса несколько, приходится заменять упавшие экземпляры и обновлять их по очереди. В Kubernetes ты описываешь желаемое состояние. Pod объединяет один или несколько контейнеров, Deployment управляет развёртыванием и заменой копий, Service даёт им общий адрес. Начни с описания в YAML.")));
   if(m.id==="72") root.append(section("Что меняется в кластере",E("p","Здесь kind запускает локальный Kubernetes в Docker. Принятый манифест ещё не означает, что приложение отвечает. Проверь состояние Pod, события запуска и доступность через Service. Для этой лаборатории используй отдельную учебную виртуальную машину.")));
   if(m.id==="76") root.append(traceTicket());
@@ -393,7 +392,8 @@ function lessonBody(root, m) {
       const exampleAt = {"77":2, "79":3, "36":2}[m.id] || 1;
       if(i+1===exampleAt) root.append(...example);
       explain(i+1);
-      const experimentAt = {"04":1,"08":3,12:3,13:2,15:3,36:2,37:1,39:3,54:2,55:2,66:4,80:2,59:3,72:3}[m.id] || 1;
+      if(m.id==="32" && i===1) root.append(routeExperiment());
+      const experimentAt = {"04":1,10:3,38:2,73:1,"08":3,12:3,13:2,15:3,36:2,37:1,39:3,54:2,55:2,66:4,80:2,59:3,72:3}[m.id] || 1;
       if(serviceModels[m.id] && i+1===Math.min(experimentAt,parts.length)) root.append(lessonExperiment(m));
       const model=goExamples[m.id];
       if(model?.after===i+1)root.append(goExamplePanel(model));

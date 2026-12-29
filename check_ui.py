@@ -85,7 +85,7 @@ window.addEventListener("load", async () => {
         for (const id of ids) expect(byID(id) && blockModules(block).includes(locate(byID(id))), id);
       }
     }
-    for(const [roleKey,index,count] of [["backend",1,10],["backend",2,6],["backend",4,4],["backend",8,2],["backend",12,2],["platform",1,3],["platform",2,3],["platform",3,5],["platform",4,6]]){
+    for(const [roleKey,index,count] of [["backend",1,10],["backend",2,6],["backend",4,4],["backend",8,2],["backend",10,7],["backend",12,2],["platform",1,3],["platform",2,3],["platform",3,5],["platform",4,6],["platform",5,5]]){
       const block=roleBy(roleKey).blocks[index];
       for(const exam of [false,true]){
         const ids=assessmentIds(block,exam);
@@ -179,7 +179,7 @@ window.addEventListener("load", async () => {
         player.querySelector('[aria-label="Шаг вперёд"]').click();
         expect(output.textContent===frames.at(-1)[3],"Шаг вперёд "+m.id);
       }
-      const outcomes = {"03":"Текст","04":"Терминал","08":"2",12:"Недоступен",13:"cat /etc/hostname",
+      const outcomes = {10:"22",38:"200",73:"Обнаружена","03":"Текст","04":"Терминал","08":"2",12:"Недоступен",13:"cat /etc/hostname",
         14:"№ 42",15:"fast",18:"Ожидание",36:"Отмена",37:"1",39:"1",54:"41 пропущено",55:"Готово",66:"4",59:"Можно",72:"HTTP 200",80:"2 из 2"};
       if (outcomes[m.id]) {
         const flows=document.querySelectorAll("#read forge-flow");
@@ -194,6 +194,19 @@ window.addEventListener("load", async () => {
       }
       if (m.id==="13" || m.id==="82")
         expect($("#read pre[data-lang="+(m.id==="13"?"Dockerfile":"YAML")+"]"),"Формат примера "+m.id);
+      if (m.id==="32") {
+        const [path,uri]=document.querySelectorAll(".uriChoices select");
+        const visible=()=>$("#read .uriLab samp:last-of-type").textContent;
+        for(const [target,expected] of [["","/shop/tea?size=2"],["/","/tea?size=2"],
+            ["/inventory/","/inventory/tea?size=2"],["/inventory","/inventorytea?size=2"]]){
+          uri.value=target;
+          uri.dispatchEvent(new Event("change"));
+          expect(visible()===expected,"proxy_pass "+target);
+        }
+        path.selectedIndex=2;
+        path.dispatchEvent(new Event("change"));
+        expect(visible()==="Запрос не передан","Чужой префикс");
+      }
       if (m.id === "117") {
         const flow=$("#read forge-flow");
         const result=flow.querySelector("output").textContent;
@@ -297,6 +310,25 @@ window.addEventListener("load", async () => {
         source.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}));
         expect($("#codeOptions").hidden, "Закрытие списка");
         expect($("#start").closest("#draftDock"), "Запуск из черновика");
+        const original=source.value, feedback=$("#result");
+        source.value="package lab\\nя🙂bad\\n";
+        refreshSource();
+        const message="./solution.go:2:7: ошибка\\nother.go:1:2: чужой файл\\nsolution.go:8: нет строки\\n    solution.go:1: тест";
+        feedback.textContent=message;
+        feedback.hidden=false;
+        linkGoDiagnostics(feedback,"solution.go");
+        const links=feedback.querySelectorAll(".goLocation");
+        expect(links.length===2 && feedback.textContent===message, "Только позиции открытого файла");
+        readable(links[0]);
+        links[0].click();
+        expect(document.activeElement===source && source.selectionStart===source.value.indexOf("bad"), "Колонка Go в байтах");
+        links[1].click();
+        expect(source.value.slice(source.selectionStart,source.selectionEnd)==="package lab","Диагностика без столбца");
+        source.value=original;
+        refreshSource();
+        expect(!feedback.querySelector("button") && feedback.textContent===message, "Сброс переходов после правки");
+        feedback.textContent="";
+        feedback.hidden=true;
       }
       if (m.id === "01") {
         const cmd=$("#read .primer .codeWindow");

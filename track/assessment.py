@@ -365,3 +365,83 @@ return true""",
     for k:=range results {wins[k]++}
     for _,k:=range keys {check(wins[k],1);check(r.Claim(k),false);check(other.Claim(k),true)}""",
     'import "sync"\n\ntype Registry struct { mu sync.Mutex; keys map[string]bool }','    "sync"')
+
+variant(38, "entry", "Выбор отчёта",
+    "Обработчик Report принимает GET. Для других методов верни 405 и Allow: GET. При GET нужен ровно один параметр day с непустым значением, иначе верни 400. При успехе ответь кодом 200, Content-Type: text/plain и декодированным значением day без перевода строки. Остальные параметры игнорируй.",
+    "Report(w http.ResponseWriter, r *http.Request)",
+    """if r.Method != http.MethodGet {
+    w.Header().Set("Allow","GET")
+    w.WriteHeader(http.StatusMethodNotAllowed)
+    return
+}
+days:=r.URL.Query()["day"]
+if len(days)!=1 || days[0]=="" {
+    w.WriteHeader(http.StatusBadRequest)
+    return
+}
+w.Header().Set("Content-Type","text/plain")
+w.Write([]byte(days[0]))""",
+    """    for _,x:=range []struct{method,path string; code int; want string}{
+        {"GET","/report?day=Fri&lang=en",200,"Fri"},
+        {"GET","/report?day=New%20Year",200,"New Year"},
+        {"GET","/report",400,""},{"GET","/report?day=",400,""},
+        {"GET","/report?day=1&day=1",400,""},{"GET","/report?day=1&day=",400,""},
+        {"POST","/report",405,""},{"HEAD","/report?day=Fri",405,""},
+    } {
+        w:=httptest.NewRecorder()
+        Report(w,httptest.NewRequest(x.method,x.path,nil))
+        res:=w.Result()
+        res.Body.Close()
+        check(res.StatusCode,x.code)
+        if x.code==405 { check(res.Header.Get("Allow"),"GET") }
+        if x.code==200 {
+            check(res.Header.Get("Content-Type"),"text/plain")
+            check(w.Body.String(),x.want)
+        }
+    }""", 'import "net/http"', '    "net/http/httptest"')
+
+variant(38, "exam", "Приём уведомлений",
+    "Реализуй Notice. Только POST, иначе 405 с Allow: POST. Для POST предел тела 64 байта включительно. При превышении ответь 413, при другой ошибке чтения — 400. Тело должно содержать один JSON-объект с полем id типа int больше нуля. Неизвестные поля, пустое тело и лишние значения дают 400. Пробелы вокруг объекта допустимы и входят в размер. При успехе верни 204 без тела.",
+    "Notice(w http.ResponseWriter, r *http.Request)",
+    """if r.Method!="POST" {
+    w.Header().Set("Allow","POST")
+    w.WriteHeader(405)
+    return
+}
+data,err:=io.ReadAll(io.LimitReader(r.Body,65))
+if len(data)>64 { w.WriteHeader(413); return }
+if err!=nil { w.WriteHeader(400); return }
+var n struct { ID int `json:"id"` }
+d:=json.NewDecoder(bytes.NewReader(data))
+d.DisallowUnknownFields()
+if d.Decode(&n)!=nil || n.ID<=0 || d.Decode(new(any))!=io.EOF {
+    w.WriteHeader(400)
+    return
+}
+w.WriteHeader(204)""",
+    """    send:=func(method string, body io.Reader, want int){
+        t.Helper()
+        w:=httptest.NewRecorder()
+        Notice(w,httptest.NewRequest(method,"/notice",body))
+        res:=w.Result()
+        res.Body.Close()
+        check(res.StatusCode,want)
+        if want==405 { check(res.Header.Get("Allow"),"POST") }
+        if want==204 { check(w.Body.Len(),0) }
+    }
+    valid:=`{"id":7}`
+    for _,raw:=range []string{"","null","[]","{}",`{"id":0}`,`{"id":-5}`,`{"id":"7"}`,`{"id":1.5}`,`{"id":2,"note":"x"}`,valid+"{}",valid+" null",valid+"!"} {
+        send("POST",strings.NewReader(raw),400)
+    }
+    for _,n:=range []int{len(valid),63,64,65,112} {
+        code:=204
+        if n>64 {code=413}
+        send("POST",strings.NewReader(valid+strings.Repeat(" ",n-len(valid))),code)
+    }
+    send("POST",strings.NewReader(" "+valid),204)
+    send("POST",strings.NewReader(strings.Repeat("я",33)),413)
+    send("POST",io.MultiReader(strings.NewReader(valid),iotest.ErrReader(io.ErrClosedPipe)),400)
+    send("GET",nil,405)
+    send("PUT",strings.NewReader(strings.Repeat("x",100)),405)""",
+    'import (\n    "bytes"\n    "encoding/json"\n    "io"\n    "net/http"\n)',
+    '    "io"\n    "net/http/httptest"\n    "strings"\n    "testing/iotest"')

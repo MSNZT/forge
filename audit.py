@@ -36,7 +36,7 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
 
     def test_independent_go_exam(self):
         for lesson in modules:
-            if int(lesson["id"]) not in (76,77,78,79,34,83,84,35,36,37):
+            if int(lesson["id"]) not in (76,77,78,79,34,83,84,35,36,37,38):
                 continue
             variants = lesson["assessments"]
             self.assertEqual({v["assessmentOnly"] for v in variants}, {"entry","exam"})
@@ -53,6 +53,8 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
         from school import school
         ids = set(next(t for t in school(modules)["tracks"] if t["key"]=="linux")["ids"])
         ids.update({"09","80","112","113","114","146"})
+        ids.update({"10","81","117","73","32","118"})
+        self.assertTrue(ids <= {m["id"] for m in modules})
         for lesson in modules:
             if lesson["id"] not in ids:
                 continue
@@ -64,7 +66,12 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
                     self.assertFalse({"check", "answer", "hint", "note", "setup"} & v.keys())
                     self.assertNotIn(v["goal"], goals)
                     goals.add(v["goal"])
-                    self.assertFalse(tasks[v["id"]]["engine"])
+                    task = tasks[v["id"]]
+                    self.assertFalse(task["engine"])
+                    self.assertEqual(task["assessmentOnly"], v["assessmentOnly"])
+                    if lesson["id"] == "73":
+                        self.assertTrue(task["sdk"])
+                        self.assertIn("go test", task["check"])
 
     def test_checkout_commands(self):
         from live.capstone import lab

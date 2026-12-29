@@ -59,6 +59,16 @@ def module(
     )
 
 
+def publish(module, item, slug):
+    """Reserve entry and exam for standalone problems outside normal progress."""
+    if slug in ("entry", "exam"):
+        public = {key: item[key] for key in ("id", "title", "goal", "file", "starter", "backend", "engine") if key in item}
+        item["assessmentOnly"] = public["assessmentOnly"] = slug
+        module.setdefault("assessments", []).append(public)
+    else:
+        module["items"].append(item)
+
+
 def task(slug, title, goal, note, hint, answer, check, setup="", file="", starter=""):
     m = modules[-1]
     uid = m["id"] + "-" + slug
@@ -75,7 +85,7 @@ def task(slug, title, goal, note, hint, answer, check, setup="", file="", starte
         "file": file,
         "starter": starter,
     }
-    m["items"].append(t)
+    publish(m, t, slug)
     boot = []
     if m["env"] in ("pg", "both"):
         boot += [
