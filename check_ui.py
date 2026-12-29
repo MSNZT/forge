@@ -85,7 +85,7 @@ window.addEventListener("load", async () => {
         for (const id of ids) expect(byID(id) && blockModules(block).includes(locate(byID(id))), id);
       }
     }
-    for(const [roleKey,index,count] of [["backend",1,10],["backend",2,6],["backend",4,4],["backend",6,4],["backend",8,2],["backend",10,7],["backend",12,2],["backend",22,3],["platform",1,3],["platform",2,3],["platform",3,5],["platform",4,6],["platform",5,5],["platform",11,5]]){
+    for(const [roleKey,index,count] of [["backend",1,10],["backend",2,6],["backend",4,4],["backend",6,4],["backend",7,9],["backend",8,2],["backend",10,7],["backend",12,2],["backend",22,3],["platform",1,3],["platform",2,3],["platform",3,5],["platform",4,6],["platform",5,5],["platform",11,5]]){
       const block=roleBy(roleKey).blocks[index];
       for(const exam of [false,true]){
         const ids=assessmentIds(block,exam);

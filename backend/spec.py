@@ -69,8 +69,8 @@ def publish(module, item, slug):
         module["items"].append(item)
 
 
-def task(slug, title, goal, note, hint, answer, check, setup="", file="", starter=""):
-    m = modules[-1]
+def task(slug, title, goal, note, hint, answer, check, setup="", file="", starter="", *, lesson=None):
+    m = modules[-1] if lesson is None else lesson
     uid = m["id"] + "-" + slug
     assert uid not in tasks and all([goal, note, hint, answer, check])
     t = {

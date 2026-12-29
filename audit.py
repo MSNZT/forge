@@ -53,6 +53,8 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
         from school import school
         ids = set(next(t for t in school(modules)["tracks"] if t["key"]=="linux")["ids"])
         ids.update({"09","80","112","113","114","146"})
+        design_ids = {"89","90","105","106","107","108","109","110","111"}
+        ids.update(design_ids)
         ids.update({"11","98","99","100","101","102","103"})
         ids.update({"10","81","117","73","32","118"})
         self.assertTrue(ids <= {m["id"] for m in modules})
@@ -70,6 +72,12 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
                     task = tasks[v["id"]]
                     self.assertFalse(task["engine"])
                     self.assertEqual(task["assessmentOnly"], v["assessmentOnly"])
+                    if lesson["id"] in design_ids:
+                        self.assertEqual(v["file"], "migration.sql")
+                        self.assertIn("CREATE TABLE intake", v["inputSchema"])
+                        self.assertIn(v["inputSchema"], task["setup"])
+                        body = task["check"].split("\n",1)[1].rsplit("\nCHECK",1)[0]
+                        compile(body, v["id"], "exec")
                     if lesson["id"] == "73":
                         self.assertTrue(task["sdk"])
                         self.assertIn("go test", task["check"])

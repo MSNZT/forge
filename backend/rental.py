@@ -6,14 +6,14 @@ from .spec import chapter, modules, task, write
 lesson = partial(chapter, subject="Проектирование БД", env="pg")
 
 
-def lab(slug, title, goal, note, hint, source, extra, answer, projections, rejected=(), allowed=()):
+def lab(slug, title, goal, note, hint, source, extra, answer, projections, rejected=(), allowed=(), *, lesson=None, view_name=None, refresh=None, change_check=None):
     # Each projection describes the expected rows before the learner changes anything.
     # The second run adds an unseen case to discourage hard-coded output.
     view = {
         "owner":"conflicts", "frame":"conflicts", "unpack":"items", "empty":"sizes",
         "move":"returns", "split":"roster", "conflict":"collisions",
         "history":"totals", "audit":"errors",
-    }.get(slug)
+    }.get(slug, view_name)
     views = (view,) if view else ()
     script = f"""python3 - <<'CHECK'
 from pathlib import Path
@@ -37,6 +37,17 @@ for variant in ('', {extra!r}):
             missing=Counter(rows)-Counter(got)
             added=Counter(got)-Counter(rows)
             assert not missing and not added, f'{{read}}. Не хватает {{list(missing)[:2]}}. Лишние строки {{list(added)[:2]}}'
+        if {refresh!r}:
+            c.execute({refresh!r} or "")
+            for read,query in {projections!r}:
+                assert Counter(c.execute(read).fetchall())==Counter(c.execute(query).fetchall()), 'После изменения intake представление даёт неверный результат'
+        scenario={change_check!r}
+        if scenario:
+            update,read,reference=scenario
+            expected_rows=Counter(c.execute(reference).fetchall())
+            with c.transaction(force_rollback=True):
+                c.execute(update)
+                assert Counter(c.execute(read).fetchall())==expected_rows, 'Проверь результат после '+update
         for change in {allowed!r}:
             try:
                 with c.transaction(force_rollback=True):
@@ -56,8 +67,10 @@ for variant in ('', {extra!r}):
 CHECK"""
     task(slug,title,goal,note,hint,answer,script,
          setup=write("intake.sql",source)+"\npsql -X -v ON_ERROR_STOP=1 -f intake.sql",
-         file="migration.sql",starter="-- Сохрани intake. Напиши SQL без BEGIN и COMMIT.\n")
-    modules[-1]["items"][-1]["inputSchema"]=source
+         lesson=lesson, file="migration.sql",starter="-- Сохрани intake. Напиши SQL без BEGIN и COMMIT.\n")
+    target = modules[-1] if lesson is None else lesson
+    collection = "assessments" if slug in ("entry", "exam") else "items"
+    target[collection][-1]["inputSchema"] = source
 
 
 lesson(106, "Как читать требования к данным",
