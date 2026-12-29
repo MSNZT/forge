@@ -105,6 +105,27 @@ window.addEventListener("load", async () => {
       await transition(moduleBy("76").items[0],null);
     }
     catalog();
+    const reserveKey = "forge-passed-60-reserve";
+    draftStore.setItem(reserveKey,"ordinary-draft");
+    const reserveIds = ["60-reserve", "60-final"];
+    const block60 = entryRole.blocks.find(b=>b[2].includes(60));
+    await transition(byID(reserveIds[0]), {
+      kind:"Экзамен", ids:reserveIds, pos:0, start:Date.now(), attempts:0, passed:{}, blind:true,
+      assessment:{role:"backend",key:blockKey(entryRole,block60),exam:true}
+    });
+    await openRoundTask(byID("60-final"));
+    expect(!$("#read .previousWork"), "Нет кода из обычной практики на экзамене");
+    await openRoundTask(byID("60-reserve"));
+    markCheck(true,"func Reserve() {}");
+    markCheck(false);
+    session=null;
+    restoreSession("60-reserve");
+    await openRoundTask(byID("60-final"));
+    expect($("#read .previousWork pre")?.textContent==="func Reserve() {}", "Принятый Reserve после восстановления серии");
+    await transition(moduleBy("76").items[0],null);
+    expect(draftStore.getItem(reserveKey)==="ordinary-draft", "Экзамен не изменил обычное решение");
+    draftStore.removeItem(reserveKey);
+    catalog();
     const consoleNode = $(".console");
     for (const m of state.modules) {
       await learn(m);
@@ -327,6 +348,31 @@ window.addEventListener("load", async () => {
         expect($("#codeOptions").hidden, "Закрытие списка");
         expect($("#start").closest("#draftDock"), "Запуск из черновика");
         const original=source.value, feedback=$("#result");
+        const oldRun=run, oldRevision=fileRevision, oldFetch=window.fetch;
+        const oldBase=roundStore.getItem("forge-file-base");
+        try {
+          run="test-lab";
+          rememberRevision("before");
+          fileRevision="";
+          expect(restoredRevision()==="before","Возврат к черновику после перезагрузки");
+          run="different-lab";
+          expect(restoredRevision()==="","После сброса версия старого файла не подходит");
+          run="test-lab";
+          window.fetch=async (url,options)=>{
+            expect(url==="/submit/"+item.id && options.body===original,"Проверка из редактора");
+            expect(options.headers["X-Revision"]==="before","Версия проверяемого файла");
+            return new Response(JSON.stringify({ok:true,revision:"after",progress:[1,1]}));
+          };
+          const checked=await fileRequest("submit",restoredRevision());
+          expect(checked.ok && restoredRevision()==="after","Обновление версии после проверки");
+        } finally {
+          window.fetch=oldFetch;
+          run=oldRun;
+          fileRevision=oldRevision;
+          if(oldBase===null)roundStore.removeItem("forge-file-base");
+          else roundStore.setItem("forge-file-base",oldBase);
+          $("#saved").textContent="Черновик";
+        }
         source.value="package lab\\nя🙂bad\\n";
         refreshSource();
         const message="./solution.go:2:7: ошибка\\nother.go:1:2: чужой файл\\nsolution.go:8: нет строки\\n    solution.go:1: тест";

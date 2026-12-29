@@ -210,10 +210,9 @@ function read(mode = "task") {
         draftStore.getItem("forge-code-60-reserve");
       if (prev) {
         const d = element("section", "", "previousWork");
-        d.append(
-          element("h3", "Моё решение предыдущего шага"),
-          element("pre", prev),
-        );
+        const code = element("pre", prev);
+        code.dataset.solution = "solution.go";
+        d.append(element("h3", "Моё решение предыдущего шага"), code);
         r.append(d);
       }
     }
@@ -493,6 +492,7 @@ async function reply(res) {
   if (res.status === 413)
     throw Error("Файл слишком большой. Лимит редактора — 48 000 байт.");
   if (res.status === 403) throw Error("Сервер перезапущен. Обнови страницу.");
+  if (res.status === 404) throw Error("Обнови страницу после перезапуска сервера Forge.");
   const data = await res.json();
   if (data.expired) {
     const old = ws;
@@ -504,7 +504,20 @@ async function reply(res) {
     throw Error(data.error || "Ошибка сервера " + res.status);
   return data;
 }
-async function fileRequest(op, expected = fileRevision) {
+// Keep only the baseline for this tab's current lab. A new container or
+// a different practice round must never inherit overwrite permission.
+function rememberRevision(value) {
+  fileRevision = value || "";
+  roundStore.setItem("forge-file-base", JSON.stringify([run, codeKey(), fileRevision]));
+}
+function restoredRevision() {
+  try {
+    const [instance, key, value] = JSON.parse(roundStore.getItem("forge-file-base") || "[]");
+    if (run && instance === run && key === codeKey() && typeof value === "string") return value;
+  } catch {}
+  return "";
+}
+async function fileRequest(op, expected = fileRevision, text = $("#source").value) {
   const res = await fetch("/" + op + "/" + item.id, {
     method: "POST",
     headers: {
@@ -512,7 +525,7 @@ async function fileRequest(op, expected = fileRevision) {
       "X-Run": run || "",
       "X-Revision": expected,
     },
-    body: op === "save" ? $("#source").value : null,
+    body: op === "load" ? null : text,
   });
   const data = await reply(res);
   if (data.conflict) {
@@ -524,15 +537,16 @@ async function fileRequest(op, expected = fileRevision) {
       throw Error(
         "Запись отменена. Скачай черновик, затем выбери «Из контейнера» для просмотра другой версии.",
       );
-    return fileRequest(op, data.revision);
+    return fileRequest(op, data.revision, text);
   }
-  fileRevision = data.revision;
+  rememberRevision(data.revision);
   if (op === "load") {
     $("#source").value = data.text;
     refreshSource();
     draft();
   }
   $("#saved").textContent = "В контейнере";
+  return data;
 }
 $("#edit").onclick = () => showCode(true);
 $("#shell").onclick = () => showCode(false);
@@ -565,7 +579,7 @@ $("#load").onclick = () => {
 async function action(op) {
   if (busy) return false;
   const preparing = op === "start" || op === "reset";
-  if(preparing && routing.parkedTask()){
+  if(preparing && routing.hasParked()){
     busy=true;
     try {
       if(!await routing.releaseParked())return false;
@@ -607,27 +621,31 @@ async function action(op) {
     }
     const checkedFile = op === "check" && editorOpen && item.file;
     const checkedText = checkedFile ? $("#source").value : null;
-    if (checkedFile) await fileRequest("save");
-    const headers = { "X-Forge": state.token, "X-Run": run || "" };
-    const request = () =>
-      fetch("/" + op + "/" + item.id, { method: "POST", headers });
-    let res = await request();
-    if (res.status === 428) {
-      const permission = await res.json();
-      if (!confirm(permission.message)) {
-        result("Запуск отменён. Текущее окружение не изменилось.");
-        return false;
+    let data;
+    if (checkedFile) {
+      data = await fileRequest("submit", fileRevision, checkedText);
+    } else {
+      const headers = { "X-Forge": state.token, "X-Run": run || "" };
+      const request = () =>
+        fetch("/" + op + "/" + item.id, { method: "POST", headers });
+      let res = await request();
+      if (res.status === 428) {
+        const permission = await res.json();
+        if (!confirm(permission.message)) {
+          result("Запуск отменён. Текущее окружение не изменилось.");
+          return false;
+        }
+        headers["X-Approval"] = permission.approval;
+        res = await request();
+        if (res.status === 428)
+          throw Error("Окружение изменилось. Повтори запуск.");
       }
-      headers["X-Approval"] = permission.approval;
-      res = await request();
-      if (res.status === 428)
-        throw Error("Окружение изменилось. Повтори запуск.");
+      data = await reply(res);
     }
-    const data = await reply(res);
     if (op === "check") {
-      markCheck(data.ok);
+      markCheck(data.ok, data.solution);
       const prev = state.progress[item.id] || [0, 0];
-      state.progress[item.id] = [prev[0] + 1, prev[1] || Number(data.ok)];
+      state.progress[item.id] = data.progress ?? [prev[0] + 1, prev[1] || Number(data.ok)];
       nav();
       if (data.ok) {
         result("✓ Задание выполнено.", true);
@@ -657,7 +675,10 @@ async function action(op) {
       run = data.run;
       dashboard = data.dashboard ? {run,url:data.dashboard} : null;
       if (run) {
-        if (item.file && fresh) fileRevision = data.revision;
+        if (item.file) {
+          if (fresh) rememberRevision(data.revision);
+          else fileRevision = restoredRevision();
+        }
         if (item.file && !fresh && draftStore.getItem(codeKey()) === null) {
           try {
             await fileRequest("load");

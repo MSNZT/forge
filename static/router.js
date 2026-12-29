@@ -202,7 +202,7 @@ const routing = (() => {
     return go(address(),true,true);
   }
   return {link,taskPath,lessonPath,rolePath,record,catalogue,lesson,rememberSearch,init,flush,panel,
-    park,resume,releaseParked,parkedTask:()=>parked&&!byID(parked.id)?.assessmentOnly&&byID(parked.id)};
+    park,resume,releaseParked,hasParked:()=>!!parked,parkedTask:()=>parked&&!byID(parked.id)?.assessmentOnly&&byID(parked.id)};
 })();
 
 customElements.define("forge-trail",class extends HTMLElement {

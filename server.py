@@ -184,31 +184,27 @@ async def action(req):
                 status=409,
             )
         last = time.monotonic()
-        if op in ("check", "save", "load", "overview"):
+        if op in ("check", "submit", "save", "load", "overview"):
             if op == "overview":
                 return web.json_response({"containers": await lab.overview(t)})
-            if op != "check":
-                text = await req.text() if op == "save" else None
+            if op == "load":
+                text = await lab.edit(t.get("file"))
+                return web.json_response({"text": text, "revision": revision(text)})
+            # A terminal check has no editor body. An empty editor file is still
+            # a write. Keep revision check, save and grading under one lab lock.
+            editor_check = op == "submit"
+            if op == "save" or editor_check:
+                text = await req.text()
+                current = await lab.edit(t.get("file"), allow_missing=True)
+                if current is not None and current != text and req.headers.get("X-Revision") != revision(current):
+                    return web.json_response(
+                        {"error": "Файл в контейнере изменился.", "conflict": True,
+                         "revision": revision(current)}, status=409,
+                    )
+                if current != text:
+                    await lab.edit(t.get("file"), text)
                 if op == "save":
-                    current = await lab.edit(t.get("file"), allow_missing=True)
-                    if (
-                        current is not None
-                        and current != text
-                        and req.headers.get("X-Revision") != revision(current)
-                    ):
-                        return web.json_response(
-                            {
-                                "error": "Файл в контейнере изменился.",
-                                "conflict": True,
-                                "revision": revision(current),
-                            },
-                            status=409,
-                        )
-                else:
-                    text = await lab.edit(t.get("file"))
-                    return web.json_response({"text": text, "revision": revision(text)})
-                await lab.edit(t.get("file"), text)
-                return web.json_response({"revision": revision(text)})
+                    return web.json_response({"revision": revision(text)})
             ok, out = await lab.check(t)
             with db:
                 db.execute(
@@ -216,6 +212,11 @@ async def action(req):
                     (uid, int(ok)),
                 )
             result = {"ok": ok, "detail": "" if ok else out}
+            result["progress"] = db.execute(
+                "SELECT attempts,done FROM progress WHERE id=?", (uid,)
+            ).fetchone()
+            if editor_check:
+                result["revision"] = revision(text)
             if ok and uid == "60-reserve":
                 with suppress(LabError, OSError):
                     result["solution"] = await lab.edit(t["file"])
@@ -399,7 +400,7 @@ app.add_routes(
         web.get("/data", data),
         web.get("/preparation", preparation),
         web.get("/term", terminal),
-        web.post("/{op:start|reset|check|stop|save|load|overview}/{uid}", action),
+        web.post("/{op:start|reset|check|submit|stop|save|load|overview}/{uid}", action),
         web.static("/static", ROOT / "static"),
     ]
 )

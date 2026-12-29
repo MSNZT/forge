@@ -47,7 +47,7 @@ class SessionChecks(unittest.IsolatedAsyncioTestCase):
         return response.status, json.loads(response.text)
 
     async def test_old_tab_cannot_modify_or_replace_lab(self):
-        for op in ("reset", "stop", "start", "check", "save", "load", "overview"):
+        for op in ("reset", "stop", "start", "check", "submit", "save", "load", "overview"):
             self.assertEqual((await self.request(op, run="instance-A"))[0], 409)
             self.assertEqual((await self.request(op, uid="76-batch"))[0], 409)
         for action in (self.lab.start, self.lab.stop, self.lab.check, self.lab.edit):
@@ -70,6 +70,46 @@ class SessionChecks(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(status, 200)
         self.lab.edit.assert_awaited_with("solution.go", "draft")
         self.assertEqual(result["revision"], server.revision("draft"))
+
+    async def test_editor_conflict_does_not_grade_or_count(self):
+        self.lab.edit.return_value = "terminal"
+        code, result = await self.request("submit", body="draft", rev=server.revision("old"))
+        self.assertEqual(code, 409)
+        self.assertEqual(result["revision"], server.revision("terminal"))
+        self.lab.edit.assert_awaited_once_with("solution.go", allow_missing=True)
+        self.lab.check.assert_not_awaited()
+        self.assertEqual(server.db.execute("SELECT count(*) FROM progress").fetchone(), (0,))
+
+    async def test_editor_submit_grades_saved_text_under_lock(self):
+        current = "original"
+
+        async def edit(file, text=None, **options):
+            nonlocal current
+            self.assertTrue(self.lab.lock.locked())
+            if text is not None:
+                current = text
+            return current
+
+        async def grade(task):
+            self.assertTrue(self.lab.lock.locked())
+            return current == "answer", "wrong"
+
+        self.lab.edit.side_effect = edit
+        self.lab.check.side_effect = grade
+        for text, expected in [("answer", [1, 1]), ("", [2, 1])]:
+            code, result = await self.request("submit", body=text, rev=server.revision(current))
+            self.assertEqual(code, 200)
+            self.assertEqual(current, text)
+            self.assertEqual(result["revision"], server.revision(text))
+            self.assertEqual(result["ok"], text == "answer")
+            self.assertEqual(result["progress"], expected)
+
+    async def test_terminal_check_never_writes_editor(self):
+        self.lab.check.return_value = (True, "")
+        code, result = await self.request("check")
+        self.assertEqual(code, 200)
+        self.assertEqual(result["progress"], [1, 1])
+        self.lab.edit.assert_not_awaited()
 
     async def test_expired_session(self):
         self.lab.name = self.lab.uid = None

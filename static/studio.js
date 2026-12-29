@@ -66,10 +66,11 @@ function box(title, txt) {
   d.append(element("h3", title), element("pre", txt));
   return d;
 }
-function markCheck(ok) {
+function markCheck(ok, solution) {
   if (!session) return;
   session.attempts++;
   if (ok) session.passed[item.id] = true;
+  if (ok && item.id === "60-reserve" && solution) session.reserve = solution;
   if (session.assessment?.exam && session.ids.every(id=>session.passed[id]))
     draftStore.setItem("exam:"+session.assessment.key,"passed");
   storeRound();
@@ -171,6 +172,20 @@ async function transition(t, next) {
   if (run) {
     if (!confirm("Сменить лабораторию и удалить её временные файлы?")) return;
     if (!(await action("stop"))) return;
+  }
+  // A reload on the catalogue leaves the old lab detached from the editor.
+  // Never reuse its files when entering or leaving a practice round.
+  if (routing.hasParked() && session?.start !== next?.start) {
+    busy = true;
+    try {
+      if (!await routing.releaseParked()) return;
+    } catch (error) {
+      alert(error.message);
+      return;
+    } finally {
+      busy = false;
+      routing.flush();
+    }
   }
   if (session && session.start !== next?.start)
     for (let id of session.ids)
