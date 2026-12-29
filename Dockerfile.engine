@@ -2,4 +2,6 @@ FROM docker:28-dind
 RUN apk add --no-cache bash coreutils nano grep && docker compose version
 ENV DOCKER_HOST=unix:///var/run/docker.sock DOCKER_TLS_CERTDIR="" TERM=xterm-256color
 WORKDIR /lab
-ENTRYPOINT ["dockerd","--host=unix:///var/run/docker.sock","--storage-driver=vfs"]
+# Keep docker:dind's entrypoint: it delegates cgroup v2 controllers before
+# starting dockerd. Explicit daemon arguments keep the API on the Unix socket.
+CMD ["dockerd","--host=unix:///var/run/docker.sock","--storage-driver=vfs"]

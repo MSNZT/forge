@@ -168,6 +168,16 @@ async def main():
             ok, detail = await lab.check(t)
             if not ok:
                 raise ValueError(f"ответ завершился с {code}, {out}, {detail}")
+            if uid == "18-limit":
+                # Inspect records the request even when runc cannot apply it.
+                lab.stage = "Проверка лимита памяти процесса api"
+                _, actual = await lab.shell(
+                    "docker exec api sh -c 'if [ -f /sys/fs/cgroup/cgroup.controllers ]; "
+                    "then cat /sys/fs/cgroup/memory.max; "
+                    "else cat /sys/fs/cgroup/memory/memory.limit_in_bytes; fi'"
+                )
+                if actual.strip() != "67108864":
+                    raise ValueError(f"В cgroup api ожидалось 67108864 байт, получено {actual}")
             if smoke and t.get("file"):
                 ok, detail = await lab.check(t)
                 if not ok:

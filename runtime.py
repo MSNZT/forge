@@ -253,15 +253,14 @@ class Lab:
         await self.stop()
         backend = t.get("backend", False)
         go = t.get("go", False) or t.get("sdk", False)
-        await self.prepare_image(
-            "engine" if engine else "go" if go else "backend" if backend else "linux"
-        )
+        image = "engine" if engine else "go" if go else "backend" if backend else "linux"
+        await self.prepare_image(image)
         if engine:
             await self.ensure_pull("busybox:1.36")
         self.stage = "Создаю учебный контейнер"
         self.name = "forge-" + secrets.token_hex(8)
         flags = (
-            ["--privileged"]
+            ["--privileged", "--cgroupns=private"]
             if engine
             else ["--init", "--cap-drop=ALL", "--security-opt=no-new-privileges"]
         )
@@ -304,15 +303,7 @@ class Lab:
                 "--log-opt",
                 "max-size=5m",
                 *flags,
-                "forge-engine:1"
-                if engine
-                else (
-                    "forge-go:4"
-                    if go
-                    else "forge-backend:2"
-                    if backend
-                    else "forge-linux:1"
-                ),
+                build_images.SPECS[image][0],
             )
             if kind:
                 self.stage = "Поднимаю кластер Kubernetes в kind"

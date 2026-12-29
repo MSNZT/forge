@@ -1,6 +1,7 @@
 """Launch regression checks without Docker or persistent progress."""
 
 import json
+import build_images
 import unittest
 from unittest.mock import AsyncMock, patch
 from aiohttp.test_utils import make_mocked_request
@@ -15,6 +16,17 @@ class LaunchChecks(unittest.IsolatedAsyncioTestCase):
             await Lab(False).prepare_image("go")
             self.assertEqual(docker.await_count, 1)
             self.assertEqual(docker.await_args.args[:2], ("image", "inspect"))
+
+    async def test_nested_engine(self):
+        lab = Lab(True)
+        lab.transfer = AsyncMock()
+        with patch("runtime.docker", AsyncMock(return_value=(0, ""))) as docker:
+            await lab.start(server.tasks["18-limit"])
+            run = next(c.args for c in docker.await_args_list if c.args[0] == "run")
+            self.assertIn("--cgroupns=private", run)
+            self.assertEqual(run[-1], build_images.SPECS["engine"][0])
+            self.assertNotIn("--entrypoint", run)
+            await lab.stop()
 
     async def test_linux_only(self):
         async def missing(*args, **kw):
