@@ -353,7 +353,7 @@ function lessonBody(root, m) {
   if(m.id==="96") root.append(sagaDemo());
   const parts = m.theory.split("\n\n");
   const example = [E("pre",x.code), E("p",x.why)];
-  if (Number(m.id) <= 16 || ["18","61","63","67","72","74","115","117","118","119","120","98","99","100","101","104"].includes(m.id)) example[0].dataset.commands = "true";
+  if (Number(m.id) <= 16 || ["18","33","61","63","67","72","74","115","117","118","119","120","98","99","100","101","104"].includes(m.id)) example[0].dataset.commands = "true";
   if (m.algorithmSections) {
     m.algorithmSections.forEach(([heading,body],index)=>{
       root.append(E("h2",heading),E("p",body));
@@ -389,7 +389,8 @@ function lessonBody(root, m) {
       }
       if(terms[i])root.append(terms[i]);
       const exampleAt = {
-        10:2, 12:2, 13:2, 14:2, 15:2, 16:2, 18:3, 36:2, 42:3, 46:5, 55:2, 56:2,
+        10:2, 12:2, 13:2, 14:2, 15:2, 16:2, 18:3, 19:3, 23:2, 24:2, 25:3, 26:2, 27:2, 28:4,
+        29:2, 33:7, 36:2, 42:3, 46:5, 55:2, 56:2,
         57:2, 58:3, 59:2, 63:3, 65:4, 66:2, 67:2, 68:2, 71:3, 72:2, 74:2, 77:2, 79:3, 81:2, 82:2,
         85:4, 86:2, 87:2, 93:3, 95:3, 96:3, 97:2, 98:2, 99:2, 104:5
       }[m.id] || 1;

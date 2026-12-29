@@ -80,7 +80,7 @@ function colorExamples(root, m) {
       const cls = (commands.test(word) || word.startsWith("./")) ? "command" :
         /^['"]/.test(word) ? "literal" : /^--?\w/.test(word) ? "flag" :
         /^[|><&;$]/.test(word) ? "operator" :
-        /^(rate|increase|histogram_quantile|thresholds|readinessProbe|httpGet|periodSeconds|failureThreshold|export|default|function|const|workdir|entrypoint|copy|cmd|run|env|services|image|command|environment|spec|selector|ports|targetPort|replicas|strategy|rollingUpdate|maxSurge|maxUnavailable|location|proxy_set_header|client_max_body_size|default_type|root|always|proxy_pass|proxy_next_upstream|proxy_next_upstream_tries|add_header|func|return|package|import|var|int|string|if|else|for|range|defer|case|continue|break|chan|interface|map|nil|type|struct|select|from|where|left|right|inner|outer|join|on|and|or|in|is|asc|desc|coalesce|values|order|by|group|as|limit|with|distinct|explain|analyze|buffers|format|index|include|begin|commit|rollback|savepoint|vacuum|release|returning|update|delete|create|table|primary|key|references|update|insert|into|null|not|check|unique|having|count|avg|sum|filter|def|class)$/i.test(word) ? "keyword" :
+        /^(rate|increase|histogram_quantile|thresholds|readinessProbe|httpGet|periodSeconds|failureThreshold|export|default|function|const|workdir|entrypoint|copy|cmd|run|env|services|image|command|environment|spec|selector|ports|targetPort|replicas|strategy|rollingUpdate|maxSurge|maxUnavailable|location|proxy_set_header|client_max_body_size|default_type|root|always|proxy_pass|proxy_next_upstream|proxy_next_upstream_tries|add_header|func|return|package|import|var|int|string|if|else|for|range|defer|case|continue|break|chan|interface|map|nil|type|struct|select|from|where|left|right|inner|outer|join|on|and|or|in|is|asc|desc|coalesce|values|order|by|group|as|limit|with|distinct|explain|analyze|buffers|format|index|include|begin|commit|rollback|savepoint|vacuum|release|returning|update|delete|create|table|primary|key|references|update|insert|into|null|not|check|unique|having|count|avg|sum|filter|def|class|async|await|assert|except|try|finally|raise|yield|None|True|False|lambda)$/i.test(word) ? "keyword" :
         /^\d+$/.test(word) ? "number" : word.startsWith("//") ? "comment" : "";
       node.append(cls ? element("span",word,"tok-"+cls) : document.createTextNode(word));
     }
@@ -105,11 +105,15 @@ function colorExamples(root, m) {
     const observability=!primer && !sql && !shell &&
       (m.capstone || /^(sum(?:\s+by\s*\(|\()|histogram_quantile\()/.test(raw));
     const k6=!primer && /^(?:import http from |const cart = |thresholds:)/.test(raw);
+    const pythonSample = !primer && !shell && !sql && !solution &&
+      ["19","20","23","24","25","26","27","28","29","30","33"].includes(m.id) &&
+      /^(?:from |import |(?:async )?def |for |try:|conn\.execute\(|r\.set\(|\w+\s*=)/m.test(raw);
     const goSample=m.go && !transcript && !primer && /:=|\.WithLabelValues\(|\b(?:func|var|interface|map|struct)\b/.test(raw);
-    if(!solution && !k6 && !config && !goSample && !observability && !nginx && !shell && !sql && !((m.trace || m.algorithmSections) && !primer) && !/\b(func|return|SELECT|def|package|select|defer|type)\b/.test(raw)) continue;
+    if(!solution && !pythonSample && !k6 && !config && !goSample && !observability && !nginx && !shell && !sql && !((m.trace || m.algorithmSections) && !primer) && !/\b(func|return|SELECT|def|package|select|defer|type)\b/.test(raw)) continue;
     pre.classList.add("snippet");
     if(language) pre.dataset.lang=language;
     else if(config) pre.dataset.lang=config;
+    else if(pythonSample) pre.dataset.lang="Python";
     else if(k6) pre.dataset.lang="JavaScript";
     else if(observability) pre.dataset.lang=m.id==="144"?"LogQL":"PromQL";
     else if(nginx) pre.dataset.lang="Nginx";
