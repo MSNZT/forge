@@ -35,7 +35,8 @@ for path in sorted(Path(__file__).with_name("lessons").glob("*.txt")):
     for row in rows.splitlines():
         if not row.strip():
             continue
-        slug, name, goal, note, hint, answer, check, *extra = row.split("~")
+        # Decode embedded newlines only after separating physical task records.
+        slug, name, goal, note, hint, answer, check, *extra = row.replace("↵", "\n").split("~")
         uid = key + "-" + slug
         assert (
             uid not in tasks
@@ -48,9 +49,9 @@ for path in sorted(Path(__file__).with_name("lessons").glob("*.txt")):
             "goal": goal,
             "note": note,
             "hint": hint,
-            "answer": answer.replace("↵", "\n"),
+            "answer": answer,
             "check": check,
-            "setup": setup + "\n" + (extra[0] if extra else "").replace("↵", "\n"),
+            "setup": setup + "\n" + (extra[0] if extra else ""),
             "engine": module["engine"],
         }
         tasks[uid] = task

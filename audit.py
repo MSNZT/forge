@@ -255,6 +255,8 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
             for key in ("setup", "check", "run"):
                 if key in t:
                     with self.subTest(id=uid, script=key):
+                        # Bash may accept an undecoded line marker as part of a word.
+                        self.assertNotIn("↵", t[key], "Остался маркер переноса строки")
                         subprocess.run(["bash", "-n", "-c", t[key]], check=True)
 
     async def test_editor(self):
