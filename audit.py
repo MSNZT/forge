@@ -49,11 +49,12 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
                 if lesson["id"] in ("36","37"):
                     self.assertIn("-race", tasks[v["id"]]["check"])
 
-    def test_linux_assessment_bank(self):
+    def test_terminal_assessment_banks(self):
         from school import school
-        linux = next(t for t in school(modules)["tracks"] if t["key"] == "linux")
+        ids = set(next(t for t in school(modules)["tracks"] if t["key"]=="linux")["ids"])
+        ids.update({"09","80","112","113","114","146"})
         for lesson in modules:
-            if lesson["id"] not in linux["ids"]:
+            if lesson["id"] not in ids:
                 continue
             with self.subTest(id=lesson["id"]):
                 variants = lesson["assessments"]

@@ -2,6 +2,16 @@
 
 // Models are intentionally deterministic. The adjacent terminal uses real processes.
 const serviceModels={
+  80:{
+    title:"Что останется после слияния?",
+    controls:["Взять таймаут 5 с из main","Включить кеш из feature"],
+    labels:["Общий предок","Выбрано","Выполнено"],
+    run([timeout,cache]){
+      const chosen=(timeout?"5 с":"2 с")+(cache?" · кеш":" · без кеша");
+      return [["2 с · без кеша",chosen,(Number(timeout)+Number(cache))+" из 2"],timeout&&cache?-1:1,
+        timeout&&cache?"Обе правки сохранены. Теперь проверь поведение приложения при медленном ответе с пустым кешем.":timeout?"Сохранилась версия main целиком. Кеш из feature исчез.":cache?"Кеш включён, но вернулся старый таймаут. Запрос длиной 3 секунды снова не успеет завершиться.":"Сейчас выбран общий предок. Маркеров конфликта нет, но обе правки потеряны."];
+    }
+  },
   36:{
     title:"Что разбудит получателя в select?",
     controls:["Канал закрыт и пуст","Контекст отменён","Отключить канал через nil"],

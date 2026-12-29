@@ -2,6 +2,7 @@ from pathlib import Path
 
 import backend
 import linux_assessments
+import git_assessments
 
 examples = {}
 for example in Path(__file__).with_name("examples.txt").read_text().splitlines():
@@ -62,6 +63,7 @@ import track, curriculum, live
 modules.extend(track.modules)
 tasks.update(track.tasks)
 linux_assessments.attach(modules, tasks)
+git_assessments.attach(modules, tasks)
 live.attach(modules, tasks)
 curriculum.apply(modules, tasks)
 import primer

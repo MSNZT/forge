@@ -1,31 +1,12 @@
 """Independent entry and exit scenarios for Linux. Each runs in a fresh /lab."""
 from backend.spec import write
 
+from functools import partial
+import terminal_assessments
+
 bank = {}
-
-
-def pair(number, setup, entry, exam):
-    key = str(number).zfill(2)
-    for phase, (title, goal, answer, check) in zip(("entry", "exam"), (entry, exam)):
-        uid = key + "-" + phase
-        public = dict(id=uid, assessmentOnly=phase, title=title, goal=goal, engine=False)
-        bank[uid] = dict(
-            **public, setup=setup, check="set -e\n" + check, answer=answer,
-            note="Результат проверяется в /lab.", hint="Сверь результат с условием.",
-        )
-
-
-def attach(modules, tasks):
-    lessons = {m["id"]: m for m in modules}
-    for uid, task in bank.items():
-        if uid in tasks:
-            raise ValueError(f"Повтор идентификатора {uid}")
-        tasks[uid] = task
-        lesson = lessons[uid.split("-")[0]]
-        lesson.setdefault("assessments", []).append({
-            k: task[k] for k in ("id", "title", "goal", "assessmentOnly", "engine")
-        })
-
+pair = partial(terminal_assessments.pair, bank)
+attach = partial(terminal_assessments.attach, bank)
 
 pair(1, """mkdir -p 'build notes'
 printf 'init\\ncompile\\npackage\\nready\\n' > 'build notes/output'
