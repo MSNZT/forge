@@ -453,3 +453,41 @@ function queryDemo() {
   render();
   return box;
 }
+
+// A small, fixed fixture makes the order of LEFT JOIN and WHERE visible.
+function joinDemo() {
+  const box=E("section","","hostDemo metricDemo queryDemo joinDemo");
+  const code=E("code"), table=E("table"), body=E("tbody"), head=E("thead"), row=E("tr");
+  const tip=E("output");
+  const filter=picker([["on","В ON"],["where","В WHERE"],["either","В WHERE или NULL"]]);
+  filter.setAttribute("aria-label","Где проверять статус заказа");
+  table.setAttribute("aria-label","Строки после соединения и отбора");
+  tip.setAttribute("aria-live","polite");
+  for(const name of ["name","id заказа","status"]) row.append(E("th",name));
+  head.append(row);
+  table.append(head,body);
+  const clients=[[1,"Анна"],[2,"Илья"],[3,"Олег"]];
+  const orders=[{id:7,client:1,status:"paid"},{id:8,client:1,status:"new"},{id:9,client:2,status:"new"}];
+  function paint() {
+    const on=filter.value==="on", either=filter.value==="either";
+    code.textContent="SELECT c.name, o.id, o.status\nFROM clients c LEFT JOIN orders o\n  ON c.id = o.client_id"+
+      (on?" AND":"\nWHERE")+" o.status = 'paid'"+(either?" OR o.id IS NULL":"")+"\nORDER BY c.id, o.id;";
+    body.replaceChildren();
+    for(const [id,name] of clients){
+      const matches=orders.filter(o=>o.client===id && (!on||o.status==="paid"));
+      for(const order of matches.length?matches:[null]){
+        if(!on && order?.status!=="paid" && !(either&&!order))continue;
+        const tr=E("tr");
+        for(const value of [name,order?.id??"NULL",order?.status??"NULL"])
+          tr.append(E("td",String(value)));
+        body.append(tr);
+      }
+    }
+    tip.textContent=on?"В ON мы ищем только оплаты. Для Ильи и Олега совпадений нет, поэтому LEFT JOIN создаёт для каждого строку с NULL.":either?"Олег вернулся. У Ильи есть совпадение по номеру клиента, поэтому строку с NULL соединение не создало. Заказ 9 не проходит ни одну часть WHERE.":"У Ильи после соединения остался новый заказ, у Олега статус NULL. Условие WHERE сохраняет только строки, где сравнение дало истину. Оба исчезли.";
+  }
+  filter.onchange=paint;
+  box.append(E("b","Вернуть всех клиентов и показать только их оплаты"),
+    E("p","У Анны оплачен заказ 7 и открыт заказ 8. У Ильи только новый заказ 9. У Олега заказов нет. Перенеси проверку статуса и проследи за Ильёй."),filter,code,table,tip);
+  paint();
+  return box;
+}

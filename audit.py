@@ -53,6 +53,7 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
         from school import school
         ids = set(next(t for t in school(modules)["tracks"] if t["key"]=="linux")["ids"])
         ids.update({"09","80","112","113","114","146"})
+        ids.update({"11","98","99","100","101","102","103"})
         ids.update({"10","81","117","73","32","118"})
         self.assertTrue(ids <= {m["id"] for m in modules})
         for lesson in modules:

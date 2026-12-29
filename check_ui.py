@@ -85,7 +85,7 @@ window.addEventListener("load", async () => {
         for (const id of ids) expect(byID(id) && blockModules(block).includes(locate(byID(id))), id);
       }
     }
-    for(const [roleKey,index,count] of [["backend",1,10],["backend",2,6],["backend",4,4],["backend",8,2],["backend",10,7],["backend",12,2],["platform",1,3],["platform",2,3],["platform",3,5],["platform",4,6],["platform",5,5]]){
+    for(const [roleKey,index,count] of [["backend",1,10],["backend",2,6],["backend",4,4],["backend",6,4],["backend",8,2],["backend",10,7],["backend",12,2],["backend",22,3],["platform",1,3],["platform",2,3],["platform",3,5],["platform",4,6],["platform",5,5],["platform",11,5]]){
       const block=roleBy(roleKey).blocks[index];
       for(const exam of [false,true]){
         const ids=assessmentIds(block,exam);
@@ -179,7 +179,7 @@ window.addEventListener("load", async () => {
         player.querySelector('[aria-label="Шаг вперёд"]').click();
         expect(output.textContent===frames.at(-1)[3],"Шаг вперёд "+m.id);
       }
-      const outcomes = {10:"22",38:"200",73:"Обнаружена","03":"Текст","04":"Терминал","08":"2",12:"Недоступен",13:"cat /etc/hostname",
+      const outcomes = {10:"22",38:"200",73:"Обнаружена",98:"12",101:"1000","03":"Текст","04":"Терминал","08":"2",12:"Недоступен",13:"cat /etc/hostname",
         14:"№ 42",15:"fast",18:"Ожидание",36:"Отмена",37:"1",39:"1",54:"41 пропущено",55:"Готово",66:"4",59:"Можно",72:"HTTP 200",80:"2 из 2"};
       if (outcomes[m.id]) {
         const flows=document.querySelectorAll("#read forge-flow");
@@ -230,6 +230,15 @@ window.addEventListener("load", async () => {
         const nextStep = $("#read .gitDemo button");
         for (let i=0;i<3;i++) nextStep.click();
         expect($("#read .firstBad")?.textContent === "5" && nextStep.disabled, "Граница регрессии");
+      }
+      if (m.id === "103") {
+        const mode=$("#read .joinDemo select");
+        for (const [value,names] of [["where","Анна"],["either","Анна,Олег"],["on","Анна,Илья,Олег"]]) {
+          mode.value=value;
+          mode.dispatchEvent(new Event("change"));
+          const rows=document.querySelectorAll("#read .joinDemo tbody tr");
+          expect([...rows].map(row=>row.cells[0].textContent).join(",")===names,"Отбор LEFT JOIN "+value);
+        }
       }
       if (m.id === "102") {
         const next = $("#read .queryDemo button");

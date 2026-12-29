@@ -88,6 +88,53 @@ test "$(bash notify 16)" = SKIP
 test "$(redis-cli GET notice:16)" = prior
 test "$(redis-cli TTL notice:16)" -gt 300""")
 
+task("entry","Две цены и одна карточка",
+     "В prices запиши две строки вида номер|цена. Сначала товар 77, затем 42. У товара 42 в card:42 измени только поле name на Black Tea. Цены, остаток, сессию и счётчик сохрани.",
+     "Цена хранится отдельно от имени.","Проверь тип ключа перед чтением.",
+     """for id in 77 42; do
+  echo "$id|$(redis-cli --raw GET "price:$id")"
+done > prices
+redis-cli HSET card:42 name 'Black Tea'""",
+     r"""set -eu
+diff -u <(printf '77|0\n42|900\n') prices
+test "$(redis-cli --raw HGET card:42 name)" = 'Black Tea'
+test "$(redis-cli HGET card:42 available)" = 5
+test "$(redis-cli HLEN card:42)" = 2
+test "$(redis-cli GET price:77)" = 0
+test "$(redis-cli GET price:42)" = 900
+test "$(redis-cli GET session:17)" = active
+test "$(redis-cli GET visits)" = 10""")
+
+task("exam","Стартовая квота",
+     "Напиши quota. Вызов bash quota ID N должен одной командой Redis создать ключ quota:ID со значением N на 120 секунд, только если его нет. Выведи итоговое значение ключа. Существующую квоту, даже нулевую, и её срок менять нельзя. При одновременном запуске все должны увидеть значение первого создателя.",
+     "После попытки создания прочитай итоговое значение.","В Redis ноль и отсутствие ключа различаются.",
+     """cat > quota <<'END'
+set -eu
+redis-cli SET "quota:$1" "$2" NX EX 120 >/dev/null
+redis-cli --raw GET "quota:$1"
+END""",
+     r"""set -eu
+d=$(mktemp -d)
+trap 'rm -rf "$d"; redis-cli DEL quota:31 quota:32 quota:33 >/dev/null' EXIT
+redis-cli DEL quota:31 quota:32 quota:33 >/dev/null
+redis-cli SET quota:31 0 EX 600 >/dev/null
+test "$(bash quota 31 50)" = 0
+test "$(redis-cli GET quota:31)" = 0
+test "$(redis-cli TTL quota:31)" -gt 500
+test "$(bash quota 32 9)" = 9
+test "$(bash quota 32 11)" = 9
+test "$(redis-cli GET quota:32)" = 9
+ttl=$(redis-cli TTL quota:32)
+test "$ttl" -ge 110
+test "$ttl" -le 120
+for n in 3 6 8 15; do bash quota 33 "$n" > "$d/$n" & echo "$!" >> "$d/pids"; done
+while read -r pid; do wait "$pid"; done < "$d/pids"
+winner=$(redis-cli GET quota:33)
+case "$winner" in 3|6|8|15) ;; *) exit 1 ;; esac
+for n in 3 6 8 15; do test "$(cat "$d/$n")" = "$winner"; done
+test "$(redis-cli TTL quota:33)" -gt 0
+test "$(redis-cli GET session:17)" = active""")
+
 module(99,"PostgreSQL","Восстановление без потери новых заказов",
        "Разверни копию в отдельной базе, сравни данные и верни одну пропавшую запись.",
        """В 10 утра сделали копию. В 10:05 приняли ещё один заказ. В 10:10 заметили, что старый заказ исчез. Если вернуть рабочую базу целиком к десяти часам, вместе с ошибкой пропадёт новая продажа. Поэтому сначала восстановим копию рядом и заберём только то, что действительно утрачено.
@@ -160,3 +207,32 @@ expected[1]=(2,2,200,'paid','2026-01-02')
 expected.append((7,4,700,'paid','2026-01-05'))
 assert rows('postgres')==expected, 'Проверь заказ 3 и изменения после снимка'
 CHECK""",backup+"\n"+restore+"""\npsql -v ON_ERROR_STOP=1 -d postgres -c "DELETE FROM orders WHERE id=3; UPDATE orders SET status='paid' WHERE id=2; INSERT INTO orders VALUES(7,4,700,'paid','2026-01-05')" """)
+
+task("entry","Проверить спорную продажу",
+     "Восстанови shop.dump в базу archive. В amounts запиши две строки без подписей. Сначала сумма оплаченных заказов в archive, затем в postgres. Рабочие данные и архив оставь без изменений.",
+     "Одинаковое число строк не гарантирует равную сумму.","Укажи базу при каждом подключении.",
+     """createdb archive
+pg_restore --exit-on-error --single-transaction -d archive shop.dump
+for db in archive postgres; do
+  psql -X -At -d "$db" -c "SELECT SUM(amount) FROM orders WHERE status='paid'"
+done > amounts""",
+     snapshot+"""from pathlib import Path
+assert rows('archive')==expected, 'Проверь содержимое archive'
+expected[1]=(2,2,200,'paid','2026-01-02')
+assert rows('postgres')==expected, 'Рабочая база изменилась'
+assert Path('amounts').read_text().splitlines()==['700','900'], 'Сверь обе суммы'
+CHECK""",backup+"""\npsql -v ON_ERROR_STOP=1 -c "UPDATE orders SET status='paid' WHERE id=2" """)
+
+task("exam","Две пропавшие продажи",
+     "В postgres пропали заказы 1 и 4. Восстанови shop.dump в отдельную базу recovery и верни из неё только эти заказы. Не потеряй новую продажу и изменения других строк. В recovery оставь исходный снимок.",
+     "Сравни два набора по идентификаторам.","Убедись, что обе утраченные строки есть в архиве.",
+     restore+"""
+set -o pipefail
+psql -X -v ON_ERROR_STOP=1 -d recovery -c 'COPY (SELECT id,client_id,amount,status,day FROM orders WHERE id IN (1,4)) TO STDOUT WITH CSV' |
+psql -X -v ON_ERROR_STOP=1 -d postgres -c 'COPY orders(id,client_id,amount,status,day) FROM STDIN WITH CSV'""",
+     snapshot+"""assert rows('recovery')==expected, 'Проверь снимок'
+expected[2]=(3,1,320,'paid','2026-01-03')
+expected[4]=(5,3,200,'new','2026-01-03')
+expected.append((8,4,50,'paid','2026-01-06'))
+assert rows('postgres')==expected, 'Сверь все поля восстановленных и изменённых заказов'
+CHECK""",backup+"""\npsql -v ON_ERROR_STOP=1 -d postgres -c "DELETE FROM orders WHERE id IN (1,4); UPDATE orders SET amount=320 WHERE id=3; UPDATE orders SET status='new' WHERE id=5; INSERT INTO orders VALUES(8,4,50,'paid','2026-01-06')" """)

@@ -153,6 +153,64 @@ grep -iq '^ETag: "item-42-r9"' after.h
 test "$(psql -Atc 'SELECT id,price,revision FROM products ORDER BY id')" = "$(printf '42|1100|9\\n77|450|3\\n85|0|1')"
 curl -fsS -H 'If-None-Match: "item-42-r8"' http://127.0.0.1:8090/items/42 | jq -e '.price==1100 and .revision==9'""")
 
+task("entry","Цена без повторной загрузки",
+    "Запроси GET /items/85 у 127.0.0.1:8090. Сохрани тело в free.json и заголовки в first.h. Отправь второй GET с меткой из первого ответа в If-None-Match. Запиши заголовки ответа 304 в confirm.h. Цену и версию в базе не меняй.",
+    "Нулевая цена не означает отсутствие товара.","Метка передаётся вместе с кавычками.",
+    r"""addr=http://127.0.0.1:8090/items/85
+curl -fsS -D first.h "$addr" > free.json
+tag=$(tr -d '\r' < first.h | awk 'tolower($1)=="etag:" {print $2}')
+curl -fsS -H "If-None-Match: $tag" -D confirm.h -o /dev/null "$addr" """,
+    r"""set -eu
+jq -es 'length==1 and .[0]=={"price":0,"revision":1}' free.json >/dev/null
+grep -Eq '^HTTP/[^ ]+ 200' first.h
+grep -Eq '^HTTP/[^ ]+ 304' confirm.h
+for f in first.h confirm.h; do grep -iq '^ETag: "item-85-r1"' "$f"; done
+grep -q 'GET /items/85 HTTP/.* 304' catalog.log
+test "$(psql -XAtc 'SELECT price,revision FROM products WHERE id=85')" = '0|1'""")
+
+task("exam","Сохранить локальную карточку",
+    "Напиши файл refresh. Вызов bash refresh URL ETAG ФАЙЛ отправляет GET с If-None-Match из ETAG. При 200 замени ФАЙЛ телом ответа и напечатай новую метку с кавычками. При 304 сохрани файл без изменений и напечатай прежнюю метку. При 404 или сбое соединения сохрани файл, заверши с ошибкой и не выводи ничего в stdout. Для эксперимента используй http://127.0.0.1:8090/items/77.",
+    "Различай файл нового ответа и локальную копию.","При 304 клиенту понадобится прежнее тело.",
+    r"""cat > refresh <<'END'
+set -eu
+tmp=$(mktemp "$3.tmp.XXXXXX")
+trap 'rm -f "$tmp" "$tmp.h"' EXIT
+code=$(curl -sS --max-time 3 -H "If-None-Match: $2" -D "$tmp.h" -o "$tmp" -w '%{http_code}' "$1")
+case "$code" in
+  200)
+    tag=$(tr -d '\r' < "$tmp.h" | awk 'tolower($1)=="etag:" {print $2}')
+    test -n "$tag"
+    mv -- "$tmp" "$3"
+    echo "$tag" ;;
+  304) echo "$2" ;;
+  *) exit 1 ;;
+esac
+END""",
+    r"""set -eu
+d=$(mktemp -d)
+trap 'rm -rf "$d"' EXIT
+out="$d/saved item"
+root=http://127.0.0.1:8090/items
+for row in '77 3 450' '42 8 1000' '85 1 0'; do
+  read -r id rev price <<< "$row"
+  tag=$(printf '"item-%s-r%s"' "$id" "$rev")
+  echo previous > "$out"
+  bash refresh "$root/$id" '"older"' "$out" > "$d/tag"
+  test "$(cat "$d/tag")" = "$tag"
+  jq -es --argjson p "$price" --argjson r "$rev" 'length==1 and .[0]=={price:$p,revision:$r}' "$out" >/dev/null
+  echo "  " >> "$out"
+  cp "$out" "$d/before"
+  bash refresh "$root/$id" "$tag" "$out" > "$d/tag"
+  test "$(cat "$d/tag")" = "$tag"
+  cmp "$out" "$d/before"
+  grep -q "GET /items/$id HTTP/.* 304" catalog.log
+done
+for url in "$root/999" http://127.0.0.1:8091/items/77; do
+  if bash refresh "$url" "$tag" "$out" > "$d/tag"; then exit 1; fi
+  test ! -s "$d/tag"
+  cmp "$out" "$d/before"
+done""")
+
 module(100,"Инциденты","Смена · цена на витрине",
     "Восстанови карточки магазина. Сохрани корзину, сессию и новые заказы.",
     """Служба поддержки прислала скриншот старой цены. На графике все запросы успешны. Начни с одного товара и зафиксируй цену, revision, ETag и X-Source. Затем повтори запрос для другого товара. Разница между ответами часто сразу показывает, искать общую причину или проверять конкретную запись.
@@ -248,3 +306,37 @@ pg_restore --exit-on-error --single-transaction -d recovery shop.dump
 set -o pipefail
 psql -d recovery -c 'COPY (SELECT * FROM products WHERE id=42) TO STDOUT WITH CSV' | psql -d postgres -c 'COPY products FROM STDIN WITH CSV'""",
     "После снимка магазин продолжал принимать заказы. Восстановление рядом позволило вернуть карточку, не потеряв покупку. Перед импортом проверяй список исчезающих товаров.",late=True)
+
+# Assessment cases reuse the live verifier without adding a review to a practice task.
+constraints = (
+    " Адреса карточек — http://127.0.0.1:8090/items/42, /items/77 и /items/85."
+    " Правильные пары цены и редакции для них — 1000 и 8, 450 и 3, 0 и 1."
+    " Сохрани корзину, сессию, заказы, исходный код и запущенный процесс."
+    " Рабочая БД postgres, срок кеша 300 секунд."
+)
+task("entry","Ошибка на бесплатном товаре",
+    "Витрина отдаёт 503 для бесплатного товара 85. Сохрани исходное значение product:85 без изменений под ключом evidence:85 и восстанови выдачу всех карточек."+constraints,
+    "Проверь, как приложение читает значение.","Посмотри последние события в журнале.",
+    "redis-cli RENAME product:85 evidence:85",
+    """set -eu
+test "$(redis-cli --raw GET evidence:85)" = 'price=0;revision=1' || { echo 'Сохрани исходную запись'; exit 1; }
+"""+verify % (digest,"entry",orders),
+    """redis-cli SET product:85 'price=0;revision=1' >/dev/null"""+launch)
+
+task("exam","Пропажа, которую скрывал кеш",
+    "После импорта на витрине видна старая цена товара 77, но в postgres его уже нет. У товара 85 тоже неверная цена. Восстанови shop.dump в отдельную базу recovery и верни из неё товар 77. Исправь выдачу всех карточек. Не потеряй заказ 7, принятый после создания копии."+constraints,
+    "Сверь ответ с источником и состоянием кеша.","Работай с копией в отдельной базе.",
+    """createdb recovery
+pg_restore --exit-on-error --single-transaction -d recovery shop.dump
+set -o pipefail
+psql -X -v ON_ERROR_STOP=1 -d recovery -c 'COPY (SELECT * FROM products WHERE id=77) TO STDOUT WITH CSV' |
+psql -X -v ON_ERROR_STOP=1 -d postgres -c 'COPY products FROM STDIN WITH CSV'
+redis-cli DEL product:77 product:85""",
+    """set -eu
+test "$(psql -XAt -d recovery -c 'SELECT id,price,revision FROM products ORDER BY id')" = "$(printf '42|1000|8\\n77|450|3\\n85|0|1')"
+test "$(psql -XAt -d recovery -c 'SELECT count(*) FROM orders')" = 6
+"""+verify % (digest,"exam",orders+[(7,4,700,'paid','2026-01-05')]),
+    """pg_dump -Fc -d postgres -f shop.dump
+psql -X -v ON_ERROR_STOP=1 -d postgres -c "DELETE FROM products WHERE id=77; INSERT INTO orders VALUES(7,4,700,'paid','2026-01-05')"
+redis-cli SET product:77 '{"price":350,"revision":2}' >/dev/null
+redis-cli SET product:85 '{"price":1,"revision":0}' >/dev/null"""+launch)
