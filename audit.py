@@ -35,7 +35,9 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
         self.assertCountEqual([t["id"] for m in modules for t in m["items"] + m.get("assessments", [])], list(tasks))
 
     def test_independent_go_exam(self):
-        for lesson in modules[:4]:
+        for lesson in modules:
+            if int(lesson["id"]) not in (76,77,78,79,34,83,84,35,36,37):
+                continue
             variants = lesson["assessments"]
             self.assertEqual({v["assessmentOnly"] for v in variants}, {"entry","exam"})
             goals = {t["goal"] for t in lesson["items"]}
@@ -44,6 +46,8 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
                 self.assertNotIn(v["goal"], goals)
                 goals.add(v["goal"])
                 self.assertIn("go test", tasks[v["id"]]["check"])
+                if lesson["id"] in ("36","37"):
+                    self.assertIn("-race", tasks[v["id"]]["check"])
 
     def test_linux_assessment_bank(self):
         from school import school
@@ -110,7 +114,11 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(m["env"], "pg")
                 self.assertEqual(len(m["items"]), 2)
                 self.assertGreaterEqual(len(m["readingSections"]), 4)
-                for item in m["items"]:
+                if m["id"] in ("134", "135"):
+                    self.assertCountEqual([v["assessmentOnly"] for v in m["assessments"]], ["entry", "exam"])
+                    for v in m["assessments"]:
+                        self.assertFalse({"answer", "hint", "note", "check", "setup"} & v.keys())
+                for item in m["items"] + m.get("assessments", []):
                     t = tasks[item["id"]]
                     self.assertIn("initdb -D /tmp/forgepg", t["setup"])
                     if m["id"] == "140":

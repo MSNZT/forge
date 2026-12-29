@@ -3,7 +3,7 @@
 bank = {}
 
 
-def variant(lesson, phase, title, goal, signature, body, cases, types=""):
+def variant(lesson, phase, title, goal, signature, body, cases, types="", test_imports=""):
     prefix = "package lab\n\n"
     if types:
         prefix += types + "\n\n"
@@ -20,6 +20,7 @@ def variant(lesson, phase, title, goal, signature, body, cases, types=""):
 import (
     "reflect"
     "testing"
+''' + test_imports + '''
 )
 
 func TestContract(t *testing.T) {
@@ -151,3 +152,216 @@ return true""",
     check(Move(stock,"a","b",5),true)
     check(Move(stock,"b","c",3),true)
     check(stock,map[string]int{"a":0,"b":2,"c":5})""")
+
+variant(34, "entry", "Хвост истории",
+    "Верни последние n элементов в исходном порядке. Если n больше длины, верни все. При n ≤ 0 или пустом входе верни nil. Изменения результата не должны затрагивать вход.",
+    "Recent(ids []int, n int) []int",
+    """if n <= 0 || len(ids)==0 { return nil }
+if n > len(ids) { n=len(ids) }
+return append([]int(nil), ids[len(ids)-n:]...)""",
+    """    check(Recent(nil,1), []int(nil))
+    for _, n := range []int{-2,0,1,3,4,10} {
+        ids:=[]int{1,2,2,4}
+        got:=Recent(ids,n)
+        check(got,append([]int(nil),ids[len(ids)-min(max(n,0),4):]...))
+        if len(got)>0 { got[0]=-1 }
+        check(ids,[]int{1,2,2,4})
+    }""")
+variant(34, "exam", "Превью уведомления",
+    "Верни первые limit кодовых точек корректной UTF-8 строки и признак того, что часть текста отброшена. Отрицательный лимит считай нулём. Многоточие не добавляй.",
+    "Preview(text string, limit int) (string, bool)",
+    """if limit < 0 { limit=0 }
+for i := range text {
+    if limit==0 { return text[:i],true }
+    limit--
+}
+return text,false""",
+    """    for _, text:=range []string{"","go","кофе","🛠 Go","é"} {
+        r:=[]rune(text)
+        for n:=-1;n<=len(r)+1;n++ {
+            got,cut:=Preview(text,n)
+            k:=min(max(n,0),len(r))
+            check(got,string(r[:k]))
+            check(cut,k<len(r))
+        }
+    }""")
+variant(83, "entry", "Лимит курьера",
+    "Реализуй метод у *Bag. Добавь положительный вес, если новый вес не превысит Capacity. Сообщи об успехе. При отказе сохрани состояние. Исходный вес от нуля до Capacity.",
+    "(b *Bag) Load(weight int) bool",
+    """if weight<=0 || weight>b.Capacity-b.Used { return false }
+b.Used+=weight
+return true""",
+    """    b:=Bag{Capacity:8,Used:2}
+    for _,x:=range []struct{n int; ok bool; used int}{{-1,false,2},{0,false,2},{7,false,2},{4,true,6},{2,true,8},{1,false,8}} {
+        check(b.Load(x.n),x.ok)
+        check(b,Bag{8,x.used})
+    }""","type Bag struct { Capacity, Used int }")
+variant(83, "exam", "Резервный каталог",
+    "Сначала запроси цену по коду в основном каталоге. При отсутствии вызови резервный. Нулевая цена допустима. Если кода нигде нет, верни 0 и false. Каждый каталог опрашивай максимум один раз.",
+    "LookupPrice(primary, reserve Catalog, code string) (int, bool)",
+    """if v,ok:=primary.Price(code); ok { return v,true }
+if v,ok:=reserve.Price(code); ok { return v,true }
+return 0,false""",
+    """    var calls []string
+    main:=source(func(k string)(int,bool){ calls=append(calls,"main/"+k); return 0,k=="gift" })
+    alt:=source(func(k string)(int,bool){ calls=append(calls,"alt/"+k); return 10,k=="tea" })
+    for _,s:=range []string{"gift","tea","missing"} {
+        calls=nil
+        price,ok:=LookupPrice(main,alt,s)
+        check(price,map[string]int{"tea":10}[s])
+        check(ok,s!="missing")
+        want:=[]string{"main/"+s}
+        if s!="gift" { want=append(want,"alt/"+s) }
+        check(calls,want)
+    }""","type Catalog interface { Price(string) (int, bool) }")
+bank["83"][-1]["test"] += """
+type source func(string)(int,bool)
+func (f source) Price(k string)(int,bool) { return f(k) }
+"""
+
+variant(84, "entry", "Соседние повторы",
+    "Сожми каждую серию одинаковых соседних значений в одно значение. Порядок сохрани, вход не меняй. Для пустого среза верни nil.",
+    "CompactRuns[T comparable](in []T) []T",
+    """var out []T
+for i,v:=range in {
+    if i==0 || v!=in[i-1] { out=append(out,v) }
+}
+return out""",
+    """    check(CompactRuns([]int{}),[]int(nil))
+    check(CompactRuns([]string{"","a","a","",""}),[]string{"","a",""})
+    type ID struct{ N int }
+    ids:=[]ID{{1},{1},{2},{1}}
+    check(CompactRuns(ids),[]ID{{1},{2},{1}})
+    check(ids,[]ID{{1},{1},{2},{1}})""")
+variant(84, "exam", "Две очереди",
+    "Раздели вход по функции accept на два среза. Первый содержит принятые значения, второй остальные. Сохрани порядок внутри каждой группы. Вызывай accept один раз на элемент слева направо. Пустая группа — nil. Вход не меняй.",
+    "SplitBy[T any](in []T, accept func(T) bool) ([]T, []T)",
+    """var yes,no []T
+for _,v:=range in {
+    if accept(v) { yes=append(yes,v) } else { no=append(no,v) }
+}
+return yes,no""",
+    """    var seen []int
+    src:=[]int{4,1,2,1}
+    y,n:=SplitBy(src,func(x int)bool{seen=append(seen,x);return x%2==0})
+    check(y,[]int{4,2});check(n,[]int{1,1})
+    check(src,[]int{4,1,2,1});check(seen,src)
+    a,b:=SplitBy([][]int{{1},{}},func([]int)bool{return false})
+    check(a,[][]int(nil));check(b,[][]int{{1},{}})
+    a,b=SplitBy([][]int{},func([]int)bool{panic("empty")})
+    check(a,[][]int(nil));check(b,[][]int(nil))""")
+
+variant(35, "entry", "Сбой импорта",
+    "Если передан nil, верни nil. В остальных случаях добавь перед текстом ошибки имя файла и разделитель «: ». Исходная ошибка должна находиться через errors.Is даже под несколькими обёртками.",
+    "ImportError(file string, err error) error",
+    """if err==nil { return nil }
+return fmt.Errorf("%s: %w",file,err)""",
+    """    check(ImportError("a",nil),nil)
+    cause:=errors.New("bad row")
+    for _,file:=range []string{"a.csv","2025/price%2.csv"} {
+        err:=ImportError(file,fmt.Errorf("parse: %w",cause))
+        check(errors.Is(err,cause),true)
+        check(err.Error(),file+": parse: bad row")
+    }""",'import "fmt"', '    "errors"\n    "fmt"')
+variant(35, "exam", "Двухбайтовая метка",
+    "Прочитай ровно два байта из r. При успехе верни их строкой, оставив остальной поток нетронутым. При пустом потоке верни пустую строку и io.EOF, при одном байте и конце потока — пустую строку и io.ErrUnexpectedEOF. Другую ошибку чтения сохрани.",
+    "ReadTag(r io.Reader) (string, error)",
+    """var tag [2]byte
+if _,err:=io.ReadFull(r,tag[:]); err!=nil { return "",err }
+return string(tag[:]),nil""",
+    """    for _,x:=range []struct{input, want string; err error}{{"","",io.EOF},{"x","",io.ErrUnexpectedEOF},{"xy","xy",nil},{"xyz","xy",nil}} {
+        r:=strings.NewReader(x.input)
+        v,err:=ReadTag(iotest.OneByteReader(r))
+        check(v,x.want);check(err,x.err);check(r.Len(),max(len(x.input)-2,0))
+    }
+    v,err:=ReadTag(iotest.ErrReader(io.ErrClosedPipe))
+    check(v,"");check(err,io.ErrClosedPipe)""",'import "io"', '    "io"\n    "strings"\n    "testing/iotest"')
+
+variant(36, "entry", "Первый доступный источник",
+    "Дождись одного значения из a или b. Закрытый пустой источник пропускай. Если оба исчерпаны, верни 0 и false. Нуль из открытого источника — допустимое значение. nil считается отключённым источником. Чужие каналы не закрывай.",
+    "FirstLive(a,b <-chan int) (int,bool)",
+    """for a!=nil || b!=nil {
+    select {
+    case v,ok:=<-a:
+        if ok { return v,true }
+        a=nil
+    case v,ok:=<-b:
+        if ok { return v,true }
+        b=nil
+    }
+}
+return 0,false""",
+    """    closed:=make(chan int); close(closed)
+    for _,idle:=range []chan int{nil,closed,make(chan int)} {
+        src:=make(chan int,1);src<-0
+        v,ok:=FirstLive(idle,src);check(v,0);check(ok,true)
+        src<-9;close(src)
+        v,ok=FirstLive(src,idle);check(v,9);check(ok,true)
+    }
+    v,ok:=FirstLive(closed,nil);check(v,0);check(ok,false)
+    v,ok=FirstLive(nil,nil);check(v,0);check(ok,false)
+    c:=make(chan int)
+    go func(){c<-8}()
+    v,ok=FirstLive(c,nil);check(v,8);check(ok,true)""")
+variant(36, "exam", "Незавершённая выгрузка",
+    "Суммируй числа до закрытия in. При закрытии верни сумму и nil. Если во время ожидания отменён ctx, верни уже накопленное и context.Cause(ctx). При одновременной готовности допустима любая ветка. Канал может быть nil.",
+    "Collect(ctx context.Context, in <-chan int) (int,error)",
+    """sum:=0
+for {
+    select {
+    case <-ctx.Done(): return sum,context.Cause(ctx)
+    case v,ok:=<-in:
+        if !ok { return sum,nil }
+        sum+=v
+    }
+}""",
+    """    base:=context.Background()
+    c:=make(chan int,2);c<-11;c<- -3;close(c)
+    v,err:=Collect(base,c);check(v,8);check(err,nil)
+    ctx,cancel:=context.WithCancelCause(base)
+    defer cancel(nil)
+    stop:=errors.New("stop export")
+    live:=make(chan int)
+    go func(){live<-5;live<-2;cancel(stop)}()
+    v,err=Collect(ctx,live);check(v,7);check(err==stop,true)
+    v,err=Collect(ctx,nil);check(v,0);check(err==stop,true)""",'import "context"', '    "context"\n    "errors"')
+
+variant(37, "entry", "Нумерация талонов",
+    "Реализуй потокобезопасный метод *Tickets. Каждый вызов продвигает счётчик конкретного экземпляра на один и возвращает новый номер. Нулевое значение структуры выдаёт первым номер 1.",
+    "(q *Tickets) Next() int",
+    """q.mu.Lock()
+defer q.mu.Unlock()
+q.last++
+return q.last""",
+    """    var q,other Tickets
+    got:=make(chan int,128)
+    for i:=0;i<128;i++ { go func(){got<-q.Next()}() }
+    seen:=map[int]bool{}
+    for i:=0;i<128;i++ { seen[<-got]=true }
+    for i:=1;i<=128;i++ { check(seen[i],true) }
+    check(other.Next(),1);check(q.Next(),129)""",
+    'import "sync"\n\ntype Tickets struct { mu sync.Mutex; last int }')
+variant(37, "exam", "Один исполнитель на ключ",
+    "Вызовы Claim могут идти параллельно. Для каждой строки, включая пустую, только первый вызов на этом Registry возвращает true. Остальные получают false. Поддержи нулевое значение структуры. Ключи остаются заняты навсегда.",
+    "(r *Registry) Claim(key string) bool",
+    """r.mu.Lock()
+defer r.mu.Unlock()
+if r.keys==nil { r.keys=make(map[string]bool) }
+if r.keys[key] { return false }
+r.keys[key]=true
+return true""",
+    """    var r,other Registry
+    keys:=[]string{"","A","a","go"}
+    results:=make(chan string,200)
+    var wg sync.WaitGroup
+    for i:=0;i<50;i++ {
+        for _,k:=range keys {
+            wg.Add(1)
+            go func(key string){defer wg.Done();if r.Claim(key){results<-key}}(k)
+        }
+    }
+    wg.Wait();close(results)
+    wins:=map[string]int{}
+    for k:=range results {wins[k]++}
+    for _,k:=range keys {check(wins[k],1);check(r.Claim(k),false);check(other.Claim(k),true)}""",
+    'import "sync"\n\ntype Registry struct { mu sync.Mutex; keys map[string]bool }','    "sync"')

@@ -71,11 +71,11 @@ window.addEventListener("load", async () => {
         for (const id of ids) expect(byID(id) && blockModules(block).includes(locate(byID(id))), id);
       }
     }
-    for(const [roleKey,index,count] of [["backend",1,10],["platform",1,3],["platform",2,3],["platform",3,5]]){
+    for(const [roleKey,index,count] of [["backend",1,10],["backend",4,4],["backend",8,2],["backend",12,2],["platform",1,3],["platform",2,3],["platform",3,5]]){
       const block=roleBy(roleKey).blocks[index];
       for(const exam of [false,true]){
         const ids=assessmentIds(block,exam);
-        expect(ids.length===count && ids.every(id=>byID(id).assessmentOnly===(exam?"exam":"entry") && !byID(id).answer),"Отдельные проверки Linux "+block[0]);
+        expect(ids.length===count && ids.every(id=>byID(id).assessmentOnly===(exam?"exam":"entry") && !byID(id).answer),"Отдельные проверки "+block[0]);
       }
     }
     const entryRole=roleBy("backend");
@@ -166,7 +166,7 @@ window.addEventListener("load", async () => {
         expect(output.textContent===frames.at(-1)[3],"Шаг вперёд "+m.id);
       }
       const outcomes = {"03":"Текст","04":"Терминал","08":"2",12:"Недоступен",13:"cat /etc/hostname",
-        14:"№ 42",15:"fast",18:"Ожидание",59:"Можно",72:"HTTP 200"};
+        14:"№ 42",15:"fast",18:"Ожидание",36:"Отмена",37:"1",39:"1",54:"41 пропущено",55:"Готово",66:"4",59:"Можно",72:"HTTP 200"};
       if (outcomes[m.id]) {
         const flows=document.querySelectorAll("#read forge-flow");
         expect(flows.length===1,"Одна модель "+m.id);

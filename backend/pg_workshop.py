@@ -98,6 +98,30 @@ sql("partial","Только открытые отправления",
     db.execute("ROLLBACK")""")
 
 
+def sql_variant(phase, title, goal, answer, checks):
+    """Reuse the PostgreSQL sandbox without publishing a practice answer."""
+    sql(phase, title, goal, "Работай в answer.sql.", "Сверь результат с условием.", answer, checks)
+    lesson = modules[-1]
+    item = lesson["items"].pop()
+    tasks[item["id"]]["assessmentOnly"] = phase
+    public = {key: item[key] for key in ("id","title","goal","file","starter","backend","engine")}
+    lesson.setdefault("assessments", []).append(dict(public, assessmentOnly=phase))
+
+
+sql_variant("entry", "Выгрузка за день",
+    "Отправления с одним created_at выгружают по возрастанию hub, внутри склада по убыванию id. Создай один неуникальный B-tree на shipment. Первым ключом сделай created_at по возрастанию, затем два ключа в порядке выдачи. Все строки, без INCLUDE. Не указывай схему таблицы.",
+    "CREATE INDEX day_export ON shipment(created_at, hub, id DESC);",
+    index_before+"""    assert (keys,total,names,desc)==(3,3,['created_at','hub','id'],[0,0,1]),"Проверь ключи и порядок выдачи"
+    assert predicate is None,"Выгружаются все статусы"
+    db.execute("ROLLBACK")""")
+sql_variant("exam", "Крупные завершённые отправления",
+    "Для одного hub ищут самые дорогие отправления со state = 'done'. При равной сумме меньший id идёт первым. Создай на shipment один частичный неуникальный B-tree. Начни с hub ASC, дальше задай прямой порядок выдачи. Включи created_at только как полезную нагрузку. Используй простое равенство с колонкой слева, без имени схемы.",
+    "CREATE INDEX completed ON shipment(hub,amount DESC,id) INCLUDE(created_at) WHERE state='done';",
+    index_before+"""    assert (keys,total,names,desc)==(3,4,['hub','amount','id','created_at'],[0,1,0]),"Сверь порядок, направления и покрытие"
+    assert predicate=="(state = 'done'::text)","Проверь условие отбора завершённых"
+    db.execute("ROLLBACK")""")
+
+
 lesson(135,"Как читать EXPLAIN ANALYZE",
     "Сопоставь оценку с фактическим числом строк и найди причину лишней работы.",
     ("Почему пять строк стоили тридцати тысяч?",
@@ -150,6 +174,32 @@ sql("stats","После массовой загрузки",
     assert row and row[0] and row[0].strip('{}').split(',')[0]=='77',"В статистике hub пока не видно преобладающего склада"
     assert db.execute("SELECT count(*) FROM shipment").fetchone()==(90000,),"Сохрани строки"
     db.execute("ROLLBACK")""")
+
+def measure_filter(condition):
+    # A small TEMP table isolates the observation from changes made in the shell.
+    return f"""    db.execute("BEGIN")
+    db.execute("CREATE TEMP TABLE shipment (LIKE public.shipment)")
+    for i,(hub,state,amount) in enumerate([(4,'open',99),(4,'done',100),(7,'open',100),
+            (4,'open',100),(4,'open',101),(8,'done',101),(4,'done',0),(7,'open',90)],1):
+        db.execute("INSERT INTO shipment VALUES(%s,%s,0,%s,%s)",(i,hub,state,amount))
+        expected=db.execute("SELECT count(*) FROM shipment WHERE {condition}").fetchone()[0]
+        row=db.execute(source).fetchone()
+        assert row and isinstance(row[0],list) and row[0],"Ожидался JSON-план"
+        plan=row[0][0]["Plan"]
+        assert plan.get("Actual Rows")==expected,"Сверь фильтр и фактическое число строк"
+        assert plan.get("Actual Loops")==1 and plan.get("Local Hit Blocks",0)+plan.get("Local Read Blocks",0)>0,"Нужен фактический план с буферами временной таблицы"
+    db.execute("ROLLBACK")"""
+
+
+sql_variant("entry", "Диагностика смены",
+    "В answer.sql получи фактический план с буферами в формате JSON для выборки id из shipment. Нужны все открытые отправления (state = 'open') склада hub = 4. Без ограничения числа строк и имени схемы.",
+    "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT id FROM shipment WHERE hub=4 AND state='open';",
+    measure_filter("hub=4 AND state='open'"))
+sql_variant("exam", "Две категории проверки",
+    "В answer.sql выведи фактический план с буферами в JSON для выборки id из shipment. Включи все завершённые отправления (state = 'done') склада 4 и открытые (state = 'open') любого склада с amount не меньше 100. Без LIMIT и имени схемы.",
+    "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT id FROM shipment WHERE (hub=4 AND state='done') OR (state='open' AND amount>=100);",
+    measure_filter("(hub=4 AND state='done') OR (state='open' AND amount>=100)"))
+
 
 inventory = """CREATE TABLE shelf(id int PRIMARY KEY, qty int NOT NULL CHECK(qty>=0));
 INSERT INTO shelf VALUES(1,5),(2,8);"""
