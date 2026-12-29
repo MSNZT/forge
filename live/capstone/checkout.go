@@ -63,16 +63,17 @@ func book(ctx context.Context,key string)(int,string){
 }
 
 func read(ctx context.Context,key string)(int,string){
-    ctx,span:=tracer.Start(ctx,"redis.lookup")
-    value,err:=cache.Get(ctx,"booking:"+key).Result()
-    span.End()
+    // Redis and the database are sequential children of checkout.read.
+    lookupCtx,lookup:=tracer.Start(ctx,"redis.lookup")
+    value,err:=cache.Get(lookupCtx,"booking:"+key).Result()
+    lookup.End()
     if err==nil && value=="booked"{hits.WithLabelValues("redis").Inc();return 200,"redis"}
     if err!=nil && err!=redis.Nil {failed.WithLabelValues("redis").Inc()}
     hits.WithLabelValues("postgres").Inc()
-    ctx,span=tracer.Start(ctx,"postgres.fallback")
-    defer span.End()
+    dbCtx,fallback:=tracer.Start(ctx,"postgres.fallback")
+    defer fallback.End()
     var exists bool
-    if err=db.QueryRowContext(ctx,"SELECT EXISTS(SELECT 1 FROM booking WHERE id=$1)",key).Scan(&exists);err!=nil{return 503,"postgres"}
+    if err=db.QueryRowContext(dbCtx,"SELECT EXISTS(SELECT 1 FROM booking WHERE id=$1)",key).Scan(&exists);err!=nil{return 503,"postgres"}
     if !exists{return 404,"missing"}
     return 200,"postgres"
 }

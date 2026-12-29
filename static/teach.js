@@ -74,13 +74,13 @@ function codeWindow(pre, payload, commands) {
 // Tokenize text nodes only. Never interpret lesson contents as HTML.
 function colorExamples(root, m) {
   const commands = /^(?:nginx|pwd|cd|ls|stat|ln|umask|exec|gzip|truncate|sha256sum|du|df|timeout|mktemp|tr|cut|cat|echo|printf|mkdir|touch|cp|mv|rm|diff|git|curl|docker|kubectl|go|psql|pg_dump|pg_restore|createdb|sqlite3|redis-cli|chmod|chown|ps|tar|find|grep|awk|sed|sort|uniq|sleep|kill|wait|nano|whoami|head|tail|readlink|set|export|bash|sh|id|wc|jq|true|false|test|ss|ip|env|python3?|pip|make|k6)$/;
-  const tokens = /\.\/release|"[^"\n]*"|'[^'\n]*'|https?:\/\/[^\s;]+|\/\/.*|\$[?!\w]+|--?[\w-]+|[\w.]+|>>|&&|\|\||[>|<;]|\s+|./gu;
+  const tokens = /\.\/(?:release|inspect|incident|run)\b|"[^"\n]*"|'[^'\n]*'|https?:\/\/[^\s;]+|\/\/.*|\$[?!\w]+|--?[\w-]+|[\w.]+|>>|&&|\|\||[>|<;]|\s+|./gu;
   function paint(node,line) {
     for(const word of line.match(tokens) || []) {
-      const cls = (commands.test(word) || word==="./release") ? "command" :
+      const cls = (commands.test(word) || word.startsWith("./")) ? "command" :
         /^['"]/.test(word) ? "literal" : /^--?\w/.test(word) ? "flag" :
         /^[|><&;$]/.test(word) ? "operator" :
-        /^(workdir|entrypoint|copy|cmd|run|env|services|image|command|environment|spec|selector|ports|targetPort|replicas|strategy|rollingUpdate|maxSurge|maxUnavailable|location|proxy_set_header|client_max_body_size|default_type|root|always|proxy_pass|proxy_next_upstream|proxy_next_upstream_tries|add_header|func|return|package|import|var|int|string|if|else|for|range|defer|case|continue|break|chan|interface|map|nil|type|struct|select|from|where|left|right|inner|outer|join|on|and|or|in|is|asc|desc|coalesce|values|order|by|group|as|limit|with|distinct|explain|analyze|buffers|format|index|include|begin|commit|rollback|savepoint|vacuum|release|returning|update|delete|create|table|primary|key|references|update|insert|into|null|not|check|unique|having|count|avg|sum|filter|def|class)$/i.test(word) ? "keyword" :
+        /^(rate|increase|histogram_quantile|thresholds|readinessProbe|httpGet|periodSeconds|failureThreshold|export|default|function|const|workdir|entrypoint|copy|cmd|run|env|services|image|command|environment|spec|selector|ports|targetPort|replicas|strategy|rollingUpdate|maxSurge|maxUnavailable|location|proxy_set_header|client_max_body_size|default_type|root|always|proxy_pass|proxy_next_upstream|proxy_next_upstream_tries|add_header|func|return|package|import|var|int|string|if|else|for|range|defer|case|continue|break|chan|interface|map|nil|type|struct|select|from|where|left|right|inner|outer|join|on|and|or|in|is|asc|desc|coalesce|values|order|by|group|as|limit|with|distinct|explain|analyze|buffers|format|index|include|begin|commit|rollback|savepoint|vacuum|release|returning|update|delete|create|table|primary|key|references|update|insert|into|null|not|check|unique|having|count|avg|sum|filter|def|class)$/i.test(word) ? "keyword" :
         /^\d+$/.test(word) ? "number" : word.startsWith("//") ? "comment" : "";
       node.append(cls ? element("span",word,"tok-"+cls) : document.createTextNode(word));
     }
@@ -92,22 +92,25 @@ function colorExamples(root, m) {
     const solution = file !== undefined;
     const language = solution && (file ? ({
       go:"Go", py:"Python", sql:"SQL", js:"JavaScript", sh:"Bash", json:"JSON",
-      conf:"Nginx", prom:"PromQL", yaml:"YAML", yml:"YAML"
+      conf:"Nginx", prom:m.id==="144"?"LogQL":"PromQL", yaml:"YAML", yml:"YAML"
     }[file.split(".").pop()] || file) : "Bash");
     const primer = !!pre.closest(".primer");
     const transcript = pre.classList.contains("transcript") ||
       (primer && /^(?:student \/lab )?\$ /m.test(raw));
     const nginx = /^location\s/m.test(raw);
-    const config = /^FROM\s/.test(raw) ? "Dockerfile" : /^(services|spec):\s/.test(raw) ? "YAML" : "";
-    const shell = transcript || raw.startsWith("./release ") || /^(?:\(?[\w-]+\s+)?(?:docker|kubectl|curl|printf|git|psql|mkdir|cd|cat|ls|echo|go test)\b/m.test(raw) ||
+    const config = /^FROM\s/.test(raw) ? "Dockerfile" : /^(services|spec|readinessProbe):\s/.test(raw) ? "YAML" : "";
+    const shell = transcript || /^\.\/(?:release|inspect|incident|run)\b/.test(raw) || /^(?:\(?[\w-]+\s+)?(?:docker|kubectl|curl|printf|git|psql|mkdir|cd|cat|ls|echo|go test)\b/m.test(raw) ||
       commands.test(raw.trim().split(/\s/)[0]) || (+m.id <= 16 && !pre.closest(".primer") && !pre.classList.contains("signature") && !/^(?:CREATE|SELECT|UPDATE|INSERT|DELETE) /i.test(raw));
     const sql = !/^select\s*\{/.test(raw.trim()) && /^(SELECT|WITH|CREATE|INSERT|ALTER|UPDATE|DELETE|EXPLAIN|BEGIN|VACUUM|ANALYZE|ROLLBACK|SAVEPOINT|RELEASE)\b/i.test(raw.trim());
-    const observability=m.capstone && !primer && !sql && !shell;
-    const goSample=m.go && !transcript && !primer && /:=|\b(?:func|var|interface|map|struct)\b/.test(raw);
-    if(!solution && !config && !goSample && !observability && !nginx && !shell && !sql && !((m.trace || m.algorithmSections) && !primer) && !/\b(func|return|SELECT|def|package|select|defer|type)\b/.test(raw)) continue;
+    const observability=!primer && !sql && !shell &&
+      (m.capstone || /^(sum(?:\s+by\s*\(|\()|histogram_quantile\()/.test(raw));
+    const k6=!primer && /^(?:import http from |const cart = |thresholds:)/.test(raw);
+    const goSample=m.go && !transcript && !primer && /:=|\.WithLabelValues\(|\b(?:func|var|interface|map|struct)\b/.test(raw);
+    if(!solution && !k6 && !config && !goSample && !observability && !nginx && !shell && !sql && !((m.trace || m.algorithmSections) && !primer) && !/\b(func|return|SELECT|def|package|select|defer|type)\b/.test(raw)) continue;
     pre.classList.add("snippet");
     if(language) pre.dataset.lang=language;
     else if(config) pre.dataset.lang=config;
+    else if(k6) pre.dataset.lang="JavaScript";
     else if(observability) pre.dataset.lang=m.id==="144"?"LogQL":"PromQL";
     else if(nginx) pre.dataset.lang="Nginx";
     else if(sql) pre.dataset.lang="SQL";
@@ -138,7 +141,7 @@ function colorExamples(root, m) {
   }
   for(const p of root.querySelectorAll("p,summary")) {
     if(p.children.length) continue;
-    const pieces = p.textContent.split(/(student \/lab \$|\$\?|\$|\b(?:pwd|ls|cat|cd|echo|whoami|return|int|func|panic|solution\.go|where\.txt|greeting\.txt|Ctrl\+C|Tab|Enter)\b|\/lab(?:\/[\w.-]+)*|>>?)/g);
+    const pieces = p.textContent.split(/(student \/lab \$|\$\{[A-Za-z_]\w*(?::[-?][^}]+)?\}|\$[?!1]|\$|\b(?:docker|kubectl|curl|jq|readlink|mktemp|pg_restore|redis-cli|pwd|ls|cat|cd|echo|whoami|return|int|func|panic|solution\.go|where\.txt|greeting\.txt|Ctrl\+C|Tab|Enter)\b|\/lab(?:\/[\w.-]+)*|>>?)/g);
     if(pieces.length>1) p.replaceChildren(...pieces.map((v,i)=> i%2 ? element("code",v) : v));
   }
 }

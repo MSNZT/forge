@@ -331,7 +331,6 @@ function lessonBody(root, m) {
   intro.querySelector("p").classList.add("goal");
   root.append(intro);
   if(m.id==="59") root.append(section("Зачем нужен Kubernetes",E("p","Когда копий сервиса несколько, приходится заменять упавшие экземпляры и обновлять их по очереди. В Kubernetes ты описываешь желаемое состояние. Pod объединяет один или несколько контейнеров, Deployment управляет развёртыванием и заменой копий, Service даёт им общий адрес. Начни с описания в YAML.")));
-  if(m.id==="72") root.append(section("Что меняется в кластере",E("p","Здесь kind запускает локальный Kubernetes в Docker. Принятый манифест ещё не означает, что приложение отвечает. Проверь состояние Pod, события запуска и доступность через Service. Для этой лаборатории используй отдельную учебную виртуальную машину.")));
   if(m.id==="76") root.append(traceTicket());
   root.append(reasoning);
   const explain = position => {
@@ -354,7 +353,7 @@ function lessonBody(root, m) {
   if(m.id==="96") root.append(sagaDemo());
   const parts = m.theory.split("\n\n");
   const example = [E("pre",x.code), E("p",x.why)];
-  if (Number(m.id) <= 16 || ["115","117","118","119","120","98","99","100","101","104"].includes(m.id)) example[0].dataset.commands = "true";
+  if (Number(m.id) <= 16 || ["18","61","63","67","72","74","115","117","118","119","120","98","99","100","101","104"].includes(m.id)) example[0].dataset.commands = "true";
   if (m.algorithmSections) {
     m.algorithmSections.forEach(([heading,body],index)=>{
       root.append(E("h2",heading),E("p",body));
@@ -390,15 +389,16 @@ function lessonBody(root, m) {
       }
       if(terms[i])root.append(terms[i]);
       const exampleAt = {
-        10:2, 36:2, 42:3, 46:5, 55:2, 56:2, 65:4, 66:2, 77:2, 79:3, 81:2,
-        85:4, 86:2, 87:2, 93:3, 95:3, 96:3, 97:2, 98:2, 99:2
+        10:2, 12:2, 13:2, 14:2, 15:2, 16:2, 18:3, 36:2, 42:3, 46:5, 55:2, 56:2,
+        57:2, 58:3, 59:2, 63:3, 65:4, 66:2, 67:2, 68:2, 71:3, 72:2, 74:2, 77:2, 79:3, 81:2, 82:2,
+        85:4, 86:2, 87:2, 93:3, 95:3, 96:3, 97:2, 98:2, 99:2, 104:5
       }[m.id] || 1;
       if(i+1===exampleAt) root.append(...example);
       explain(i+1);
       if(m.id==="94" && i===3) root.append(saleRace());
       if(m.id==="103" && i===4) root.append(joinDemo());
       if(m.id==="32" && i===1) root.append(routeExperiment());
-      const experimentAt = {"04":1,10:3,38:2,73:1,98:5,101:3,"08":3,12:3,13:2,15:3,36:2,37:1,39:3,54:2,55:2,66:4,80:2,59:3,72:3}[m.id] || 1;
+      const experimentAt = {"04":1,10:3,38:2,73:1,98:5,101:3,"08":3,12:3,13:2,15:3,36:2,37:1,39:3,54:2,55:2,66:4,80:2,59:4,72:3}[m.id] || 1;
       if(serviceModels[m.id] && i+1===Math.min(experimentAt,parts.length)) root.append(lessonExperiment(m));
       const model=goExamples[m.id];
       if(model?.after===i+1)root.append(goExamplePanel(model));
