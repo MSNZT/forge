@@ -29,7 +29,7 @@ forge-trace output {display:block;min-height:4.7em;margin:15px 0;line-height:1.5
 .traceControls input {flex:1;min-width:32px;width:0;accent-color:#604bc7;cursor:pointer}
 .traceControls button {background:white;color:#493b9e;padding:9px 12px;border:1px solid #d6d5e9;border-radius:9px;font-size:14px;min-height:40px}
 .traceControls button:first-child {min-width:100px;background:#5846bd;color:white}
-.traceControls button:disabled {opacity:.45}
+.traceControls button:disabled {background:#eceef6;color:#555972;border-color:#d4d7e5}
 .traceControls button:enabled:hover {background:#443390;color:white}
 @container(max-width:390px){
   .traceCells {grid-template-columns:1fr}

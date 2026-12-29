@@ -197,6 +197,7 @@ aside {
   margin-bottom: 8px;
   text-align: left;
 }
+#read .demo:hover {background:#dce7ff}
 #read .demo {
   color: #214bd5;
   background: #e9f0ff;
@@ -214,11 +215,11 @@ aside {
   margin-bottom: 16px;
   font-size: 13px;
 }
-.round button {
+#read .round button {
   margin-left: auto;
   color: #bbd1ff;
 }
-.round button:hover {
+#read .round button:hover {
   background: #2c4369;
 }
 #clock {

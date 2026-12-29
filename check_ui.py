@@ -27,6 +27,20 @@ window.addEventListener("error", e => errors.push(e.message));
 window.addEventListener("unhandledrejection", e => errors.push(String(e.reason)));
 window.addEventListener("load", async () => {
   const expect = (ok, msg) => {if (!ok) throw Error(msg)};
+  // These controls have opaque sRGB backgrounds in the lesson theme.
+  const readable = el => {
+    const css = getComputedStyle(el);
+    const luminance = color => {
+      const [r,g,b] = color.match(/[0-9]+/g).slice(0,3).map(n=>{
+        const c = n/255;
+        return c<=0.04045 ? c/12.92 : ((c+0.055)/1.055)**2.4;
+      });
+      return .2126*r + .7152*g + .0722*b;
+    };
+    const f=luminance(css.color), b=luminance(css.backgroundColor);
+    expect((Math.max(f,b)+.05)/(Math.min(f,b)+.05)>=4.5 && css.opacity==="1",
+      "Контраст кнопки «"+el.textContent+"» "+css.color+" / "+css.backgroundColor);
+  };
   const finish = msg => {document.body.replaceChildren(document.createTextNode(msg))};
   try {
     expect(item?.id==="01-pwd" && $("#read").dataset.mode==="notes" && career?.key==="backend","Вход по прямой ссылке");
@@ -285,7 +299,15 @@ window.addEventListener("load", async () => {
         expect($("#start").closest("#draftDock"), "Запуск из черновика");
       }
       if (m.id === "01") {
-        expect($("#read .primer .copyCode"), "Копирование команды");
+        const cmd=$("#read .primer .codeWindow");
+        expect(cmd.querySelector(".snippetBar .copyCode") && !cmd.querySelector("pre button"), "Копирование команды");
+        let copied;
+        Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText: async text=>{copied=text;}}});
+        try {
+          await cmd.querySelector(".copyCode").onclick();
+          expect(copied==="pwd", "В буфере только команда");
+          readable(cmd.querySelector(".copyCode"));
+        } finally { delete navigator.clipboard; }
         expect($("#start").closest("#welcome"), "Запуск Bash");
       }
       if (m.id === "09") {
@@ -296,6 +318,7 @@ window.addEventListener("load", async () => {
         const values = Array.from(document.querySelectorAll("#read .snapshots strong"), x=>x.textContent);
         expect(values.join(",")==="v2,v2,v3","Снимок индекса");
       }
+      for(const control of document.querySelectorAll("#read .traceControls button, #read .thinkAction, #read .copyCode")) readable(control);
       const selectedTask = item;
       for (const tab of ["task","notes","theory"]) {
         $("#" + tab).click();
@@ -307,7 +330,13 @@ window.addEventListener("load", async () => {
           help.click();
           expect($("#read .taskHint") && !$("#read .workedAnswer"),"Подсказка "+m.id);
           help.click();
-          expect($("#read .workedAnswer pre"),"Разбор решения "+m.id);
+          const answer=$("#read .workedAnswer");
+          const code=answer.querySelector(".codeWindow > pre");
+          expect(code && code.textContent===item.answer,"Исходный текст решения "+m.id);
+          expect(answer.querySelectorAll("button").length===1 && answer.querySelector(".snippetBar .copyCode"),
+            "Копирование в шапке решения "+m.id);
+          readable(answer.querySelector(".copyCode"));
+          if(item.visual) readable($("#read .demo"));
         }
         expect($("#read").dataset.mode === tab && selectedTask === item && $(".console") === consoleNode, m.id + tab);
       }

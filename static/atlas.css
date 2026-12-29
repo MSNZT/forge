@@ -42,8 +42,8 @@ button:hover,
 select:hover {
   border-color: #4169df;
 }
-button:disabled {
-  opacity: 0.42;
+button:disabled, #play:disabled {
+  background:#eceef6; color:#555972; border-color:#d4d7e5; cursor:not-allowed;
 }
 #algo {
   font-size: clamp(17px, 3vw, 24px);

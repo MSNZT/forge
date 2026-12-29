@@ -33,11 +33,9 @@ button {
   font-weight: 550;
 }
 button:disabled {
-  opacity: 0.42;
-  cursor: default;
-}
-button:hover:enabled {
-  background: #e8ecf5;
+  background:#eeedf5;
+  color:#58556f;
+  cursor:not-allowed;
 }
 header,
 .tabs,
@@ -295,7 +293,7 @@ footer {
   border-bottom: none;
 }
 #next,
-#read button {
+:where(#read) button:where(:enabled) {
   color: var(--blue);
 }
 .console {
@@ -376,7 +374,16 @@ footer {
   font-size: 14px;
 }
 .console .primary:hover:enabled {
-  background: #4876ff;
+  background: #4930ba;
+}
+.console button:disabled {
+  background:#2e394e;
+  color:#bac5db;
+  box-shadow:none;
+}
+.console button:focus-visible,
+.topline button:focus-visible {
+  outline-color:#b3d9ff;
 }
 .tools {
   height: 70px;

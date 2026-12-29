@@ -29,6 +29,48 @@ function prediction(x) {
   return wrap;
 }
 
+// The toolbar is part of the window, outside the selectable source text.
+function codeWindow(pre, payload, commands) {
+  const frame = element("div", "", "codeWindow");
+  const bar = element("div", "", "snippetBar");
+  bar.append(element("span", pre.dataset.lang || "Код"));
+  const label = commands ? "Скопировать команды" : "Скопировать код";
+  let timer, manual;
+  const copy = button("Скопировать", async () => {
+    clearTimeout(timer);
+    try {
+      await navigator.clipboard.writeText(payload);
+      manual?.remove();
+      copy.textContent = "Скопировано";
+      copy.classList.add("copied");
+    } catch {
+      // Clipboard access may be disabled. Never select prompts or output.
+      if (!manual) {
+        manual = element("textarea", "", "manualCopy");
+        manual.readOnly = true;
+        manual.value = payload;
+        manual.setAttribute("aria-label", "Выделенный текст для копирования");
+        manual.onblur = () => manual.remove();
+      }
+      frame.append(manual);
+      manual.focus();
+      manual.select();
+      copy.textContent = "Нажми ⌘C / Ctrl+C";
+    }
+    timer = setTimeout(() => {
+      copy.textContent = "Скопировать";
+      copy.classList.remove("copied");
+    }, 2000);
+  }, "copyCode");
+  copy.type = "button";
+  copy.title = label;
+  copy.setAttribute("aria-label", label);
+  copy.setAttribute("aria-live", "polite");
+  bar.append(copy);
+  pre.replaceWith(frame);
+  frame.append(bar, pre);
+}
+
 // Tokenize text nodes only. Never interpret lesson contents as HTML.
 function colorExamples(root, m) {
   const commands = /^(?:pwd|cd|ls|stat|ln|umask|exec|gzip|truncate|sha256sum|du|df|timeout|mktemp|tr|cut|cat|echo|printf|mkdir|touch|cp|mv|rm|diff|git|curl|docker|kubectl|go|psql|pg_dump|pg_restore|createdb|sqlite3|redis-cli|chmod|chown|ps|tar|find|grep|awk|sed|sort|uniq|sleep|kill|wait|nano|whoami|head|tail|readlink|set|export|bash|sh|id|wc|jq|true|false|test|ss|ip|env|python3?|pip|make|k6)$/;
@@ -44,7 +86,14 @@ function colorExamples(root, m) {
     }
   }
   for(const pre of root.querySelectorAll("pre")) {
+    if (pre.closest(".codeWindow")) continue;
     const raw = pre.textContent;
+    const file = pre.dataset.solution;
+    const solution = file !== undefined;
+    const language = solution && (file ? ({
+      go:"Go", py:"Python", sql:"SQL", js:"JavaScript", sh:"Bash", json:"JSON",
+      conf:"Nginx", prom:"PromQL", yaml:"YAML", yml:"YAML"
+    }[file.split(".").pop()] || file) : "Bash");
     const primer = !!pre.closest(".primer");
     const transcript = pre.classList.contains("transcript") ||
       (primer && /^(?:student \/lab )?\$ /m.test(raw));
@@ -55,9 +104,10 @@ function colorExamples(root, m) {
     const sql = !/^select\s*\{/.test(raw.trim()) && /^(SELECT|WITH|CREATE|INSERT|ALTER|UPDATE|DELETE|EXPLAIN|BEGIN|VACUUM|ANALYZE|ROLLBACK|SAVEPOINT|RELEASE)\b/i.test(raw.trim());
     const observability=m.capstone && !primer && !sql && !shell;
     const goSample=m.go && !transcript && !primer && /:=|\b(?:func|var|interface|map|struct)\b/.test(raw);
-    if(!config && !goSample && !observability && !nginx && !shell && !sql && !((m.trace || m.algorithmSections) && !primer) && !/\b(func|return|SELECT|def|package|select|defer|type)\b/.test(raw)) continue;
+    if(!solution && !config && !goSample && !observability && !nginx && !shell && !sql && !((m.trace || m.algorithmSections) && !primer) && !/\b(func|return|SELECT|def|package|select|defer|type)\b/.test(raw)) continue;
     pre.classList.add("snippet");
-    if(config) pre.dataset.lang=config;
+    if(language) pre.dataset.lang=language;
+    else if(config) pre.dataset.lang=config;
     else if(observability) pre.dataset.lang=m.id==="144"?"LogQL":"PromQL";
     else if(nginx) pre.dataset.lang="Nginx";
     else if(sql) pre.dataset.lang="SQL";
@@ -80,23 +130,11 @@ function colorExamples(root, m) {
         paint(pre,line);
       }
     });
-    // Only copy commands from explicit transcripts or known shell-only blocks.
-    const plainShell = shell && (primer ? ["02","04","08"].includes(m.id) :
+    // Explanatory samples may include output. Only copy known command blocks.
+    const plainShell = pre.dataset.lang==="Bash" && (primer ? ["02","04","08"].includes(m.id) :
       pre.dataset.commands === "true");
-    const payload = transcript ? inputs.join("\n") : plainShell ? raw : "";
-    if (payload) {
-      const copy = button("Скопировать", async () => {
-        try {
-          await navigator.clipboard.writeText(payload);
-          copy.textContent = "Скопировано";
-        } catch {
-          window.prompt("Скопируй команды",payload);
-        }
-        setTimeout(() => {copy.textContent = "Скопировать";},1600);
-      },"copyCode");
-      copy.setAttribute("aria-label","Скопировать команды без приглашения и вывода");
-      pre.append(copy);
-    }
+    const payload = solution ? raw : transcript ? inputs.join("\n") : plainShell ? raw : "";
+    if (payload) codeWindow(pre, payload, solution ? !file : true);
   }
   for(const p of root.querySelectorAll("p,summary")) {
     if(p.children.length) continue;

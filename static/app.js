@@ -241,25 +241,9 @@ function read(mode = "task") {
       const hint = element("p",item.hint,"taskHint");
       const body=item.answer;
       const d=element("section","","workedAnswer");
-      d.append(element("h3","Разбор решения"),element("pre",body));
-      d.append(
-          button(
-            item.file ? "Скопировать код" : "Скопировать команды",
-            async (ev) => {
-              try {
-                await navigator.clipboard.writeText(body);
-                ev.target.textContent = "Скопировано";
-              } catch {
-                const selection = window.getSelection();
-                const range = document.createRange();
-                range.selectNodeContents(d.querySelector("pre"));
-                selection.removeAllRanges();
-                selection.addRange(range);
-                ev.target.textContent = "Текст выделен · нажми ⌘C или Ctrl+C";
-              }
-            },
-          ),
-        );
+      const source=element("pre",body);
+      source.dataset.solution = item.file || "";
+      d.append(element("h3","Разбор решения"),source);
       const reveal = button("Нужен ориентир", () => {
         if (!note.isConnected) {
           clue.prepend(note);
