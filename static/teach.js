@@ -38,7 +38,7 @@ function colorExamples(root, m) {
       const cls = (commands.test(word) || word==="./release") ? "command" :
         /^['"]/.test(word) ? "literal" : /^--?\w/.test(word) ? "flag" :
         /^[|><&;$]/.test(word) ? "operator" :
-        /^(location|proxy_pass|proxy_next_upstream|proxy_next_upstream_tries|add_header|func|return|package|import|var|int|string|if|else|for|range|type|struct|select|from|where|join|order|by|group|as|limit|with|distinct|explain|analyze|buffers|format|index|include|begin|commit|rollback|savepoint|vacuum|release|returning|update|delete|create|table|primary|key|references|update|insert|into|null|not|check|unique|having|count|avg|sum|filter|def|class)$/i.test(word) ? "keyword" :
+        /^(workdir|entrypoint|copy|cmd|run|env|services|image|command|environment|spec|selector|ports|targetPort|replicas|strategy|rollingUpdate|maxSurge|maxUnavailable|location|proxy_pass|proxy_next_upstream|proxy_next_upstream_tries|add_header|func|return|package|import|var|int|string|if|else|for|range|type|struct|select|from|where|join|order|by|group|as|limit|with|distinct|explain|analyze|buffers|format|index|include|begin|commit|rollback|savepoint|vacuum|release|returning|update|delete|create|table|primary|key|references|update|insert|into|null|not|check|unique|having|count|avg|sum|filter|def|class)$/i.test(word) ? "keyword" :
         /^\d+$/.test(word) ? "number" : word.startsWith("//") ? "comment" : "";
       node.append(cls ? element("span",word,"tok-"+cls) : document.createTextNode(word));
     }
@@ -49,14 +49,16 @@ function colorExamples(root, m) {
     const transcript = pre.classList.contains("transcript") ||
       (primer && /^(?:student \/lab )?\$ /m.test(raw));
     const nginx = /^location\s/m.test(raw);
+    const config = /^FROM\s/.test(raw) ? "Dockerfile" : /^(services|spec):\s/.test(raw) ? "YAML" : "";
     const shell = transcript || raw.startsWith("./release ") || /^(?:\(?[\w-]+\s+)?(?:docker|kubectl|curl|printf|git|psql|mkdir|cd|cat|ls|echo|go test)\b/m.test(raw) ||
       commands.test(raw.trim().split(/\s/)[0]) || (+m.id <= 16 && !pre.closest(".primer") && !pre.classList.contains("signature") && !/^(?:CREATE|SELECT|UPDATE|INSERT|DELETE) /i.test(raw));
     const sql = /^(SELECT|WITH|CREATE|INSERT|ALTER|UPDATE|DELETE|EXPLAIN|BEGIN|VACUUM|ANALYZE|ROLLBACK|SAVEPOINT|RELEASE)\b/i.test(raw.trim());
     const observability=m.capstone && !primer && !sql && !shell;
     const goSample=m.go && !primer && /:=|\b(?:func|var|interface|map|struct)\b/.test(raw);
-    if(!goSample && !observability && !nginx && !shell && !sql && !((m.trace || m.algorithmSections) && !primer) && !/\b(func|return|SELECT|def|package|select|defer|type)\b/.test(raw)) continue;
+    if(!config && !goSample && !observability && !nginx && !shell && !sql && !((m.trace || m.algorithmSections) && !primer) && !/\b(func|return|SELECT|def|package|select|defer|type)\b/.test(raw)) continue;
     pre.classList.add("snippet");
-    if(observability) pre.dataset.lang=m.id==="144"?"LogQL":"PromQL";
+    if(config) pre.dataset.lang=config;
+    else if(observability) pre.dataset.lang=m.id==="144"?"LogQL":"PromQL";
     else if(nginx) pre.dataset.lang="Nginx";
     else if(sql) pre.dataset.lang="SQL";
     else if(shell) pre.dataset.lang="Bash";

@@ -165,6 +165,21 @@ window.addEventListener("load", async () => {
         player.querySelector('[aria-label="Шаг вперёд"]').click();
         expect(output.textContent===frames.at(-1)[3],"Шаг вперёд "+m.id);
       }
+      const outcomes = {"03":"Текст","04":"Терминал","08":"2",12:"Недоступен",13:"cat /etc/hostname",
+        14:"№ 42",15:"fast",18:"Ожидание",59:"Можно",72:"HTTP 200"};
+      if (outcomes[m.id]) {
+        const flows=document.querySelectorAll("#read forge-flow");
+        expect(flows.length===1,"Одна модель "+m.id);
+        const flow=flows[0], flags=flow.querySelectorAll("input");
+        for (let mask=0;mask<(1<<flags.length);mask++) {
+          flags.forEach((f,i)=>{ if(f.checked!==Boolean(mask & (1<<i))) f.click(); });
+          expect(flow.querySelectorAll("li strong").length===3 &&
+            flow.querySelector("output").textContent.length>10,"Состояние модели "+m.id+" / "+mask);
+        }
+        expect(flow.querySelector("li:last-child strong").textContent===outcomes[m.id],"Итог модели "+m.id);
+      }
+      if (m.id==="13" || m.id==="82")
+        expect($("#read pre[data-lang="+(m.id==="13"?"Dockerfile":"YAML")+"]"),"Формат примера "+m.id);
       if (m.id === "117") {
         const flow=$("#read forge-flow");
         const result=flow.querySelector("output").textContent;
