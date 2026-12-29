@@ -16,8 +16,35 @@ if [[ $op == stop ]]; then
 fi
 [[ "$op" == start ]] || exit 2
 kind create cluster --name "$id" --kubeconfig "$KUBECONFIG" --wait 150s
-docker image inspect busybox:1.36 >/dev/null 2>&1 || docker pull busybox:1.36
-kind load docker-image busybox:1.36 --name "$id"
+# Docker's containerd store may export a multi-platform index with missing
+# blobs. kind imports all entries, so select the node's platform before export.
+image=busybox:1.36
+arch=$(docker exec "$node" uname -m)
+case "$arch" in
+  x86_64) arch=amd64 ;;
+  aarch64) arch=arm64 ;;
+  armv7l) arch=arm/v7 ;;
+esac
+platform="linux/$arch"
+archive="$dir/busybox.tar"
+echo "BusyBox для узла kind ($platform)"
+if ! docker image inspect "$image" >/dev/null 2>&1; then
+  docker pull --platform "$platform" "$image"
+fi
+load_busybox() {
+  if docker image save --platform "$platform" -o "$archive" "$image"; then
+    kind load image-archive "$archive" --name "$id"
+  else
+    # Older Docker clients and daemons lack save --platform (API 1.48).
+    kind load docker-image "$image" --name "$id"
+  fi
+}
+ref="docker.io/library/$image"
+if ! load_busybox || ! docker exec "$node" crictl inspecti "$ref" >/dev/null; then
+  echo "Не удалось импортировать $ref для $platform. Загружаю образ через CRI узла." >&2
+  docker exec "$node" crictl pull "$ref"
+  docker exec "$node" crictl inspecti "$ref" >/dev/null
+fi
 docker network connect --alias lab-api "$net" "$node"
 admin() {
  docker exec -i "$node" kubectl --kubeconfig=/etc/kubernetes/admin.conf "$@"

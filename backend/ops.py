@@ -146,7 +146,18 @@ def dock(slug, name, goal, note, hint, flags, fmt, expected):
         note,
         hint,
         "docker run -d --name api " + flags + " busybox:1.36 sleep 3600",
-        f"""docker exec api true && test "$(docker inspect -f '{fmt}' api)" = '{expected}'""",
+        f"""set -eu
+state=$(docker inspect --type container -f '{{{{.State.Status}}}}' api)
+if [ "$state" != running ]; then
+    docker inspect --type container -f 'api: {{{{.State.Status}}}}, код {{{{.State.ExitCode}}}}, OOM={{{{.State.OOMKilled}}}}, {{{{.State.Error}}}}' api
+    exit 1
+fi
+actual=$(docker inspect --type container -f '{fmt}' api)
+if [ "$actual" != '{expected}' ]; then
+    echo "api: ожидалось {expected}, получено $actual"
+    exit 1
+fi
+docker exec api true""",
     )
 
 

@@ -82,7 +82,7 @@ async def finish_lab(lab):
 
 async def main():
     lab = Lab(os.getenv("FORGE_ENGINE") == "1")
-    errors = []
+    errors = {}
     requested = {
         x.strip().zfill(2)
         for x in os.getenv("FORGE_MODULES", "").split(",")
@@ -173,8 +173,22 @@ async def main():
                 if not ok:
                     raise ValueError("Повторная проверка: " + detail)
         except (LabError, ValueError, OSError, AssertionError, RuntimeError, aiohttp.ClientError, KeyError) as exc:
-            failure = str(exc)
-            errors.append(uid)
+            failure = f"{lab.stage} · {exc}"
+            if uid == "18-limit" and lab.name:
+                # The nested daemon disappears when finish_lab removes its container.
+                try:
+                    _, info = await lab.shell(
+                        "docker info --format 'Docker {{.ServerVersion}} cgroup={{.CgroupVersion}} "
+                        "memory={{.MemoryLimit}} swap={{.SwapLimit}}'; "
+                        "docker inspect -f 'api memory={{.HostConfig.Memory}} "
+                        "swap={{.HostConfig.MemorySwap}} state={{.State.Status}} "
+                        "error={{.State.Error}}' api",
+                        strict=False, timeout=8,
+                    )
+                    failure += "\n" + info
+                except LabError as diagnostic:
+                    failure += f"\nДиагностика Docker недоступна · {diagnostic}"
+            errors[uid] = failure
         finally:
             try:
                 await finish_lab(lab)
@@ -187,7 +201,11 @@ async def main():
                 await asyncio.gather(ticker, return_exceptions=True)
         status = "OK" if failure is None else f"FAIL · {failure}"
         print(f"  {status} ({time.monotonic()-started:.1f} с)", flush=True)
-    print("Пройдено", count - len(errors), "из", count, "Ошибки", errors)
+    if errors:
+        print("Причины сбоев перед удалением окружений")
+        for uid, reason in errors.items():
+            print(f"{uid} · {reason}")
+    print("Пройдено", count - len(errors), "из", count, "Ошибки", list(errors))
     return int(bool(errors))
 
 
