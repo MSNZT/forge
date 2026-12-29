@@ -192,6 +192,7 @@ function read(mode = "task") {
   );
   if (mode === "task") {
     r.append(element("p", item.goal, "goal"));
+    if (item.brief && item.contract) r.append(designProject(item));
     if (state.reading) {
       r.append(
         element(

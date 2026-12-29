@@ -79,3 +79,17 @@
 }
 #result .goLocation:is(:hover,:focus-visible) { color:#291805; background:#ffe3b7 }
 #result .goLocation:focus-visible { outline:2px solid white; outline-offset:2px }
+
+#read .designProject li {margin:0 0 .7em; line-height:1.55}
+#read .designProject samp {display:block; padding:14px; border-radius:10px; background:#eef1fa; color:#273456; white-space:pre-wrap; overflow-wrap:anywhere}
+#read .designProject textarea {box-sizing:border-box; width:100%; min-height:128px; height:9em; resize:vertical; margin:12px 0; padding:14px; border:1px solid #87809f; border-radius:10px; background:white; color:#20283f; font:14px/1.6 ui-monospace,Menlo,monospace}
+#read .designProject textarea:focus {outline:3px solid #6251bf; outline-offset:2px}
+#read .designProject textarea::placeholder {color:#625e72}
+#read .designProject output {display:block; white-space:pre-line; overflow-wrap:anywhere; color:#504869; font-size:14px}
+#read .erCanvas {margin:14px 0; max-height:430px; overflow:auto; background:#f6f7fc; border-radius:12px}
+#read .erCanvas svg {max-width:none; display:block; font:14px ui-monospace,Menlo,monospace}
+#read .saleRace input[type=range] {display:block; width:100%; margin:12px auto; accent-color:#5942b7}
+#read .saleRace select {width:100%; margin-bottom:12px; color:#282448; background:#fff}
+#read :is(.saleRace,.joinDemo) output {display:block; padding:14px 0 0; white-space:normal; line-height:1.55}
+#read .saleRace table {table-layout:fixed; overflow-wrap:anywhere}
+#read .saleRace th:first-child {width:16%}

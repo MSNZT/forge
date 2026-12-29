@@ -85,7 +85,7 @@ window.addEventListener("load", async () => {
         for (const id of ids) expect(byID(id) && blockModules(block).includes(locate(byID(id))), id);
       }
     }
-    for(const [roleKey,index,count] of [["backend",1,10],["backend",2,6],["backend",4,4],["backend",6,4],["backend",7,9],["backend",8,2],["backend",10,7],["backend",12,2],["backend",22,3],["platform",1,3],["platform",2,3],["platform",3,5],["platform",4,6],["platform",5,5],["platform",11,5]]){
+    for(const [roleKey,index,count] of [["backend",1,10],["backend",2,6],["backend",4,4],["backend",6,4],["backend",7,9],["backend",8,2],["backend",10,7],["backend",12,2],["backend",13,4],["backend",22,3],["platform",1,3],["platform",2,3],["platform",3,5],["platform",4,6],["platform",5,5],["platform",11,5]]){
       const block=roleBy(roleKey).blocks[index];
       for(const exam of [false,true]){
         const ids=assessmentIds(block,exam);
@@ -265,6 +265,13 @@ window.addEventListener("load", async () => {
         expect($("#read .frameDemo output").textContent.includes("OK, A"), "Второй кадр");
       }
       if (m.id === "94") {
+        const amount=$("#read .saleRace input"), outcome=$("#read .saleRace select");
+        for (const [stock,op,remaining] of [[5,"commit",3],[5,"rollback",1],[6,"commit",0],[3,"rollback",3]]) {
+          amount.value=stock;
+          outcome.value=op;
+          outcome.dispatchEvent(new Event("change"));
+          expect($("#read .saleRace output").textContent.includes("— "+remaining+"."),"Две кассы "+stock+" "+op);
+        }
         const advance = $("#read .snapshotDemo button");
         advance.click();
         advance.click();
@@ -382,6 +389,21 @@ window.addEventListener("load", async () => {
         expect($("#read").dataset.mode === tab && selectedTask === item && $(".console") === consoleNode, m.id + tab);
       }
     }
+    await transition(byID("111-press"),null);
+    const draft=$("#read .designProject textarea");
+    expect(draft && $("#read .designProject").textContent.includes("invoice_totals"),"Условие проекта");
+    const sketch="books: *id, name\\nloan: *book > books.id, *day";
+    draft.value=sketch;
+    draft.dispatchEvent(new Event("input"));
+    expect($("#read .erCanvas svg path") && $("#read .designProject output").textContent.includes("Ссылок — 1"),"Связь в ER-модели");
+    read("notes");
+    read("task");
+    const restored=$("#read .designProject textarea");
+    expect(restored.value===sketch,"Сохранение эскиза");
+    restored.value=sketch.replace("books.id","books.absent");
+    restored.dispatchEvent(new Event("input"));
+    expect($("#read .designProject output").textContent.includes("books.absent"),"Несуществующее поле ER-модели");
+    expect($("#source").value===item.starter,"Эскиз не изменяет SQL");
     await new Promise(resolve => setTimeout(resolve, 50));
     expect(!errors.length,errors.join(", "));
     finish("FORGE_UI_OK");

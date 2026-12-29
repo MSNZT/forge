@@ -25,6 +25,7 @@ for section in (
     "go_project",
     "modeling",
     "rental",
+    "press",
     "design_assessment",
     "analytics",
     "isolation",

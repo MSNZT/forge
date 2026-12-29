@@ -1,5 +1,6 @@
 """Two independent PostgreSQL connections and a deterministic order of events."""
 from .spec import module, modules, task, write
+from .pg_demos import race_setup
 
 lab_schema = """CREATE TABLE lab_stock(id int PRIMARY KEY,qty int NOT NULL CHECK(qty>=0));
 INSERT INTO lab_stock VALUES(1,5),(2,2),(3,3);"""
@@ -43,7 +44,7 @@ WHERE id = 1 AND qty >= 2
 RETURNING id, qty;""","При остатке 2 результатом будет строка (1, 0). Если осталась только одна коробка, строк результата не будет. Сравни эти два случая перед написанием обработчика."),
     "Исчезнет ли конкуренция, если просто поднять уровень изоляции?",
     "Нет. Например, в Repeatable Read попытка обновить изменённую конкурентом строку может завершиться ошибкой сериализации. Тогда начни всю транзакцию заново.",
-    env="pg",setup=write("observe.py",observe)+"\n"+write("stock.sql",lab_schema)+"\npsql -v ON_ERROR_STOP=1 -f stock.sql")
+    env="pg",setup=race_setup+"\n"+write("observe.py",observe)+"\n"+write("stock.sql",lab_schema)+"\npsql -v ON_ERROR_STOP=1 -f stock.sql")
 
 modules[-1]["extra_schema"] = lab_schema
 
@@ -117,3 +118,56 @@ sql("guard","Только нужные блокировки",
     assert a.execute("SELECT id,qty FROM lab_stock ORDER BY id").fetchall()==[(1,5),(2,2),(3,3)]
     a.execute("COMMIT")
     assert len(b.execute("SELECT id FROM lab_stock FOR UPDATE NOWAIT").fetchall())==3""")
+
+sql("entry","Витрина после пополнения",
+    "Сессия А только что выполнила BEGIN с уровнем REPEATABLE READ и ещё не читала данные. Настрой только эту транзакцию так, чтобы два обычных SELECT видели разные зафиксированные остатки, если между ними касса Б пополнила склад. Транзакцию не закрывай.",
+    "Важна видимость изменений между командами.","Установи уровень до чтения.",
+    "SET TRANSACTION ISOLATION LEVEL READ COMMITTED;",
+    """    a.execute('BEGIN ISOLATION LEVEL REPEATABLE READ')
+    a.execute(source)
+    assert a.info.transaction_status==psycopg.pq.TransactionStatus.INTRANS, "Сохрани открытую транзакцию"
+    assert a.execute('SHOW transaction_isolation').fetchone()==('read committed',)
+    for previous,n in [(2,7),(7,11)]:
+        b.execute('BEGIN')
+        b.execute('UPDATE lab_stock SET qty=%s WHERE id=2',(n,))
+        assert a.execute('SELECT qty FROM lab_stock WHERE id=2').fetchone()==(previous,)
+        b.execute('COMMIT')
+        assert a.execute('SELECT qty FROM lab_stock WHERE id=2').fetchone()==(n,), "Изменение не видно после фиксации"
+    a.execute('ROLLBACK')""")
+
+sql("exam","Последние три коробки",
+    "Одним UPDATE в answer.sql спиши 3 единицы из lab_stock с id=1, только если хватит остатка. Верни одну строку (id, новый qty) при успехе и ни одной при нехватке. Первая касса уже меняет остаток. Дождись её завершения. Проверка воспроизводит фиксацию и откат первой продажи, а также свободный склад.",
+    "Проверь, какое число увидит второй продавец.","Учитывай нижнюю границу при записи.",
+    "UPDATE lab_stock SET qty=qty-3 WHERE id=1 AND qty>=3 RETURNING id,qty;",
+    """    import time
+    from concurrent.futures import ThreadPoolExecutor
+    b.execute("SET lock_timeout='4s'")
+    b.execute("SET statement_timeout='5s'")
+    with ThreadPoolExecutor(1) as pool:
+        for start,taken,finish in [(5,3,'COMMIT'),(6,3,'COMMIT'),(7,3,'ROLLBACK'),(9,1,'COMMIT')]:
+            a.execute("UPDATE lab_stock SET qty=%s WHERE id=1",(start,))
+            a.execute("BEGIN")
+            a.execute("UPDATE lab_stock SET qty=qty-%s WHERE id=1",(taken,))
+            pid=b.info.backend_pid
+            job=pool.submit(b.execute,source)
+            try:
+                deadline=time.monotonic()+2
+                while not a.execute("SELECT pg_backend_pid()=ANY(pg_blocking_pids(%s))",(pid,)).fetchone()[0]:
+                    if job.done():
+                        job.result()
+                        raise AssertionError("Вторая продажа не дождалась первой")
+                    if time.monotonic()>deadline: raise AssertionError("Не обнаружено ожидание строки")
+                    time.sleep(.02)
+            except BaseException:
+                a.execute("ROLLBACK")
+                raise
+            a.execute(finish)
+            available=start-taken if finish=='COMMIT' else start
+            final=available-3 if available>=3 else available
+            got=job.result(timeout=3).fetchall()
+            assert got==([(1,final)] if available>=3 else []), "Сверь RETURNING после "+finish
+            assert a.execute('SELECT * FROM lab_stock ORDER BY id').fetchall()==[(1,final),(2,2),(3,3)], "Проверь итог склада"
+    for start in [0,2,3]:
+        a.execute('UPDATE lab_stock SET qty=%s WHERE id=1',(start,))
+        assert b.execute(source).fetchall()==([(1,0)] if start==3 else [])
+        assert a.execute('SELECT qty FROM lab_stock WHERE id=1').fetchone()==(0 if start==3 else start,)""")

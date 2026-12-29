@@ -1,5 +1,6 @@
 """PostgreSQL 15 labs. All SQL, backups and recovery run inside the task container."""
 from .spec import module, modules, task, tasks, write
+from .pg_demos import snapshot_setup
 
 
 def lesson(n, title, goal, intro, parts, code, discussion, case, schema, setup=""):
@@ -232,7 +233,7 @@ lesson(136,"Почему VACUUM не удалил старую версию",
      "Можно ли сортировать события приложения по xmin?", "Нет. Номера транзакций не задают порядок фиксации, а пространство обычных идентификаторов циклическое."),
     ("Таблица не худеет","После VACUUM размер файла прежний. Означает ли это, что обслуживание не сработало?",
      "Проверь, появились ли страницы, пригодные для повторного использования, и нет ли старых снимков. Сравни скорость роста при следующих записях. Один размер файла не отвечает на эти вопросы."),
-    inventory,write("versions.py",observe))
+    inventory,write("versions.py",observe)+"\n"+snapshot_setup)
 
 sql("versions","Две версии одной полки",
     "В одном SELECT верни для id=1 четыре поля в порядке id, qty, xmin в виде text и ctid в виде text. Проверка прочитает ответ до и после обновления из другой сессии.",
@@ -262,6 +263,38 @@ sql("vacuum","Подготовить таблицу к чтению",
     assert db.execute("SELECT relallvisible>0 FROM pg_class WHERE oid='shelf'::regclass").fetchone()==(True,),"Ожидались страницы all-visible"
     assert db.execute("SELECT count(*) FROM pg_stats WHERE schemaname=(SELECT nspname FROM pg_namespace WHERE oid=pg_my_temp_schema()) AND tablename='shelf'").fetchone()==(2,),"Не забудь ANALYZE"
     assert db.execute("SELECT count(*),sum(qty) FROM shelf").fetchone()==(5000,22500),"Не меняй остатки" """)
+
+
+sql_variant("entry","Снимок всего склада",
+    "Одним SELECT из shelf верни id, qty и xmin в виде text для полок с положительным остатком. Порядок по id. Запрос будет выполнен до и после изменения на двух соединениях.",
+    "SELECT id,qty,xmin::text FROM shelf WHERE qty>0 ORDER BY id;",
+    """    db.execute('UPDATE shelf SET qty=CASE id WHEN 1 THEN 0 ELSE 8 END')
+    ref="SELECT id,qty,xmin::text FROM shelf WHERE qty>0 ORDER BY id"
+    with connect("audit") as reader:
+        reader.execute("BEGIN ISOLATION LEVEL REPEATABLE READ")
+        snapshot=reader.execute(ref).fetchall()
+        assert reader.execute(source).fetchall()==snapshot, "Проверь фильтр и тип xmin"
+        db.execute("UPDATE shelf SET qty=qty+2")
+        db.execute("VACUUM shelf")
+        assert reader.execute(source).fetchall()==snapshot, "Старый снимок изменился"
+        reader.execute("COMMIT")
+        assert reader.execute(source).fetchall()==db.execute(ref).fetchall(), "Проверь новые версии строк" """)
+
+sql_variant("exam","Отчёт, который удерживает снимок",
+    "Из pg_stat_activity верни pid и application_name простаивающих в транзакции подключений к текущей базе с непустым backend_xmin. Учитывай только имена с префиксом report- и состояние idle in transaction. Порядок по pid. Состав открытых транзакций изменится между проверками.",
+    """SELECT pid,application_name FROM pg_stat_activity
+WHERE datname=current_database() AND application_name LIKE 'report-%'
+  AND state='idle in transaction' AND backend_xmin IS NOT NULL ORDER BY pid;""",
+    """    with connect('report-x') as x, connect('report-y') as y, connect('other') as other, connect('report-free') as free:
+        for c in (x,y,other):
+            c.execute("BEGIN ISOLATION LEVEL REPEATABLE READ")
+            c.execute("SELECT * FROM shelf")
+        free.execute("BEGIN ISOLATION LEVEL READ COMMITTED")
+        free.execute("SELECT * FROM shelf")
+        for active in ((x,y),(y,),()):
+            want=sorted((c.info.backend_pid,"report-x" if c is x else "report-y") for c in active)
+            assert db.execute(source).fetchall()==want,"Проверь границу снимка, состояние сессии и фильтр отчётов"
+            if active: active[0].execute("ROLLBACK")""")
 
 
 # A blocked UPDATE runs on its own connection. Poll for the actual wait edge.
@@ -367,6 +400,59 @@ sql("nowait","Не оставляй кассу ждать",
         other.execute("ROLLBACK")
         db.execute("ROLLBACK")""")
 
+sql_variant("entry","Крупнейшая свободная партия",
+    "В одном SELECT верни id и qty одной незаблокированной полки с максимальным положительным остатком. При равенстве нужен меньший id. Удерживай выбранную строку для обновления до конца открытой транзакции. Не меняй данные. Если выбора нет, верни пустой результат.",
+    "SELECT id,qty FROM shelf WHERE qty>0 ORDER BY qty DESC,id LIMIT 1 FOR UPDATE SKIP LOCKED;",
+    """    with connect('loader') as other:
+        for a,b,held in [(4,9,1),(7,7,0),(0,5,2),(4,9,2),(5,8,0)]:
+            db.execute("UPDATE shelf SET qty=CASE id WHEN 1 THEN %s ELSE %s END",(a,b))
+            other.execute("BEGIN")
+            other.execute("SELECT * FROM shelf WHERE id=%s FOR UPDATE",(held,))
+            db.execute("BEGIN")
+            rows=[(1,a),(2,b)]
+            want=sorted((r for r in rows if r[0]!=held and r[1]>0),key=lambda r:(-r[1],r[0]))[:1]
+            assert db.execute(source).fetchall()==want,"Проверь порядок и пропуск занятых строк"
+            assert db.execute("TABLE shelf ORDER BY id").fetchall()==rows,"Не меняй остатки"
+            visible=other.execute("SELECT id,qty FROM shelf ORDER BY id FOR UPDATE SKIP LOCKED").fetchall()
+            assert visible==[r for r in rows if r not in want],"Заблокируй только выбранную полку"
+            other.execute("ROLLBACK")
+            db.execute("ROLLBACK")""")
+
+sql_variant("exam","Кто задержал две кассы",
+    "Верни для каждого подключения с именем sale-… в текущей базе, ожидающего блокировку, его application_name, PID блокирующего процесса и application_name этого процесса. Одна строка на пару, сортировка по имени кассы, затем по PID блокирующего. Свободные кассы пропусти.",
+    """SELECT w.application_name,b.pid,b.application_name
+FROM pg_stat_activity w JOIN pg_stat_activity b ON b.pid=ANY(pg_blocking_pids(w.pid))
+WHERE w.datname=current_database() AND w.application_name LIKE 'sale-%'
+ORDER BY w.application_name,b.pid;""",
+    """    import time
+    from concurrent.futures import ThreadPoolExecutor
+    with connect('pack') as p, connect('return') as r, connect('sale-a') as a, connect('sale-b') as b, connect('sale-c') as idle, ThreadPoolExecutor(2) as pool:
+        jobs=[]
+        for i,holder in enumerate([p,r],1):
+            holder.execute("BEGIN")
+            holder.execute("SELECT id FROM shelf WHERE id=%s FOR UPDATE",(i,))
+        try:
+            for i,c in enumerate([b,a],1):
+                c.execute("BEGIN")
+                c.execute("SET LOCAL statement_timeout='7s'")
+                c.execute("SET LOCAL lock_timeout='6s'")
+                jobs.append(pool.submit(c.execute,"UPDATE shelf SET qty=qty+1 WHERE id=%s",(i,)))
+            want=[('sale-a',r.info.backend_pid,'return'),('sale-b',p.info.backend_pid,'pack')]
+            deadline=time.monotonic()+3
+            while not all(db.execute("SELECT %s=ANY(pg_blocking_pids(%s))",(h.info.backend_pid,c.info.backend_pid)).fetchone()[0] for h,c in [(p,b),(r,a)]):
+                if time.monotonic()>deadline: raise AssertionError("Ожидание не установлено")
+                time.sleep(.02)
+            assert db.execute(source).fetchall()==want,"Сверь обе пары ожидания"
+            p.execute("ROLLBACK")
+            jobs[0].result(timeout=2)
+            assert db.execute(source).fetchall()==want[:1],"Одна касса уже продолжила работу"
+        finally:
+            for holder in (p,r):
+                if holder.info.transaction_status: holder.execute("ROLLBACK")
+            for job in jobs: job.result(timeout=2)
+            for c in (a,b): c.execute("ROLLBACK")""")
+
+
 checkout = """CREATE TABLE receipt(id int PRIMARY KEY, total int NOT NULL CHECK(total>0));
 CREATE TABLE tag(receipt_id int REFERENCES receipt, label text NOT NULL,
     PRIMARY KEY(receipt_id,label));
@@ -433,6 +519,54 @@ sql("recover","Продолжи после 23505",
         try: db.execute("RELEASE optional_step")
         except psycopg.errors.InvalidSavepointSpecification: pass
         else: raise AssertionError("Точка optional_step осталась открыта")
+        db.execute("ROLLBACK")""")
+
+
+sql_variant("entry","Убрать только скидку",
+    "В открытой транзакции создан чек 2 и точка order_open, затем добавлена метка confirmed и создана точка discount. После discount пробно изменились сумма и метки. Отмени все пробные изменения, сними только discount. Сохрани order_open и оставь транзакцию открытой.",
+    "ROLLBACK TO discount; RELEASE discount;",
+    """    for total in (720,930):
+        db.execute("BEGIN")
+        db.execute("INSERT INTO receipt VALUES(2,%s)",(total,))
+        db.execute("SAVEPOINT order_open")
+        db.execute("INSERT INTO tag VALUES(2,'confirmed')")
+        db.execute("SAVEPOINT discount")
+        db.execute("UPDATE receipt SET total=total-50 WHERE id=2")
+        db.execute("INSERT INTO tag VALUES(2,'bonus')")
+        db.execute(source)
+        assert db.info.transaction_status==psycopg.pq.TransactionStatus.INTRANS, "Транзакция закрыта"
+        assert db.execute("TABLE receipt ORDER BY id").fetchall()==[(1,500),(2,total)], "Сверь сумму до скидки"
+        assert db.execute("TABLE tag ORDER BY receipt_id").fetchall()==[(1,'paid'),(2,'confirmed')], "Не теряй подтверждение"
+        db.execute("SAVEPOINT probe")
+        try: db.execute("RELEASE discount")
+        except psycopg.errors.InvalidSavepointSpecification: db.execute("ROLLBACK TO probe")
+        else: raise AssertionError("Сними discount")
+        db.execute("ROLLBACK TO order_open")
+        assert db.execute("TABLE tag").fetchall()==[(1,'paid')], "Нужна прежняя точка order_open"
+        db.execute("ROLLBACK")""")
+
+sql_variant("exam","Сохранить чек после ошибки суммы",
+    "До SAVEPOINT extras записан чек 2. Затем появилась пробная метка, создана вложенная точка price и нарушен CHECK положительной суммы. Откати весь пакет дополнений, включая пробную метку, освободи обе точки и пометь чек 2 как manual. Транзакцию не закрывай. Первоначальную сумму сохрани.",
+    "ROLLBACK TO extras; RELEASE extras; INSERT INTO tag VALUES(2,'manual');",
+    """    for total in (310,480):
+        db.execute("BEGIN")
+        db.execute("INSERT INTO receipt VALUES(2,%s)",(total,))
+        db.execute("SAVEPOINT extras")
+        db.execute("INSERT INTO tag VALUES(2,'trial')")
+        db.execute("SAVEPOINT price")
+        try: db.execute("UPDATE receipt SET total=0 WHERE id=2")
+        except psycopg.errors.CheckViolation: pass
+        db.execute(source)
+        assert db.info.transaction_status==psycopg.pq.TransactionStatus.INTRANS, "Нужна прежняя транзакция"
+        assert db.execute("TABLE receipt ORDER BY id").fetchall()==[(1,500),(2,total)], "Не теряй чек"
+        assert db.execute("TABLE tag ORDER BY receipt_id").fetchall()==[(1,'paid'),(2,'manual')],"Проверь метки обеих продаж"
+        with connect("reader") as reader:
+            assert reader.execute("TABLE receipt").fetchall()==[(1,500)], "Чек уже зафиксирован"
+        for point in ['price','extras']:
+            db.execute("SAVEPOINT probe")
+            try: db.execute("RELEASE "+point)
+            except psycopg.errors.InvalidSavepointSpecification: db.execute("ROLLBACK TO probe")
+            else: raise AssertionError("Осталась точка "+point)
         db.execute("ROLLBACK")""")
 
 

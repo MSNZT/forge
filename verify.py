@@ -38,6 +38,30 @@ async def check_viewer(container):
         await viewer.close()
 
 
+async def check_pg_scenarios(lab, uid, task):
+    if uid == "94-exam":
+        for qty, finish, expected in [(5,"commit",3),(5,"rollback",1),(6,"commit",0),(3,"rollback",3)]:
+            _, output = await lab.shell(f"python3 race.py {qty} {finish}", timeout=12)
+            if not output.strip().endswith(f"Итог {expected}"):
+                raise ValueError(f"Гонка {qty} {finish}: {output}")
+    elif uid == "136-exam":
+        _, output = await lab.shell("python3 snapshots.py", timeout=10)
+        if output.count("Прочитали полки") != 2 or output.count("После COMMIT") != 2:
+            raise ValueError("Не все фазы опыта со снимками: "+output)
+    elif uid == "111-press":
+        for old,new,marker in [
+            ("qty,agreed FROM legacy","qty,price FROM legacy","api_lines."),
+            ("CHECK(units>0)","CHECK(units>=0)","Схема разрешила нарушение"),
+            ("LEFT JOIN api_lines","JOIN api_lines","invoice_totals."),
+        ]:
+            if task["answer"].count(old)!=1:
+                raise ValueError("Обнови пример намеренной ошибки: "+old)
+            await lab.edit(task["file"], task["answer"].replace(old,new))
+            ok, detail = await lab.check(task)
+            if ok or marker not in detail:
+                raise ValueError(f"Ожидался отказ из-за {old}: {detail}")
+
+
 async def report(lab, started):
     while True:
         await asyncio.sleep(8)
@@ -125,6 +149,9 @@ async def main():
             lab.stage = "Проверка начального состояния"
             if (await lab.check(t))[0]:
                 raise ValueError("зачёт до решения")
+            if uid in ("94-exam", "136-exam", "111-press"):
+                lab.stage = "Проверка экспериментов и типичных ошибок"
+                await check_pg_scenarios(lab, uid, t)
             lab.stage = "Выполнение эталонного решения"
             answer = t.get("run", t["answer"])
             if uid in ("07-bg", "07-env"):

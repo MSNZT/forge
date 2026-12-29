@@ -123,6 +123,24 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
                         body=t["check"].split("<<'GRADE'\n",1)[1].rsplit("\nGRADE",1)[0]
                         compile(body,item["id"],"exec")
 
+    def test_print_project_and_concurrent_sales(self):
+        from backend.pg_demos import race, snapshots
+        for filename, code, key in [("race.py",race,"94-exam"),("snapshots.py",snapshots,"136-exam")]:
+            compile(code, filename, "exec")
+            self.assertIn(code.strip(), tasks[key]["setup"])
+        lessons = {m["id"]: m for m in modules}
+        project = next(x for x in lessons["111"]["items"] if x["id"]=="111-press")
+        self.assertIn(project["inputSchema"], tasks["111-press"]["setup"])
+        self.assertEqual(len(project["contract"].splitlines()),5)
+        self.assertEqual(project["file"],"migration.sql")
+        cases = lessons["94"]["assessments"]
+        self.assertCountEqual([v["assessmentOnly"] for v in cases],["entry","exam"])
+        for entry in cases:
+            self.assertFalse({"check","answer","hint","note","setup"} & entry.keys())
+        for key,end in [("94-entry","CHECK"),("94-exam","CHECK"),("111-press","PRESS")]:
+            body = tasks[key]["check"].split("\n",1)[1].rsplit("\n"+end,1)[0]
+            compile(body,key,"exec")
+
     def test_postgres_workshop(self):
         lessons = [m for m in modules if m.get("pgLab")]
         self.assertEqual({int(m["id"]) for m in lessons}, set(range(134, 141)))
@@ -131,7 +149,7 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(m["env"], "pg")
                 self.assertEqual(len(m["items"]), 2)
                 self.assertGreaterEqual(len(m["readingSections"]), 4)
-                if m["id"] in ("134", "135"):
+                if m["id"] in ("134", "135", "136", "137", "138"):
                     self.assertCountEqual([v["assessmentOnly"] for v in m["assessments"]], ["entry", "exam"])
                     for v in m["assessments"]:
                         self.assertFalse({"answer", "hint", "note", "check", "setup"} & v.keys())

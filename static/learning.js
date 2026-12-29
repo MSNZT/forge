@@ -362,3 +362,150 @@ function goExamplePanel(model){
   paint(0);
   return box;
 }
+
+// A small, local ER sketch. It never writes to the SQL editor.
+function parseDesign(text) {
+  const tables=new Map(), links=[], warnings=[];
+  const id=/^[\p{L}_][\p{L}\d_]*$/u;
+  const lines=text.split("\n");
+  for(let i=0;i<lines.length;i++) {
+    if(!lines[i].trim())continue;
+    const [name,body,extra]=lines[i].split(":").map(s=>s.trim());
+    if(!id.test(name)||!body||extra!==undefined||tables.has(name)){
+      warnings.push("Строка "+(i+1)+". Укажи уникальное имя таблицы, двоеточие и поля.");
+      continue;
+    }
+    const fields=new Map();
+    tables.set(name,fields);
+    for(const input of body.split(",")){
+      const [raw,to,tail]=input.split(">").map(s=>s.trim());
+      const primary=raw.startsWith("*"), field=primary?raw.slice(1).trim():raw;
+      if(!id.test(field)||fields.has(field)||tail!==undefined){
+        warnings.push("Строка "+(i+1)+". Проверь имя или повтор поля «"+input.trim()+"».");
+        continue;
+      }
+      fields.set(field,{primary,to});
+      if(to!==undefined) links.push({from:name+"."+field,to});
+    }
+    if(![...fields.values()].some(f=>f.primary))warnings.push("У "+name+" пока нет первичного ключа.");
+  }
+  for(const {from,to} of links) {
+    const [table,key,extra]=to.split(".");
+    if(extra!==undefined||!tables.get(table)?.has(key))warnings.push("Проверь ссылку "+from+" → "+(to||"?")+". Такого поля нет.");
+  }
+  return {tables,links,warnings};
+}
+
+function drawDesign(model) {
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  svg.setAttribute("role","img");
+  svg.setAttribute("aria-label","Связи таблиц. Стрелка указывает на поле родительской таблицы.");
+  function add(tag,attrs,label) {
+    const node=document.createElementNS(svg.namespaceURI,tag);
+    for(const [key,val] of Object.entries(attrs))node.setAttribute(key,val);
+    if(label!=null)node.textContent=label;
+    svg.append(node);
+    return node;
+  }
+  const pos=new Map();
+  let y=10;
+  const width=Math.max(300,...[...model.tables].flatMap(([name,fields])=>[name,...fields.keys()].map(s=>s.length*10+104)));
+  for(const [name,fields] of model.tables){
+    add("rect",{x:5,y,width,height:40+fields.size*27,rx:10,fill:"#fff",stroke:"#bdb6e7"});
+    add("text",{x:17,y:y+23,fill:"#362575","font-weight":700},name);
+    y+=35;
+    for(const [field,{primary,to}] of fields){
+      const key=name+"."+field;
+      pos.set(key,y+10);
+      add("text",{x:17,y:y+15,fill:"#20283f"},field);
+      add("text",{x:width-8,y:y+15,"text-anchor":"end",fill:"#185b60","font-size":12},
+          [primary?"PK":"",to!==undefined?"FK":""].filter(Boolean).join(" · "));
+      y+=27;
+    }
+    y+=25;
+  }
+  let lane=width+12;
+  for(const {from,to} of model.links){
+    const a=pos.get(from),b=pos.get(to);
+    if(!a||!b)continue;
+    lane+=12;
+    const x=width+5;
+    add("path",{d:"M"+x+" "+a+" H"+lane+" V"+b+" H"+x,fill:"none",stroke:"#5942b7","stroke-width":1.8});
+    add("path",{d:"M"+x+" "+b+" l7 -4 v8 z",fill:"#5942b7"});
+  }
+  svg.setAttribute("width",lane+8);
+  svg.setAttribute("height",y);
+  return svg;
+}
+
+function designProject(task) {
+  const panel=E("section","","designProject");
+  for(const [title,lines] of task.brief){
+    const list=E("ul");
+    for(const line of lines)list.append(E("li",line));
+    panel.append(E("h2",title),list);
+  }
+  panel.append(box("Интерфейс приложения",task.contract),E("h2","Мой ER-эскиз"));
+  const example="authors: *id, name\nbooks: *id, author_id > authors.id, title";
+  panel.append(E("p","Одна строка на таблицу. Поставь * перед каждым полем первичного ключа. Для внешнего ключа укажи через > таблицу и поле. Пример из библиотеки"),E("samp",example));
+  const key="forge-design-"+task.id;
+  const sketch=E("textarea"), note=E("textarea"), output=E("div","","erCanvas"), status=E("output");
+  sketch.placeholder="Имя таблицы: *ключ, поле";
+  sketch.setAttribute("aria-label","Таблицы и связи");
+  sketch.spellcheck=false;
+  sketch.maxLength=4000;
+  sketch.value=draftStore.getItem(key)||"";
+  function paint() {
+    const model=parseDesign(sketch.value);
+    output.replaceChildren();
+    if(model.tables.size)output.append(drawDesign(model));
+    status.textContent=model.warnings.join("\n")||(model.tables.size
+      ? "Таблиц — "+model.tables.size+". Ссылок — "+model.links.length+". PK — первичный ключ, FK — внешний."
+      : "Введи первую таблицу, чтобы увидеть схему.");
+  }
+  sketch.oninput=()=>{draftStore.setItem(key,sketch.value);paint()};
+  note.setAttribute("aria-label","Обоснование ключей");
+  note.value=draftStore.getItem(key+"-note")||"";
+  note.placeholder="Почему выбрал эти ключи? Какие изменения запрещены? Что останется в старом счёте после смены цены?";
+  note.oninput=()=>draftStore.setItem(key+"-note",note.value);
+  panel.append(sketch,status,output,E("h3","Почему схема устроена так"),note,
+    E("p","Эскиз помогает найти опечатки в ссылках. Структуру таблиц, ключи и ограничения перенеси в SQL самостоятельно. Проверка читает только migration.sql."));
+  paint();
+  return panel;
+}
+
+function saleRace() {
+  const panel=E("section","","hostDemo metricDemo queryDemo saleRace");
+  const stock=E("input"), count=E("b"), action=picker([["commit","А фиксирует продажу"],["rollback","А отменяет продажу"]]);
+  Object.assign(stock,{type:"range",min:"2",max:"9",value:"5"});
+  stock.setAttribute("aria-label","Коробок до продажи");
+  action.setAttribute("aria-label","Чем закончится продажа А");
+  const result=E("output"), table=E("table"), body=table.createTBody();
+  table.setAttribute("aria-label","События в двух транзакциях Read Committed");
+  result.setAttribute("aria-live","polite");
+  const header=table.createTHead().insertRow();
+  for(const name of ["Шаг","Касса А","Касса Б"])header.append(E("th",name));
+  function paint(){
+    const n=Number(stock.value), commit=action.value==="commit";
+    const left=commit?n-2:n, enough=left>=4;
+    count.textContent="На складе "+n+" шт.";
+    body.replaceChildren();
+    for(const values of [
+      ["1","Списала 2, осталось "+(n-2),"—"],
+      ["2","Держит строку",n>=4?"Ждёт строку":"Уже отказ"],
+      ["3",commit?"COMMIT":"ROLLBACK",n>=4?"Проверяет "+left+" ≥ 4":"Без ожидания"],
+      ["4","—",enough?"Вернула "+(left-4):"Нет строк"]
+    ]){
+      const row=body.insertRow();
+      for(const value of values)row.insertCell().textContent=value;
+    }
+    result.textContent="Остаток после обеих касс — "+(enough?left-4:left)+". "+
+      (n<4?"До начала продажи Б уже видит меньше четырёх. Строка не подходит под WHERE, ждать незачем.":enough?
+        "После снятия блокировки условие выполнено. Б списывает четыре. Даже если осталось ноль, RETURNING возвращает строку.":
+        "Б дождалась фиксации А. Повторная проверка условия не прошла, поэтому списания Б нет.");
+  }
+  stock.oninput=action.onchange=paint;
+  panel.append(E("b","Два UPDATE на одну строку"),E("p","Касса А покупает две коробки, Б — четыре. Обе списывают товар только при достаточном остатке. Б фиксирует успешную продажу."),count,stock,action,table,result);
+  paint();
+  return panel;
+}
