@@ -443,7 +443,9 @@ function lessonBody(root, m) {
   if(deps.length) root.append(section("Связанные темы",...deps.map(pre =>
     B(trackFor(pre).name+" / "+pre.title+" →",()=>learn(pre),"topicLink"))));
   if(m.links.length) root.append(section("Документация", ...m.links.map(url=>{
-    const a=E("a", new URL(url).hostname + " / " + url.split("/").filter(Boolean).pop(),"reference");
+    const label = url === "https://go.dev/tour/basics/4" ? "Функции в интерактивном учебнике Go" :
+      new URL(url).hostname + " / " + url.split("/").filter(Boolean).pop();
+    const a=E("a",label,"reference");
     a.href=url;
     a.target="_blank";
     a.rel="noopener noreferrer";

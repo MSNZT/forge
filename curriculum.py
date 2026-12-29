@@ -279,6 +279,10 @@ def apply(modules, tasks):
                     }.get(i, []),
                 )
             ]
+            # Interview and vacancy pages are curriculum sources, not lesson documentation.
+            m["links"] = [url for url in m["links"] if url not in urls[15:19]]
+            if i == 76:
+                m["links"].append("https://go.dev/tour/basics/4")
             m["links"] += extra.get(i, [])
             if i == 11:
                 m["schema"] = (
