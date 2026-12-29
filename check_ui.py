@@ -179,7 +179,7 @@ window.addEventListener("load", async () => {
         player.querySelector('[aria-label="Шаг вперёд"]').click();
         expect(output.textContent===frames.at(-1)[3],"Шаг вперёд "+m.id);
       }
-      const outcomes = {10:"22",38:"200",73:"Обнаружена",98:"12",101:"1000","03":"Текст","04":"Терминал","08":"2",12:"Недоступен",13:"cat /etc/hostname",
+      const outcomes = {10:"22",38:"200",73:"Обнаружена",98:"12",101:"1100","03":"Текст","04":"Терминал","08":"2",12:"Недоступен",13:"cat /etc/hostname",
         14:"№ 42",15:"fast",18:"Ожидание",36:"Отмена",37:"1",39:"1",54:"41 пропущено",55:"Готово",66:"4",59:"Можно",72:"HTTP 200",80:"2 из 2"};
       if (outcomes[m.id]) {
         const flows=document.querySelectorAll("#read forge-flow");

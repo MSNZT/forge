@@ -222,11 +222,15 @@ def apply(modules, tasks):
         91: ["https://www.postgresql.org/docs/15/functions-aggregate.html"],
         92: ["https://www.postgresql.org/docs/15/queries-with.html"],
         88: ["https://go.dev/doc/modules/layout", "https://pkg.go.dev/testing"],
+        56: ["https://www.rfc-editor.org/rfc/rfc7636.html"],
         64: [
             "https://kafka.apache.org/39/quickstart/",
             "https://pkg.go.dev/github.com/twmb/franz-go/pkg/kgo",
         ],
-        65: ["https://pkg.go.dev/github.com/rabbitmq/amqp091-go"],
+        65: [
+            "https://pkg.go.dev/github.com/rabbitmq/amqp091-go",
+            "https://www.rabbitmq.com/docs/dlx",
+        ],
         67: [
             "https://prometheus.io/docs/prometheus/latest/querying/api/",
             "https://grafana.com/docs/grafana/latest/developers/http_api/dashboard/",
@@ -243,6 +247,7 @@ def apply(modules, tasks):
         73: ["https://pkg.go.dev/testing"],
         75: [
             "https://www.keycloak.org/securing-apps/oidc-layers",
+            "https://www.rfc-editor.org/rfc/rfc7662.html",
             "https://www.keycloak.org/server/containers",
             "https://pkg.go.dev/golang.org/x/oauth2/clientcredentials",
         ],
