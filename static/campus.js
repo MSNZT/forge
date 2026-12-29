@@ -389,7 +389,7 @@ function lessonBody(root, m) {
         root.append(E("p",parts[i]));
       }
       if(terms[i])root.append(terms[i]);
-      const exampleAt = {"77":2, "79":3, "36":2, "98":2, "99":2}[m.id] || 1;
+      const exampleAt = {"42":3, "46":5, "77":2, "79":3, "36":2, "98":2, "99":2}[m.id] || 1;
       if(i+1===exampleAt) root.append(...example);
       explain(i+1);
       if(m.id==="94" && i===3) root.append(saleRace());

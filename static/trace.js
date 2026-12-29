@@ -90,7 +90,7 @@ customElements.define("forge-trace", class extends HTMLElement {
         row(i===3?"Копия":"Окно",frame[2].split(" "),k=>i===3 || k===2?"hot":"live");
         break;
       case "125":
-        row("Поток",["G1","G2","G3"],k=>frame[0]==="G"+(k+1)?"live":frame[2].includes("G"+(k+1))?"gap":frame[1].includes("G"+(k+1))?"hot":"");
+        row("Горутины",["G1","G2","G3"],k=>frame[0]==="G"+(k+1)?"live":frame[2].includes("G"+(k+1))?"gap":frame[1].includes("G"+(k+1))?"hot":"");
         break;
       case "126":
         row("Доступ",["Запись",i===3?"←":"→","Чтение"],k=>k===1?"edge":k===(i===1||i===2?2:0)?"live":"");

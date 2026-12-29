@@ -95,7 +95,8 @@ const algorithmLab = (() => {
         const y=30+i*28;
         const g=node(s,"g",{class:chosen.includes(i)?"known":"idle"});
         node(g,"rect",{x:x(a),y,width:x(b)-x(a),height:21,rx:5});
-        label(g,(x(a)+x(b))/2,y+15,w??String.fromCharCode(65+i),"value");
+        const id=String.fromCharCode(65+i);
+        label(g,(x(a)+x(b))/2,y+15,w==null?id:id+" · "+w,"value");
       });
       line(s,x(t),23,x(t),142,"cursor");
     }};
@@ -121,7 +122,7 @@ const algorithmLab = (() => {
           `Сначала ищем ${10-x} среди предыдущих платежей. Совпадения нет, запоминаем ${x}.`,
           cells(a,range(0,i),found?[j,i]:[i],{[i]:"сейчас"},`В таблице до поиска · ${[...seen.keys()].join(", ")||"пусто"}`));
         if(found)return;
-        seen.set(x,i);
+        if(!seen.has(x))seen.set(x,i);
       }
       add("—","—","нет пары","Все платежи проверены. Единственную пятёрку нельзя использовать дважды.",cells(a,range(0,a.length)));
     }],
@@ -135,7 +136,7 @@ const algorithmLab = (() => {
           add(`[${l}, ${r+1})`,sum,best===Infinity?"—":best,sum>=goal?
             `Порог достигнут. Запомним длину ${r-l+1} и попробуем убрать слева ${a[l]}.`:
             r===a.length-1?"Справа больше нет элементов. Самое короткое подходящее окно уже найдено.":"Сумма ниже порога. Сдвиг левой границы её только уменьшит, поэтому расширяем окно вправо.",
-            cells(a,range(l,r+1),[l,r],l===r?{[l]:"L=R"}:{[l]:"L",[r]:"R"},`Порог · ${goal}`));
+            cells(a,range(l,r+1),[l,r],l===r?{[l]:"L=R−1"}:{[l]:"L",[r]:"R−1"},`Окно [L, R) · порог ${goal}`));
           if(sum<goal)break;
           sum-=a[l++];
         }
@@ -223,15 +224,15 @@ const algorithmLab = (() => {
         if(v===4)break;
       }
     }],
-    51:["Размен без жадной ошибки",["Монеты 1, 3, 4","Только 3 и 4"],["Сумма","Варианты","Минимум"],(alt,add)=>{
+    51:["Размен без жадной ошибки",["Монеты 1, 3, 4","Только 3 и 4"],["Сумма","До добавления","Минимум"],(alt,add)=>{
       const coins=alt?[3,4]:[1,3,4],dp=[0];
       for(let i=1;i<=6;i++){
         const prev=coins.filter(v=>v<=i).map(v=>i-v);
         dp[i]=1+Math.min(...prev.map(k=>dp[k]));
         const show=n=>isFinite(n)?String(n):"∞";
         add(i,prev.map(k=>show(dp[k])).join(" / ")||"—",show(dp[i]),
-          i===6?"Две тройки дают 6. Если начать с четвёрки, придётся разменять ещё 2.":isFinite(dp[i])?
-          "Пробуем каждую допустимую последнюю монету. К лучшему достижимому остатку прибавляем единицу.":"Для этой суммы нет достижимого остатка. Бесконечность означает, что размен пока невозможен.",
+          i===6?(alt?"После четвёрки остаётся недостижимая сумма 2. Две тройки дают 6.":"После четвёрки нужны две единицы. Две тройки дают ту же сумму всего за две монеты."):isFinite(dp[i])?
+          "Сравниваем число монет для подсвеченных остатков. К минимуму прибавляем одну последнюю монету.":"Для этой суммы нет достижимого остатка. Бесконечность означает, что размен пока невозможен.",
           cells([...dp.map(show),...Array(6-i).fill("·")],prev,[i],{},"Индекс — сумма, значение — число монет"));
       }
     }],
@@ -242,7 +243,7 @@ const algorithmLab = (() => {
         const active=range(0,slots.length).filter(i=>slots[i][0]<=t && t<slots[i][1]);
         peak=Math.max(peak,active.length);
         const ends=slots.filter(v=>v[1]===t).length,starts=slots.filter(v=>v[0]===t).length;
-        add(t,active.length,peak,`Завершилось заявок — ${ends}, началось — ${starts}. После всех изменений в этот час активны ${names(active)}.`,timeline(slots,t,active));
+        add(t,active.length,peak,"Завершилось заявок — "+ends+", началось — "+starts+". "+(active.length?"После всех изменений в этот час активны "+names(active)+".":"Все заявки завершились."),timeline(slots,t,active));
       }
     }],
     131:["Сумма из блоков Фенвика",["Первые 7 дней","Первые 8 дней"],["Граница","Блок","Сумма"],(alt,add)=>{
@@ -252,7 +253,7 @@ const algorithmLab = (() => {
       for(let r=alt?8:7;r>0;){
         const size=r&-r,l=r-size,v=a.slice(l,r).reduce((a,b)=>a+b,0);
         sum+=v;
-        add(r,size,sum,`Блок заканчивается на границе ${r} и содержит ${size} значений. Прибавляем готовую сумму ${v}. ${l?"Следующая граница — "+l+".":"Дошли до нуля."}`,
+        add(r,size,sum,"Ячейка bit["+r+"] хранит сумму "+v+" на участке ["+l+", "+r+"). "+(l?"Следующая граница — "+l+".":"Дошли до нуля."),
           cells(a,used.slice(),range(l,r),{},"Индексы исходных данных с нуля"));
         used.push(...range(l,r));r=l;
       }
@@ -276,7 +277,7 @@ const algorithmLab = (() => {
     sources.forEach(v=>dist[v]=0);
     const step=(v,msg)=>add(v<0?"—":names([v]),names(q),dist[4]??"∞",msg,
       graph([[26,79],[115,23],[115,135],[216,79],[324,79]],edges,seen.slice(),v,dist.map(n=>n??"∞")));
-    step(-1,"Начинаем со всех источников сразу. У каждого расстояние равно нулю.");
+    step(-1,sources.length>1?"Помещаем оба склада в очередь. Числа под вершинами покажут расстояния до ближайшего склада.":"Начинаем с A. До неё самой ноль шагов. Остальным расстояние пока не назначено.");
     while(q.length){
       const v=q.shift(),fresh=[];
       seen.push(v);
