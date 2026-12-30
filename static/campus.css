@@ -1207,7 +1207,7 @@ body:not(.portal) .tabs button,body:not(.portal) footer button { padding:8px 13p
 #read :is(h2,h3){scroll-margin-top:1rem}
 
 #campus .syllabus {display:grid;gap:20px;margin:26px 0}
-#campus .unit {border:1px solid #dedfe9;background:white;border-radius:18px;padding:12px;min-width:0}
+#campus .syllabusLesson {border:1px solid #dedfe9;background:white;border-radius:18px;padding:12px;min-width:0}
 #campus .currentUnit {border-color:#9585e4;box-shadow:0 6px 24px #4132850b}
 #campus .unitHead {display:flex;align-items:flex-start;justify-content:space-between;padding:15px;gap:18px}
 #campus .unitHead h2 {margin:0 0 6px;font-size:21px;line-height:1.28;color:#20213b}
@@ -1220,6 +1220,9 @@ body:not(.portal) .tabs button,body:not(.portal) footer button { padding:8px 13p
 #campus .unitTask {display:flex;gap:12px;align-items:center;padding:11px 14px;color:#28293f;font-size:15px;min-height:46px;height:100%}
 .unitMark {display:grid;place-items:center;flex:none;width:19px;height:19px;border-radius:50%;border:1.5px solid #adaec5}
 .unitMark:not(:empty) {background:#d9f5e9;color:#086745;border-color:transparent;font-weight:bold}
-#campus .unit a:hover,#campus .unit a:focus-visible {background:#f2f0ff;color:#4633a1}
+#campus .syllabusLesson a:hover,#campus .syllabusLesson a:focus-visible {background:#f2f0ff;color:#4633a1}
 #read .clues .thinkAction {margin:6px 8px 6px 0}
 #read .primer {margin-top:24px;border-top:1px solid #dddfea;padding-top:16px}
+
+#campus .syllabusLesson a {border-radius:11px;overflow-wrap:anywhere;text-decoration:none}
+@media (max-width:520px){#campus .syllabusLesson {padding:6px} #campus .unitHead {padding:12px;gap:8px} #campus .unitHead h2 {font-size:18px}}

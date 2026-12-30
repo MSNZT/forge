@@ -77,7 +77,7 @@ const routing = (() => {
     if(Object.hasOwn(overlays,key)) $("#"+overlays[key]).click();
     else if(key?.startsWith("atlas-") && /^[a-zA-Z0-9_-]+$/.test(key)) watch(key.slice(6));
   }
-  async function display(path,initial) {
+  async function display(path,initial,direct) {
     const url=parse(path), params=url.searchParams;
     const page=url.pathname.replace(/\/+$/,"")||"/";
     const nodes=page.split("/").slice(1);
@@ -119,7 +119,11 @@ const routing = (() => {
       if(t===item && !document.body.classList.contains("portal")){
         document.body.classList.remove("show");nav();read(tab);
       } else {
-        const ok=await select(t,false,tab);
+        // Browser history and links from the catalogue must never discard files.
+        const advance = direct && !session && tab==="task" && run && passedRun===run &&
+          !document.body.classList.contains("portal") && moduleNow.items[moduleNow.items.indexOf(item)+1]===t;
+        if(advance) await transition(t,null,true);
+        const ok=advance ? item===t : await select(t,false,tab);
         if(!ok){career=previous;return false}
       }
       if (tab==="theory" && params.get("find") && item===t) {
@@ -144,7 +148,7 @@ const routing = (() => {
     restoring=true;
     try{
       for(const dialog of document.querySelectorAll("dialog[open]"))dialog.close();
-      if(!await display(path,initial))current=previous;
+      if(!await display(path,initial,!initial && !fromBrowser))current=previous;
       if(!pending){
         const method=initial||fromBrowser||current===previous?"replaceState":"pushState";
         history[method]({forge:current},"",href(current));

@@ -647,7 +647,7 @@ async function action(op) {
       data = await reply(res);
     }
     if (op === "check") {
-      passedRun = data.ok ? run : null;
+      passedRun = data.ok && (!checkedFile || checkedText === $("#source").value) ? run : null;
       markCheck(data.ok, data.solution);
       const prev = state.progress[item.id] || [0, 0];
       state.progress[item.id] = data.progress ?? [prev[0] + 1, prev[1] || Number(data.ok)];

@@ -343,6 +343,12 @@ window.addEventListener("load", async () => {
         }
         expect(choices.length>1 && messages.size===choices.length,"Варианты примера "+m.id);
       }
+      if (m.id === "77") {
+        for (const selector of ["p code","pre .tok-operator"]) {
+          const tokens=document.querySelectorAll("#read .lessonOpening "+selector);
+          expect([...tokens].some(n=>n.textContent===">="),"Составной оператор "+selector);
+        }
+      }
       if (m.id === "76") {
         expect($("#source").getBoundingClientRect().height > 0, "Редактор до запуска Docker");
         const source = $("#source");

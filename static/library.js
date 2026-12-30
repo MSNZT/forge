@@ -9,7 +9,7 @@ const lessonText = (() => {
     if(cache.has(m))return cache.get(m);
     const i=m.intro, coach=state.school.coaching[m.id];
     const fields=[
-      m.opening,i.story,i.example,i.walk,i.bridges,i.prompt,
+      m.opening?.flat().map(text=>text.replace(/^>\w+ /,"")),i.story,i.example,i.walk,i.bridges,i.prompt,
       m.headings,m.guide?.map(g=>g.slice(0,4)),
       m.chapters?.map(c=>[c.title,c.blocks]) || m.readingSections ||
         m.algorithmSections || m.theory.split("\n\n"),

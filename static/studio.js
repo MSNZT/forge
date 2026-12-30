@@ -203,7 +203,7 @@ function openRoundTask(t) {
   if (!session) return;
   const pos = session.ids.indexOf(t.id);
   if (pos < 0 || pos === session.pos) return;
-  return transition(t, { ...session, pos });
+  return transition(t, { ...session, pos }, pos === session.pos + 1);
 }
 function choose(t) {
   if (session) {
