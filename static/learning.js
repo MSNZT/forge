@@ -106,7 +106,7 @@ function rentalDemo(id) {
     });
   } else if(id==="110"){
     title.textContent="Какие поля можно восстановить?";
-    const fields=["Рама","Работа","Мастер"], inputs=fields.map((name,i)=>{
+    const fields=["Рама (bike)","Работа (skill)","Мастер (mechanic)"], inputs=fields.map((name,i)=>{
       const label=E("label"), input=E("input");
       input.type="checkbox";input.checked=i===2;
       label.append(input,document.createTextNode(name));controls.append(label);
@@ -114,12 +114,26 @@ function rentalDemo(id) {
     });
     function closure(){
       const known=inputs.map(c=>c.checked), implied=known.slice();
-      if(known[2])implied[1]=true;
-      if(known[0]&&known[1])implied[2]=true;
-      const n=known.filter(Boolean).length;
-      paint(fields,[implied.map((v,i)=>known[i]?"Дано":v?"Выведено":"?")],
-        implied.every(Boolean)?n===3?"Это суперключ. Убери поле «Работа» или «Мастер», чтобы получить минимальный ключ.":"Получены все поля. Это минимальный ключ.":!known[0]?"Из специализации и мастера нельзя вывести раму.":"У одной рамы может быть несколько видов работ. Нужен ещё мастер или вид работы.",
-        (_,j)=>implied[j]&&!known[j]);
+      const names=["bike","skill","mechanic"];
+      const steps=[];
+      if(known[2] && !known[1]){
+        implied[1]=true;
+        steps.push("mechanic → skill. У каждого мастера одна специализация.");
+      }
+      if(known[0] && known[1] && !known[2]){
+        implied[2]=true;
+        steps.push("(bike, skill) → mechanic. Для этой работы на раме определён единственный мастер.");
+      }
+      const missing=names.filter((_,i)=>!implied[i]);
+      const summary=missing.length
+        ? "Не хватает полей: "+missing.join(", ")+". "+(!known[0]
+          ? "Номер рамы нельзя получить ни из одной зависимости."
+          : "Для одной рамы возможны разные работы и мастера.")
+        : known.every(Boolean)
+          ? "Это суперключ с лишним полем. Убери skill или mechanic и проверь, что восстановится."
+          : "Это минимальный ключ. Убери любое выбранное поле и проверь, что потеряется.";
+      paint(names,[implied.map((v,i)=>known[i]?"Дано":v?"Выведено":"Неизвестно")],
+        [...steps,summary].join(" "),(_,j)=>implied[j]&&!known[j]);
     }
     inputs.forEach(c=>c.onchange=closure); closure();
   } else if(id==="111"){

@@ -331,7 +331,7 @@ window.addEventListener("load", async () => {
           expect([...rows].map(r=>r.cells[3].textContent+"/"+r.cells[4].textContent).join(",")===ranks,"Равенства рейтинга "+i);
         }
       }
-      const expectedTables = {"03":1,"04":1,"08":1,115:1,116:1,122:1,123:1,124:1,128:1,129:1,38:1,73:1,39:1,40:1,41:1,70:1,60:1,83:1,84:1,35:1,36:1,37:1,69:1,78:2,79:1,34:1,21:5,22:2,52:2,94:2,98:3,99:2,134:2,135:2,136:2,137:2,138:2,139:2,140:3,11:4,89:2,90:3,102:4,103:5,105:2,106:2,107:3,108:3,109:3,110:3,111:2};
+      const expectedTables = {"03":1,"04":1,"08":1,115:1,116:1,122:1,123:1,124:1,128:1,129:1,38:1,73:1,39:1,40:1,41:1,70:1,60:1,83:1,84:1,35:1,36:1,37:1,69:1,78:2,79:1,34:1,21:5,22:2,52:2,94:2,98:3,99:2,134:2,135:2,136:2,137:2,138:2,139:2,140:3,11:4,89:5,90:3,102:4,103:5,105:4,106:2,107:5,108:3,109:4,110:6,111:3};
       if (expectedTables[m.id]) {
         const tables=document.querySelectorAll("#read .dataExample table");
         expect(tables.length===expectedTables[m.id],"Таблицы урока "+m.id);
@@ -342,9 +342,17 @@ window.addEventListener("load", async () => {
         }
       }
       if (m.id === "110") {
-        const flags = document.querySelectorAll("#read .demoControls input");
-        flags[0].click();
-        expect($("#read .rentalDemo output").textContent.includes("минимальный ключ"), "Замыкание");
+        const demo = $('#read .rentalDemo[data-lab="110"]');
+        const flags = demo.querySelectorAll(".demoControls input");
+        expect(flags.length===3,"Поля назначения");
+        for (let mask=0;mask<8;mask++){
+          flags.forEach((f,i)=>{ if(f.checked!==Boolean(mask & (1<<i))) f.click(); });
+          const answer=demo.querySelector("output").textContent;
+          const kind=[3,5].includes(mask)?"минимальный ключ":mask===7?"суперключ":"Не хватает";
+          expect(answer.includes(kind),"Ключ назначения "+mask);
+          const inferred=[...demo.querySelectorAll("tbody td")].map(c=>c.textContent==="Выведено");
+          expect(!inferred[0] && inferred[1]===[4,5].includes(mask) && inferred[2]===(mask===3),"Вывод зависимостей "+mask);
+        }
       }
       if (m.id === "146") {
         const steps=document.querySelectorAll("#read .gitDemo button");

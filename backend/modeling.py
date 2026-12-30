@@ -21,6 +21,12 @@ with psycopg.connect() as c:
     if '{table}' == 'sale_lines':
         c.execute("UPDATE products SET price=600 WHERE sku='a'")
         assert c.execute("SELECT sold_at_cents FROM sale_lines WHERE sku='a' ORDER BY order_id").fetchall()==[(400,),(0,)], 'Изменение каталога переписало чек'
+    c.execute("SET CONSTRAINTS ALL IMMEDIATE")
+    if '{table}' == 'tickets' and 'state' in '{columns}'.split(', '):
+        with c.transaction(force_rollback=True):
+            c.execute("UPDATE tickets SET state='cancelled' WHERE id=2")
+            c.execute("UPDATE tickets SET state='active' WHERE id=1")
+            assert c.execute("SELECT id FROM tickets WHERE show_id=1 AND seat=7 AND state='active'").fetchall()==[(1,)], 'После отмены место должно освободиться'
     for statement in {invalid!r}:
         try:
             with c.transaction():
@@ -54,22 +60,22 @@ CHECK (qty > 0) запрещает ноль и отрицательные чис
        "Можно ли гарантировать наличие хотя бы одной позиции у каждого заказа внешним ключом из позиций?",
        "Нет. Он проверяет родителя при записи позиции. Заказ без позиций вообще не вызывает эту проверку.", env="pg")
 
-design("sku","Каталог без дублей","sku — текстовый первичный ключ. Название name обязательно, но у двух товаров оно может совпадать.",
+design("sku","Каталог без дублей","Используй текстовый артикул sku как первичный ключ. У каждого товара должно быть название name типа text. Название не идентифицирует товар и может повторяться.\nПример\n('t1','Чай') и ('t2','Чай') допустимы. Ещё одна строка ('t1','Кофе') должна быть отклонена.",
        "Название меняется и не идентифицирует товар.","Объяви ограничения рядом с полями.",
        "catalog","sku, name",["sku text PRIMARY KEY","name text NOT NULL"],
        ["'t1','Чай'","'t2','Чай'"],["'t1','Кофе'","'t3',NULL"],["sku"])
-design("owner","Чей адрес","id — первичный ключ. client_id обязательно указывает на clients(id). У клиента может быть несколько адресов. Удаление клиента с адресами запрещено.",
+design("owner","Чей адрес","Оба поля целочисленные. Первичный ключ id обозначает адрес. Для каждого адреса обязателен client_id со ссылкой на clients(id). Разреши несколько адресов одному клиенту. Запрети удаление клиента, пока на него ссылаются адреса.\nПример\nСтроки (10,1) и (11,1) допустимы вместе. Строка (12,NULL) недопустима.",
        "Несколько адресов могут ссылаться на одного владельца.","Уникальность нужна только для id. Не включай каскадное удаление.",
        "addresses","id, client_id",["id int PRIMARY KEY","client_id int NOT NULL REFERENCES clients(id)"],
        ["1,1","2,1","3,4"],["4,999","5,NULL","DELETE FROM clients WHERE id=4","UPDATE addresses SET client_id=999 WHERE id=1"],["id"])
-design("line","Товар внутри заказа","Пара order_id и sku — первичный ключ. order_id ссылается на orders(id). Количество qty обязательно и строго положительно.",
+design("line","Товар внутри заказа","Объяви первичный ключ (order_id,sku). Номер заказа order_id типа int ссылается на orders(id), артикул sku имеет тип text. Обязательное целое количество qty должно быть больше нуля. Один товар может входить в разные заказы.\nПример\nПосле (1,'a',2) можно добавить (2,'a',2). Для изменения количества в первом заказе нужна правка строки. Вторая строка (1,'a',3) нарушает ключ.",
        "У каждого заказа собственный набор товаров.","Первичный ключ задай после списка колонок.",
        "lines","order_id, sku, qty",["order_id int REFERENCES orders(id)","sku text","qty int NOT NULL CHECK (qty > 0)","PRIMARY KEY (order_id, sku)"],
        ["1,'a',1","1,'b',2","2,'a',1"],["1,'a',2","999,'a',1","2,'b',0","2,'c',-1","2,'d',NULL"],["order_id","sku"])
-design("once","Один чек на заказ","id — первичный ключ. Каждый чек принадлежит существующему заказу orders(id). У заказа может быть ноль или один чек. Запрети удаление заказа с чеком.",
+design("once","Один чек на заказ","Задай целочисленный первичный ключ id и обязательную целочисленную ссылку order_id на orders(id). Заказ может существовать без чека. Второй чек на тот же заказ и удаление заказа с чеком должны завершаться ошибкой.\nПример\nПосле (10,1) и (11,2) нельзя ни добавить (12,1), ни сменить order_id чека 11 на 1.",
        "Нулевая связь выражается отсутствием строки чека.","Объедини UNIQUE, NOT NULL и REFERENCES.",
        "receipts","id, order_id",["id int PRIMARY KEY","order_id int NOT NULL UNIQUE REFERENCES orders(id)"],
-       ["10,1","11,2"],["12,1","12,NULL","12,999","DELETE FROM orders WHERE id=1"],["id"])
+       ["10,1","11,2"],["12,1","12,NULL","12,999","UPDATE receipts SET order_id=1 WHERE id=11","DELETE FROM orders WHERE id=1"],["id"])
 
 module(90,"Проектирование БД","Нормализация и история цен",
        "Отдели свойства товара от факта продажи. Перенеси старые данные без потери истории.",
@@ -92,18 +98,18 @@ FROM sales ORDER BY bill;""","В чеке 17 две книги обошлись 
        "Нет. Две покупки по одинаковой цене — два факта. Зависимости определяют по правилам предметной области. Нескольких похожих строк недостаточно.",env="pg")
 
 products="psql -v ON_ERROR_STOP=1 -c \"CREATE TABLE products(sku text PRIMARY KEY, price int NOT NULL); INSERT INTO products VALUES ('a',500),('b',900);\""
-design("snapshot","Цена в момент продажи","Есть products(sku, price) с кодами a и b. Ключ — пара заказа и товара. Ссылки на orders(id) и products(sku) обязательны. Менять каталог после продажи можно без изменения чека. Количество qty положительное, цена sold_at_cents неотрицательная. Оба поля обязательны.",
+design("snapshot","Цена в момент продажи","Задай первичный ключ (order_id,sku) и ссылки на orders(id) и products(sku). Номер заказа целый, артикул текстовый. В каждой позиции сохрани целое количество qty > 0 и целую цену единицы на момент продажи sold_at_cents ≥ 0. Оба значения обязательны. Изменение products.price не должно менять проданные позиции.\nПример\nВ (1,'a',2,400) цена единицы равна 400, сумма равна 800. Если в каталоге цена вырастет до 600, сумма этой позиции останется 800.",
        "Подарок стоит ноль. Пустая цена означает неизвестную стоимость.","Храни цену в самой позиции, отдельным целым числом.",
        "sale_lines","order_id, sku, qty, sold_at_cents",["order_id int REFERENCES orders(id)","sku text REFERENCES products(sku)","qty int NOT NULL CHECK(qty>0)","sold_at_cents int NOT NULL CHECK(sold_at_cents>=0)","PRIMARY KEY(order_id,sku)"],
        ["1,'a',2,400","2,'a',1,0","1,'b',1,800"],["1,'a',1,500","3,'x',1,1","999,'a',1,1","3,'a',0,50","3,'a',1,-1","3,'a',NULL,50","3,'a',1,NULL"],["order_id","sku"],products)
-design("pair","Правильный вариант товара","Есть variants(sku, size) с парами a/S, a/M и b/M. Создай таблицу остатков. Ключ — пара sku и size. Принимай только существующие пары. qty обязателен, ноль допустим, отрицательные значения запрещены.",
+design("pair","Правильный вариант товара","Сделай текстовые поля (sku,size) составным первичным ключом и одновременно ссылкой на пару variants(sku,size). В справочнике есть a/S, a/M и b/M. Запрети удаление используемых вариантов. Количество qty обязательно и должно быть целым числом от нуля включительно.\nПример\n('a','S',0) допустимо. ('b','S',1) недопустимо, хотя и артикул b, и размер S встречаются в справочнике.",
        "Оба значения b и S по отдельности известны. Их сочетания в каталоге нет.","Задай FOREIGN KEY (sku,size) REFERENCES variants(sku,size).",
        "availability","sku, size, qty",["sku text","size text","qty int NOT NULL CHECK(qty>=0)","PRIMARY KEY(sku,size)","FOREIGN KEY(sku,size) REFERENCES variants(sku,size)"],
        ["'a','S',0","'a','M',2","'b','M',1"],["'b','S',1","UPDATE availability SET qty=-1","UPDATE availability SET qty=NULL","DELETE FROM variants WHERE sku='a'"],["sku","size"],
        """psql -v ON_ERROR_STOP=1 -c "CREATE TABLE variants(sku text,size text,PRIMARY KEY(sku,size)); INSERT INTO variants VALUES ('a','S'),('a','M'),('b','M');" """)
 
 task("split","Разобрать выгрузку",
-     "В raw_sales(order_id,sku,name,qty,price) товар имеет одно текущее название. Создай catalog(sku,name) и lines(order_id,sku,qty,price) с ключами sku и (order_id,sku). Свяжи lines.sku с catalog.sku. Все поля обеих таблиц обязательны. Перенеси все данные, сохрани raw_sales. Цена принадлежит покупке.",
+     "Перенеси raw_sales(order_id,sku,name,qty,price) в две таблицы. В catalog(sku,name) храни единственное текущее название каждого артикула, первичный ключ sku. В lines(order_id,sku,qty,price) сохрани каждую покупку с её количеством и ценой единицы. Первичный ключ (order_id,sku), внешний ключ sku ссылается на catalog(sku). Все поля обязательны. Сохрани raw_sales без изменений.\nПример\nПродажи (4,'c','Сок',2,80) и (5,'c','Сок',1,90) дают одну строку ('c','Сок') в catalog и две строки в lines с ценами 80 и 90.",
      "Перед переносом проверь, нет ли у одного sku разных названий.",
      "Заполни справочник через SELECT DISTINCT, затем перенеси позиции. Все поля обязательны.",
      """CREATE TABLE catalog(sku text PRIMARY KEY, name text NOT NULL);
@@ -119,6 +125,8 @@ with psycopg.connect() as c:
     c.execute(Path('migration.sql').read_text())
     assert c.execute("SELECT * FROM raw_sales ORDER BY 1,2").fetchall()==original, 'Исходные данные изменились'
     assert c.execute("SELECT order_id,sku,name,qty,price FROM lines JOIN catalog USING(sku) ORDER BY 1,2").fetchall()==original, 'Соединение должно вернуть исходные продажи'
+    positions = c.execute("SELECT order_id,sku,qty,price FROM lines ORDER BY 1,2").fetchall()
+    assert positions==[(o,s,q,p) for o,s,_,q,p in original], 'В lines должны сохраниться ровно исходные позиции'
     assert c.execute("SELECT count(*) FROM catalog").fetchone()[0]==3
     assert not c.execute("SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name IN ('catalog','lines') AND is_nullable='YES'").fetchall(), 'Сделай поля обязательными'
     for table,names in [('catalog',{'sku'}),('lines',{'order_id','sku'})]:
@@ -127,6 +135,7 @@ with psycopg.connect() as c:
     try:
         with c.transaction():
             c.execute("INSERT INTO lines(order_id,sku,qty,price) VALUES (9,'x',1,5)")
+            c.execute("SET CONSTRAINTS ALL IMMEDIATE")
     except psycopg.errors.ForeignKeyViolation:
         pass
     else:
@@ -164,28 +173,28 @@ INSERT INTO passes VALUES (5,'expired'), (5,'expired'), (5,'active');""",
 films = """psql -v ON_ERROR_STOP=1 -c "CREATE TABLE films(id int PRIMARY KEY); INSERT INTO films VALUES(1),(2);" """
 shows = """psql -v ON_ERROR_STOP=1 -c "CREATE TABLE shows(id int PRIMARY KEY); INSERT INTO shows VALUES(1),(2);" """
 design("shows","Кто хранит номер фильма",
-       "Каждый сеанс обязательно ссылается на один films(id). У фильма может быть несколько сеансов или ни одного. Первичный ключ сеанса — id. Есть фильмы 1 и 2.",
+       "Первичный ключ сеанса id и номер фильма film_id имеют тип int. Каждый сеанс обязан ссылаться на существующий films(id). Фильм может не иметь сеансов или иметь несколько. Запрети удалять фильм, пока у него есть сеансы.\nПример\nДля фильма 1 допустимы (10,1) и (11,1) одновременно. Удалить фильм 1 после этого нельзя.",
        "Значение film_id может повторяться.","Добавь NOT NULL REFERENCES films(id).",
        "shows","id, film_id",["id int PRIMARY KEY","film_id int NOT NULL REFERENCES films(id)"],
        ["10,1","11,1"],["12,NULL","13,99","DELETE FROM films WHERE id=1"],["id"],films)
 design("guest","Билет без регистрации",
-       "Первичный ключ id. Каждый билет относится к существующему shows(id). Клиента из clients(id) можно указать или оставить NULL. Один клиент вправе взять два билета на сеанс. Есть сеансы 1 и 2.",
+       "Все поля целочисленные. Первичный ключ id обозначает билет. Ссылка show_id на shows(id) обязательна. Ссылка client_id на clients(id) может быть NULL для гостя. Один клиент может купить несколько билетов на один сеанс. Запрети удаление сеанса с билетами.\nПример\nДопусти (10,1,NULL), (11,1,1) и (12,1,1) вместе. Отклони билет без сеанса, даже если его купил гость.",
        "Пустая ссылка и ссылка на несуществующего человека имеют разный смысл.","Не добавляй NOT NULL к client_id.",
        "tickets","id, show_id, client_id",["id int PRIMARY KEY","show_id int NOT NULL REFERENCES shows(id)","client_id int REFERENCES clients(id)"],
        ["10,1,NULL","11,1,1","12,1,1","13,2,1"],["14,99,1","14,NULL,1","14,1,999","DELETE FROM shows WHERE id=1"],["id"],shows)
 design("code","Штрихкод для билета",
-       "В tickets есть билеты 1, 2, 3. Для каждого билета разрешён максимум один штрихкод. Используй ticket_id как первичный ключ и ссылку на tickets(id). code обязателен и уникален во всей системе.",
+       "Назначь ticket_id целочисленным первичным ключом и внешним ключом на tickets(id). Есть билеты 1, 2, 3. Билет может пока не иметь кода. Выданный code должен быть текстовым, обязательным и уникальным среди всех билетов. Запрети удалять билет с кодом.\nПример\nПосле (1,'A') отклони (1,'B') из-за повторного билета и (2,'A') из-за повторного кода.",
        "Один и тот же билет нельзя зарегистрировать дважды, код тоже нельзя выдать двум билетам.","Для второго правила используй UNIQUE.",
        "barcodes","ticket_id, code",["ticket_id int PRIMARY KEY REFERENCES tickets(id)","code text NOT NULL UNIQUE"],
        ["1,'A'","2,'B'"],["1,'C'","3,'A'","3,NULL","4,'D'","DELETE FROM tickets WHERE id=1"],["ticket_id"],
        """psql -v ON_ERROR_STOP=1 -c "CREATE TABLE tickets(id int PRIMARY KEY); INSERT INTO tickets VALUES(1),(2),(3);" """)
 design("seats","Одно кресло в разные дни",
-       "Есть сеансы 1 и 2 в shows. Номер кресла seat положителен. Составной ключ из show_id и seat допускает повтор номера кресла на другом сеансе. Обязательна ссылка на shows(id).",
+       "Оба поля имеют тип int. Первичный ключ (show_id,seat) описывает кресло в пределах сеанса. Номер кресла строго положителен. Ссылка на shows(id) обязательна. В базе есть сеансы 1 и 2. Запрети удалять сеанс с бронями.\nПример\nДопусти (1,7), (2,7) и (1,8) вместе. Повтор (1,7) и бронь (2,0) недопустимы.",
        "Сначала проверь, что кресло 7 можно занять на обоих сеансах.","Ограничь всю пару одним PRIMARY KEY.",
        "reserved","show_id, seat",["show_id int REFERENCES shows(id)","seat int CHECK(seat>0)","PRIMARY KEY(show_id,seat)"],
        ["1,7","2,7","1,8"],["1,7","2,0","2,-1","3,2","DELETE FROM shows WHERE id=1"],["show_id","seat"],shows)
 design("resale","Продать место после отмены",
-       "Первичный ключ id. Обязательны show_id со ссылкой на shows(id), положительный seat и state со значением active или cancelled. Сохрани любое число отменённых билетов, но максимум один активный на место и сеанс. Есть сеансы 1 и 2.",
+       "Все поля обязательны. Задай первичный ключ id, ссылку show_id на shows(id) и положительный номер кресла seat. Эти три поля целочисленные. Текстовое состояние state допускает только active и cancelled. В каждой паре (show_id,seat) разреши любое количество отменённых билетов и максимум один активный. Соблюдай правило при INSERT и UPDATE. Запрети удалять сеансы с билетами.\nПример\nПосле отмены билета 1 на кресло 7 сеанса 1 можно продать билет 2 на это место. Пока билет 2 активен, вернуть билет 1 в active нельзя. На сеансе 2 то же кресло свободно.",
        "Проверь, что попытка снова активировать старый билет тоже нарушит правило.","Создай таблицу и отдельный UNIQUE INDEX с WHERE state='active'.",
        "tickets","id, show_id, seat, state",["id int PRIMARY KEY","show_id int NOT NULL REFERENCES shows(id)","seat int NOT NULL CHECK(seat>0)","state text NOT NULL CHECK(state IN ('active','cancelled'))"],
        ["1,1,7,'cancelled'","2,1,7,'active'","3,1,7,'cancelled'","4,2,7,'active'","5,1,8,'active'"],

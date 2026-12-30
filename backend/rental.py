@@ -40,7 +40,7 @@ for variant in ('', {extra!r}):
         if {refresh!r}:
             c.execute({refresh!r} or "")
             for read,query in {projections!r}:
-                assert Counter(c.execute(read).fetchall())==Counter(c.execute(query).fetchall()), 'После изменения intake представление даёт неверный результат'
+                assert Counter(c.execute(read).fetchall())==Counter(c.execute(query).fetchall()), 'После изменения исходных данных представление даёт неверный результат'
         scenario={change_check!r}
         if scenario:
             update,read,reference=scenario
@@ -102,15 +102,19 @@ INSERT INTO intake VALUES
  (32,9,8,'City'), (32,7,6,'Road'),
  (33,9,3,'Tour');"""
 extra="INSERT INTO intake VALUES (34,9,5,'Mini'),(34,7,3,'Road'),(35,9,5,'City')"
-for slug,title,key,value,name in [
-    ("owner","Два клиента в одном договоре","rental","client","номера клиентов"),
-    ("frame","Две модели одной рамы","bike","model","модели"),
+for slug,title,key,value in [
+    ("owner","Два клиента в одном договоре","rental","client"),
+    ("frame","Две модели одной рамы","bike","model"),
 ]:
     query=f"SELECT {key} FROM intake GROUP BY {key} HAVING count(DISTINCT {value}) > 1"
-    lab(slug,title,f"Создай представление conflicts({key}). Верни по одной строке для каждого {key}, у которого встречаются разные {name}. Пропусков нет.",
+    lab(slug,title,{
+        "owner": "Создай представление conflicts(rental) по intake. Один договор rental должен принадлежать одному клиенту client независимо от числа велосипедов. Выведи один раз номер каждого договора, для которого указано несколько разных клиентов. Пропусков нет.\nПример\nДля пар (rental,client) со значениями (41,5), (41,5), (42,5), (42,6) результат содержит только 42.",
+        "frame": "Создай представление conflicts(bike) по intake. Один номер рамы bike должен определять одну модель model во всех договорах. Верни номер каждой рамы с несколькими разными моделями ровно один раз. Пропусков нет.\nПример\nДля пар (bike,model) со значениями (8,'City'), (8,'Road'), (3,'City'), (3,'City') результат содержит только 8.",
+    }[slug],
         f"Если у одного {key} три записи с одним {value}, противоречия нет.",
         f"Сгруппируй по {key} и сравни число разных {value} с единицей.",source,extra,
-        "CREATE VIEW conflicts AS\n"+query+";", [(f"SELECT {key} FROM conflicts",query)])
+        "CREATE VIEW conflicts AS\n"+query+";", [(f"SELECT {key} FROM conflicts",query)],
+        refresh="INSERT INTO intake VALUES(81,1,71,'A'),(81,2,71,'B'),(82,1,72,'C'),(82,1,72,'C')")
 
 
 lesson(107,"Первая нормальная форма и повторяющиеся группы",
@@ -128,25 +132,27 @@ ORDER BY p.id, v.label;""",
     ("Список и отдельная позиция", "В исходной таблице intake одна строка хранит заявку. Поле bikes содержит массив номеров велосипедов. Когда у каждого велосипеда есть собственная дата возврата или ссылка на справочник, единицей учёта становится отдельная позиция. Для неё нужны номер заявки и номер велосипеда. Повторяющиеся столбцы bike_1, bike_2 задали бы произвольный предел и потребовали бы проверять все столбцы при каждом поиске."),
     ("Атомарность значения", "В классической реляционной модели для одного атрибута выбирают одно значение рассматриваемого домена. Строка адреса может быть самостоятельным значением для печати. Если система отдельно проверяет город, ему нужен собственный атрибут. PostgreSQL поддерживает массивы как тип данных. Само наличие массива не объясняет, удачна ли схема. В прокате требуется независимо ссылаться на каждую раму и исключать повтор рамы в одной заявке."),
     ("Разворачивание массива", "Функция unnest разворачивает массив в набор строк. CROSS JOIN LATERAL позволяет использовать массив текущей заявки в правой части соединения. Для пустого массива функция вернёт ноль строк, и заявка исчезнет из результата. Для отчёта обо всех заявках можно получить размер напрямую через cardinality(bikes) либо сохранить родителя с помощью LEFT JOIN LATERAL … ON true и посчитать заполненные номера через COUNT(bike). COUNT(*) в этом случае даст лишнюю единицу."),
-    ("Порядок и повторы", "В прокате рама входит в заявку один раз. В маршруте одна остановка может быть первой и последней. Ключ из номера маршрута и номера остановки запретил бы такой повтор. Здесь нужен номер позиции. В PostgreSQL вариант unnest с WITH ORDINALITY добавляет порядковый номер с единицы. При чтении укажи ORDER BY по этому номеру, если порядок важен."),
+    ("Порядок и повторы", "В рабочей таблице проката рама входит в заявку один раз. В исходной выгрузке возможны повторы, и в обоих заданиях на чтение массива их нужно сохранить. В маршруте одна остановка может быть первой и последней. Ключ из номера маршрута и номера остановки запретил бы такой повтор. Здесь нужен номер позиции. В PostgreSQL вариант unnest с WITH ORDINALITY добавляет порядковый номер с единицы. При чтении укажи ORDER BY по этому номеру, если порядок важен."),
     ],
     ("Почему нельзя просто завести десять полей для велосипедов?", "Появится искусственный предел, а одну и ту же проверку ссылки придётся повторять для каждого поля."),
     ("В выгрузке встречается велосипед 18", "При поиске велосипеда 8 нашлись заявки с номером 18. Откуда ошибка?", "Поиск подстроки не учитывает границы номера. В таблице позиций проверяют равенство одного числового значения."))
 source="""CREATE TABLE intake(rental int PRIMARY KEY, bikes int[] NOT NULL);
 INSERT INTO intake VALUES
  (51,'{8,3,5}'), (52,'{}'), (53,'{8}');"""
-extra="INSERT INTO intake VALUES (54,'{18,7}'),(55,'{}')"
-lab("unpack","Список позиций","Создай представление items(rental,bike). Одна строка на элемент массива. Пустая заявка не даёт позиций.",
+extra="INSERT INTO intake VALUES (54,'{18,7,18}'),(55,'{}')"
+lab("unpack","Список позиций","Создай представление items(rental,bike) по intake(rental,bikes). Каждому элементу массива bikes соответствует отдельная строка с номером заявки и номером велосипеда. Сохрани повторы. Пустой массив даёт ноль строк. Порядок строк не проверяется.\nПример\nДля (54,'{18,7,18}') нужны (54,18), (54,7), (54,18). Для (55,'{}') строк нет.",
     "Велосипед 8 принадлежит двум разным заявкам. Сохрани оба вхождения.","Используй unnest с именем столбца bike.",source,extra,
     "CREATE VIEW items AS SELECT rental, unnest(bikes) AS bike FROM intake;",
-    [("SELECT rental,bike FROM items","SELECT rental,unnest(bikes) FROM intake")])
-lab("empty","Ни одна заявка не исчезла","Создай представление sizes(rental,qty). Покажи число велосипедов во всех заявках, включая пустые.",
+    [("SELECT rental,bike FROM items","SELECT rental,unnest(bikes) FROM intake")],
+    refresh="INSERT INTO intake VALUES(85,'{7,7,9}')")
+lab("empty","Ни одна заявка не исчезла","Создай представление sizes(rental,qty) по intake(rental,bikes). Верни ровно одну строку на заявку. В qty запиши число элементов массива bikes с учётом повторов. Для пустого массива верни ноль.\nПример\nДля (54,'{18,7,18}') и (55,'{}') результат равен (54,3) и (55,0).",
     "При LEFT JOIN пустая заявка сохраняется, но значение bike равно NULL. COUNT(*) сосчитает и эту строку.",
     "Посчитай только непустые номера или воспользуйся cardinality(bikes).",source,extra,
     """CREATE VIEW sizes AS
 SELECT rental, count(bike) AS qty
 FROM intake LEFT JOIN LATERAL unnest(bikes) AS b(bike) ON true
-GROUP BY rental;""",[("SELECT rental,qty FROM sizes","SELECT rental,cardinality(bikes) FROM intake")])
+GROUP BY rental;""",[("SELECT rental,qty FROM sizes","SELECT rental,cardinality(bikes) FROM intake")],
+    refresh="INSERT INTO intake VALUES(85,'{}'),(86,'{7,7}')")
 
 
 lesson(108,"Вторая нормальная форма и составной ключ",
@@ -183,9 +189,9 @@ frames="""CREATE TABLE frames(bike int PRIMARY KEY, model text NOT NULL);
 INSERT INTO frames SELECT DISTINCT bike,model FROM intake;"""
 frame_rows=("SELECT bike,model FROM frames","SELECT DISTINCT bike,model FROM intake")
 frame_bad=["INSERT INTO frames VALUES(8,'Tour')","INSERT INTO frames VALUES(19,NULL)","INSERT INTO frames VALUES(NULL,'City')"]
-lab("frames","Справочник велосипедов","Создай и заполни frames(bike int, model text). Номер рамы — первичный ключ, модель обязательна. Разным рамам разрешена одна модель.",
+lab("frames","Справочник велосипедов","Перенеси из intake в новую таблицу frames(bike int,model text) по одной строке на номер рамы. Первичный ключ bike определяет обязательную модель model. Одна модель может встречаться у разных рам. Исходные выдачи сохрани.\nПример\nРама 8 модели City в заявках 51 и 53 даёт одну строку (8,'City'). Добавление (19,'City') допустимо.",
     "Учитывай и велосипед, который выдавали много раз.","До вставки убери повторы пары.",source,extra,frames,[frame_rows],frame_bad,["INSERT INTO frames VALUES(19,'City')"])
-lab("parts","Разделить выдачи и рамы","Создай и заполни frames(bike int PRIMARY KEY, model text NOT NULL) и parts(rental int, bike int, fee int). Ключ позиции — пара rental и bike. Обязательны ссылка на frames и неотрицательная цена. Запрети удаление используемой рамы.",
+lab("parts","Разделить выдачи и рамы","Создай и заполни из intake справочник frames(bike int PRIMARY KEY,model text NOT NULL) и позиции parts(rental int,bike int,fee int). Первичный ключ позиции (rental,bike). Задай внешний ключ на frames(bike), запрети удалять используемые рамы. Сохрани стоимость каждой выдачи fee, включая нулевую. NULL и отрицательные суммы запрещены. Сохрани intake.\nПример\nРама 8 встречается в frames один раз. В parts нужны обе выдачи (51,8,120) и (53,8,150).",
     "В новом стенде справочник нужно создать заново. Цена должна сохраниться у каждой выдачи.","Создай frames перед parts, свяжи номера через REFERENCES.",source,extra,
     frames+"""
 CREATE TABLE parts(
@@ -226,12 +232,12 @@ split="""CREATE TABLE hubs(hub int PRIMARY KEY, address text NOT NULL);
 INSERT INTO hubs SELECT DISTINCT hub,address FROM intake;
 CREATE TABLE deals(rental int PRIMARY KEY, hub int NOT NULL REFERENCES hubs(hub));
 INSERT INTO deals SELECT rental,hub FROM intake;"""
-lab("hubs","Миграция договоров","Раздели intake на hubs(hub int, address text) и deals(rental int, hub int). Первое поле каждой таблицы — первичный ключ. Второе обязательно. Договор ссылается на существующий пункт. Перенеси все данные. Удалять используемые пункты нельзя.",
+lab("hubs","Миграция договоров","Из intake перенеси пункты в hubs(hub int,address text), договоры в deals(rental int,hub int). В каждой таблице первое поле является первичным ключом, второе обязательно. Разреши одинаковые адреса разным пунктам. Свяжи deals.hub с hubs.hub внешним ключом и запрети удаление используемых пунктов. Сохрани intake.\nПример\nДоговоры 61 и 62 дают две строки (61,4), (62,4) в deals и одну запись (4,'Лесная') в hubs.",
     "Пункт с тем же адресом может иметь другой номер.","Сначала добавь уникальные пары hub и address, затем перенеси договоры.",source,extra,split,
     [("SELECT hub,address FROM hubs","SELECT DISTINCT hub,address FROM intake"),("SELECT rental,hub FROM deals","SELECT rental,hub FROM intake")],
     ["INSERT INTO hubs VALUES(4,'Парк')","INSERT INTO hubs VALUES(11,NULL)","INSERT INTO deals VALUES(61,5)","INSERT INTO deals VALUES(77,NULL)","INSERT INTO deals VALUES(77,17)","DELETE FROM hubs WHERE hub=4"],
     ["INSERT INTO hubs VALUES(11,'Парк')","INSERT INTO deals VALUES(77,4)"])
-lab("move","Проверить переезд","Снова создай и заполни hubs и deals по тем же правилам. Создай представление returns(rental,address) с текущим адресом каждого договора. Перенеси только пункт 4 на Набережную. Источник intake должен остаться прежним.",
+lab("move","Проверить переезд","Перенеси intake в hubs(hub int PRIMARY KEY,address text NOT NULL) и deals(rental int PRIMARY KEY,hub int NOT NULL REFERENCES hubs). Разные пункты могут иметь одинаковый адрес. Удалять используемые пункты нельзя. Измени адрес только пункта 4 на «Набережная». Создай представление returns(rental,address), которое при каждом чтении возвращает текущий адрес для каждого договора. Сохрани intake без изменений.\nПример\nПосле переезда договоры 61 и 62 показывают «Набережная», договор 63 показывает «Парк». Если пункт 4 переедет снова, оба связанных договора должны сразу показать новый адрес.",
     "Пользователь открывает договор после переезда. JOIN должен получать актуальное значение.","Выполни UPDATE hubs SET address='Набережная' WHERE hub=4.",source,extra,
     split+"""
 CREATE VIEW returns AS SELECT rental,address FROM deals JOIN hubs USING(hub);
@@ -239,7 +245,11 @@ UPDATE hubs SET address='Набережная' WHERE hub=4;""",
     [("SELECT hub,address FROM hubs","SELECT DISTINCT hub,CASE WHEN hub=4 THEN 'Набережная' ELSE address END FROM intake"),
      ("SELECT rental,hub FROM deals","SELECT rental,hub FROM intake"),
      ("SELECT rental,address FROM returns","SELECT rental,CASE WHEN hub=4 THEN 'Набережная' ELSE address END FROM intake")],
-    ["INSERT INTO deals VALUES(75,99)","DELETE FROM hubs WHERE hub=4"])
+    ["INSERT INTO deals VALUES(75,99)","DELETE FROM hubs WHERE hub=4","INSERT INTO hubs VALUES(11,NULL)","INSERT INTO deals VALUES(75,NULL)","INSERT INTO deals VALUES(61,5)","INSERT INTO hubs VALUES(4,'Парк')"],
+    ["INSERT INTO hubs VALUES(11,'Парк')","INSERT INTO deals VALUES(75,4)"],
+    change_check=("UPDATE hubs SET address='Садовая' WHERE hub=4",
+                  "SELECT rental,address FROM returns",
+                  "SELECT rental,CASE WHEN hub=4 THEN 'Садовая' ELSE address END FROM intake"))
 
 
 lesson(110,"Нормальная форма Бойса — Кодда",
@@ -268,7 +278,7 @@ source="""CREATE TABLE intake(bike int, skill text, mechanic text);
 INSERT INTO intake VALUES
  (8,'brake','L'),(3,'brake','L'),(8,'wheel','M');"""
 extra="INSERT INTO intake VALUES(9,'brake','N'),(9,'wheel','M')"
-lab("split","Собрать назначения обратно","Создай и заполни skills(mechanic text PRIMARY KEY, skill text NOT NULL) и jobs(bike int, mechanic text). Ключ jobs — пара полей, мастер обязан быть в skills. Удалять занятого мастера нельзя. Создай представление roster(bike,skill,mechanic) через JOIN.",
+lab("split","Собрать назначения обратно","Раздели intake(bike,skill,mechanic) на skills(mechanic text PRIMARY KEY,skill text NOT NULL) и jobs(bike int,mechanic text) с первичным ключом (bike,mechanic). Перенеси квалификацию каждого мастера один раз и все назначения. Задай внешний ключ на skills(mechanic) и запрети удаление занятого мастера. Создай представление roster(bike,skill,mechanic), восстанавливающее исходные строки по новым таблицам. Сохрани intake.\nПример\nСтроки (8,'brake','L') и (3,'brake','L') дают одну квалификацию ('L','brake') и два назначения (8,'L'), (3,'L').",
     "Один мастер может выполнять работы на разных рамах.","Выбери уникальные пары для справочника мастеров.",source,extra,
     """CREATE TABLE skills(mechanic text PRIMARY KEY, skill text NOT NULL);
 INSERT INTO skills SELECT DISTINCT mechanic,skill FROM intake;
@@ -279,13 +289,14 @@ CREATE VIEW roster AS SELECT bike,skill,mechanic FROM jobs JOIN skills USING(mec
      ("SELECT bike,mechanic FROM jobs","SELECT bike,mechanic FROM intake"),
      ("SELECT bike,skill,mechanic FROM roster","SELECT * FROM intake")],
     ["INSERT INTO skills VALUES('L','wheel')","INSERT INTO jobs VALUES(3,'Z')","INSERT INTO jobs VALUES(3,'L')","DELETE FROM skills WHERE mechanic='L'"])
-lab("conflict","Поймать второе назначение","В выгрузке уже есть ошибки. Создай представление collisions(bike,skill), где каждой паре назначено больше одного разного мастера. Каждую проблемную пару выведи один раз.",
+lab("conflict","Поймать второе назначение","Создай представление collisions(bike,skill) по intake(bike,skill,mechanic). Верни каждую пару рамы и вида работы, на которую назначено больше одного различного мастера. Повтор одинакового назначения сам по себе конфликтом не считается.\nПример\nДва назначения мастера L на (8,'brake') не дают конфликта. Добавление мастера N на ту же работу даёт одну строку (8,'brake').",
     "Две одинаковые записи одного мастера не означают, что пришёл второй.","Сравни число разных mechanic в группе по двум полям.",
     source+"\nINSERT INTO intake VALUES (8,'brake','N'),(3,'brake','L');",
     extra+"; INSERT INTO intake VALUES(9,'wheel','T')",
     """CREATE VIEW collisions AS SELECT bike,skill FROM intake
 GROUP BY bike,skill HAVING count(DISTINCT mechanic)>1;""",
-    [("SELECT bike,skill FROM collisions","SELECT DISTINCT a.bike,a.skill FROM intake a JOIN intake b USING(bike,skill) WHERE a.mechanic<>b.mechanic")])
+    [("SELECT bike,skill FROM collisions","SELECT DISTINCT a.bike,a.skill FROM intake a JOIN intake b USING(bike,skill) WHERE a.mechanic<>b.mechanic")],
+    refresh="INSERT INTO intake VALUES(20,'wheel','Q'),(20,'wheel','M')")
 
 
 lesson(111,"История цен и проверка миграции",
@@ -315,7 +326,7 @@ source="""CREATE TABLE intake(
 INSERT INTO intake VALUES
  (1,8,2,120,150),(2,8,1,150,150),(3,3,2,90,90);"""
 extra="INSERT INTO intake VALUES(4,3,3,75,90),(5,7,1,0,100)"
-lab("history","Повысить тариф и сохранить чеки","Создай rates(bike int PRIMARY KEY, price int) и receipts(id int PRIMARY KEY, bike int, hours int, sold int). Все поля обязательны, цены неотрицательны, часы положительны. Ссылка на rates обязательна. Перенеси данные. Повысь текущую цену рамы 8 на 10 рублей. Создай представление totals(id,amount) с суммой каждого чека.",
+lab("history","Повысить тариф и сохранить чеки","Создай rates(bike int PRIMARY KEY,price int) и receipts(id int PRIMARY KEY,bike int,hours int,sold int). Все поля обязательны. Задай ссылку receipts.bike на rates.bike. Из intake перенеси current_rate в price один раз на раму и каждую выдачу с почасовой ставкой agreed в sold. Цены неотрицательны, часы строго положительны. Повысь price только для рамы 8 на 10 рублей. Создай представление totals(id,amount) с суммой каждого чека по согласованной ставке. Сохрани intake.\nПример\nЧек 1 за 2 часа по 120 даёт 240. Текущий тариф рамы 8 меняется со 150 до 160. Чек остаётся на 240.",
     "Каждая запись в intake — отдельная выдача. Ставка current_rate одинакова для одного bike.","Считай hours * sold прямо в представлении.",source,extra,
     """CREATE TABLE rates(bike int PRIMARY KEY, price int NOT NULL CHECK(price>=0));
 INSERT INTO rates SELECT DISTINCT bike,current_rate FROM intake;
@@ -329,9 +340,11 @@ CREATE VIEW totals AS SELECT id,hours*sold AS amount FROM receipts;""",
     [("SELECT bike,price FROM rates","SELECT DISTINCT bike,current_rate+CASE WHEN bike=8 THEN 10 ELSE 0 END FROM intake"),
      ("SELECT id,bike,hours,sold FROM receipts","SELECT id,bike,hours,agreed FROM intake"),
      ("SELECT id,amount FROM totals","SELECT id,hours*agreed FROM intake")],
-    ["INSERT INTO rates VALUES(99,-1)","INSERT INTO rates VALUES(99,NULL)","INSERT INTO receipts VALUES(9,8,0,1)","INSERT INTO receipts VALUES(9,8,1,-1)","INSERT INTO receipts VALUES(9,88,1,1)","INSERT INTO receipts VALUES(9,NULL,1,1)","INSERT INTO receipts VALUES(9,8,NULL,1)","INSERT INTO receipts VALUES(9,8,1,NULL)"],
-    ["INSERT INTO receipts VALUES(9,8,1,0)"])
-lab("audit","Найти потери при переносе","Есть исходные выдачи и таблица exported с итогами миграции. Создай представление errors(id). Верни номера отсутствующих, лишних и неверно посчитанных чеков. Пустая сумма тоже ошибка.",
+    ["INSERT INTO rates VALUES(8,400)","INSERT INTO receipts VALUES(1,3,2,1)","INSERT INTO rates VALUES(99,-1)","INSERT INTO rates VALUES(99,NULL)","INSERT INTO receipts VALUES(9,8,0,1)","INSERT INTO receipts VALUES(9,8,1,-1)","INSERT INTO receipts VALUES(9,88,1,1)","INSERT INTO receipts VALUES(9,NULL,1,1)","INSERT INTO receipts VALUES(9,8,NULL,1)","INSERT INTO receipts VALUES(9,8,1,NULL)"],
+    ["INSERT INTO receipts VALUES(9,8,1,0)","INSERT INTO rates VALUES(99,0)"],
+    change_check=("UPDATE receipts SET hours=hours+1",
+                  "SELECT id,amount FROM totals","SELECT id,(hours+1)*agreed FROM intake"))
+lab("audit","Найти потери при переносе","Сопоставь исходные выдачи intake с exported(id,amount) по номеру чека. Создай представление errors(id). Верни один раз каждый отсутствующий или лишний номер, а также номера с суммой NULL или суммой, отличной от hours × agreed. Верные чеки пропусти.\nПример\nЧек 1 с суммой 240 верен. Для чека 2 нужна сумма 150 вместо 180. Чек 3 отсутствует, номер 8 лишний. На исходных данных ожидаются 2, 3 и 8.",
     "Общая сумма может совпадать, даже если перепутаны суммы двух клиентов.","После FULL JOIN USING(id) общий id доступен для обеих сторон. Проверь отсутствие каждой стороны и различие сумм.",
     source+"""
 CREATE TABLE exported(id int PRIMARY KEY, amount int);
@@ -341,4 +354,5 @@ INSERT INTO exported VALUES(1,240),(2,180),(8,150);""",
 SELECT id FROM intake i FULL JOIN exported e USING(id)
 WHERE i.id IS NULL OR e.id IS NULL
    OR e.amount IS DISTINCT FROM i.hours*i.agreed;""",
-    [("SELECT id FROM errors","SELECT id FROM ((SELECT id,hours*agreed FROM intake EXCEPT SELECT id,amount FROM exported) UNION ALL (SELECT id,amount FROM exported EXCEPT SELECT id,hours*agreed FROM intake)) x GROUP BY id")])
+    [("SELECT id FROM errors","SELECT id FROM ((SELECT id,hours*agreed FROM intake EXCEPT SELECT id,amount FROM exported) UNION ALL (SELECT id,amount FROM exported EXCEPT SELECT id,hours*agreed FROM intake)) x GROUP BY id")],
+    refresh="UPDATE exported SET amount=150 WHERE id=2")
