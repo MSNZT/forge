@@ -293,6 +293,64 @@ function loadExperiment(id) {
   return box;
 }
 
+function cohortDemo() {
+  const box=E("section","","hostDemo metricDemo cohortDemo");
+  const slider=E("input"), label=E("label"), stamp=E("strong"), summary=E("output");
+  slider.type="range";
+  slider.min="1";
+  slider.max="7";
+  slider.value="6";
+  summary.setAttribute("aria-live","polite");
+  label.append("Данные полны по ",stamp,slider);
+  const wrap=E("div","","dataScroll"), table=E("table");
+  table.createCaption().textContent="Оплаты по календарным дням января";
+  const head=table.createTHead().insertRow();
+  for(const name of ["Клиент","Дни оплат","Дата D1","Возврат"]){
+    const th=E("th",name);
+    th.scope="col";
+    head.append(th);
+  }
+  const body=table.createTBody();
+  wrap.append(table);
+  // A separate example. Two payments on the same day still count once.
+  const visits=[[1,2,2],[1,3],[1],[5,6],[6]];
+  function render(){
+    const end=Number(slider.value);
+    stamp.textContent=end+" января";
+    slider.setAttribute("aria-valuetext",stamp.textContent);
+    let observed=0, returned=0, pending=0;
+    body.replaceChildren();
+    visits.forEach((dates,i)=>{
+      const visible=dates.filter(day=>day<=end);
+      if(!visible.length) return;
+      const d1=visible[0]+1;
+      const ready=d1<=end, back=visible.includes(d1);
+      if(ready) observed++;
+      else pending++;
+      if(back) returned++;
+      const tr=body.insertRow(), name=E("th",String(i+1));
+      name.scope="row";
+      tr.append(name);
+      tr.insertCell().textContent=visible.join(", ");
+      tr.insertCell().textContent=String(d1);
+      const status=tr.insertCell();
+      status.textContent=!ready?"Ждём":back?"Да":"Нет";
+      status.className=!ready?"pending":back?"returned":"";
+    });
+    const ratio=observed
+      ? returned+" из "+observed+" · "+(100*returned/observed).toLocaleString("ru-RU",{maximumFractionDigits:2})+"%"
+      : "нет завершённых наблюдений · NULL";
+    summary.textContent="D1 · "+ratio+". Ожидают следующего дня — "+pending+".";
+  }
+  slider.oninput=render;
+  box.append(E("b","Граница наблюдения"),
+    E("p","В отдельном примере пять покупателей. Перемещай дату отчёта. В таблице видны только покупки, которые уже произошли к концу выбранного дня."),
+    label,wrap,summary,
+    E("p","Сравни 6 и 7 января. Новых оплат нет, но для клиента 5 становится известен результат. Теперь он входит в знаменатель."));
+  render();
+  return box;
+}
+
 function metricDemo() {
   const box=E("section","","hostDemo metricDemo");
   const count=E("p"), answer=E("output");
@@ -308,7 +366,7 @@ function metricDemo() {
     count.textContent="Оплаты по клиентам · "+orders.join(" / ");
     answer.textContent="Оплат "+total+" · Покупателей "+buyers+" из 4 · Конверсия "+buyers*25+"%";
   }
-  box.append(E("b","Что меняет повторная покупка?"),E("p","Добавь оплату первому клиенту, затем второму. Сравни долю покупателей."),
+  box.append(E("b","Повторная покупка и конверсия"),E("p","В отдельном примере из четырёх клиентов пока заплатил один. Добавь оплату первому клиенту, затем второму. Сравни долю покупателей."),
     count,...buttons,B("Сбросить",()=>{orders=[1,0,0,0];paint()}),answer);
   paint();
   return box;

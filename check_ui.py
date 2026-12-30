@@ -331,7 +331,7 @@ window.addEventListener("load", async () => {
           expect([...rows].map(r=>r.cells[3].textContent+"/"+r.cells[4].textContent).join(",")===ranks,"Равенства рейтинга "+i);
         }
       }
-      const expectedTables = {"03":1,"04":1,"08":1,115:1,116:1,122:1,123:1,124:1,128:1,129:1,38:1,73:1,39:1,40:1,41:1,70:1,60:1,83:1,84:1,35:1,36:1,37:1,69:1,78:2,79:1,34:1,21:5,22:2,52:2,94:2,98:3,99:2,134:2,135:2,136:2,137:2,138:2,139:2,140:3,11:4,89:5,90:3,102:4,103:5,105:4,106:2,107:5,108:3,109:4,110:6,111:3};
+      const expectedTables = {"03":1,"04":1,"08":1,115:1,116:1,122:1,123:1,124:1,128:1,129:1,38:1,73:1,39:1,40:1,41:1,70:1,60:1,83:1,84:1,35:1,36:1,37:1,69:1,78:2,79:1,34:1,21:5,22:2,52:2,94:2,98:3,99:2,134:2,135:2,136:2,137:2,138:2,139:2,140:3,11:4,89:5,90:3,91:4,92:3,102:4,103:5,105:4,106:2,107:5,108:3,109:4,110:6,111:3};
       if (expectedTables[m.id]) {
         const tables=document.querySelectorAll("#read .dataExample table");
         expect(tables.length===expectedTables[m.id],"Таблицы урока "+m.id);
@@ -391,6 +391,16 @@ window.addEventListener("load", async () => {
         expect($("#read .metricDemo output").textContent.includes("25%"),"Повтор");
         people[1].click();
         expect($("#read .metricDemo output").textContent.includes("50%"),"Покупатель");
+      }
+      if (m.id === "92") {
+        const panel=$("#read .cohortDemo"), date=panel.querySelector("input");
+        for(const [end,rows,pending,ratio] of [[1,3,3,"NULL"],[2,3,0,"1 из 3"],[5,4,1,"1 из 3"],[6,5,1,"2 из 4"],[7,5,0,"2 из 5"]]){
+          date.value=String(end);
+          date.dispatchEvent(new Event("input"));
+          expect(panel.querySelectorAll("tbody tr").length===rows &&
+            panel.querySelectorAll("td.pending").length===pending &&
+            panel.querySelector("output").textContent.includes(ratio),"Граница D1 "+end);
+        }
       }
       if (m.id === "93") {
         const controls = document.querySelectorAll("#read .frameDemo button");

@@ -131,3 +131,11 @@
 #read .rankOrder {display:flex;align-items:center;flex-wrap:wrap;gap:8px;grid-column:1/-1;font-weight:600}
 #read .rankOrder select {padding:9px 12px;max-width:100%;font:inherit;color:#332474;background:white;border:1px solid #c3bce9;border-radius:8px}
 #read .rankOrder select:focus-visible {outline:3px solid #604bc7;outline-offset:3px}
+
+#read .cohortDemo { min-width:0; color:#232941 }
+.cohortDemo label { display:block; margin:14px 0; font-size:16px }
+.cohortDemo input[type=range] { display:block; width:100%; min-height:32px; margin:6px 0; accent-color:#5941b9 }
+.cohortDemo input:focus-visible { outline:2px solid #5941b9; outline-offset:3px }
+.cohortDemo td.returned { background:#dcf6ec; color:#095442 }
+.cohortDemo td.pending { background:#fff0d6; color:#78410f }
+.cohortDemo output { margin-top:14px; font-size:16px; font-weight:650 }

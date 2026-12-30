@@ -137,15 +137,21 @@ def fn(slug, title, goal, note, hint, sig, body, tests, imports="", **kwargs):
     )
 
 
-def sql(slug, title, goal, note, hint, query):
+def sql(slug, title, goal, note, hint, query, *, snapshots=()):
     lesson = modules[-1]["id"]
     variants = 5 if lesson in ("21", "91", "92", "102", "103") else 2
     # Equal totals on distinct customers, plus a row on the cursor date.
     extra = ",(26,6,700,'paid','2026-01-04'),(27,4,50,'new','2026-01-02')" if lesson == "21" else ""
+    # Keep generated checks byte-for-byte unchanged for lessons without extra datasets.
+    load_snapshot = ""
+    if snapshots:
+        load_snapshot = f"""
+        if variant >= {variants}:
+            c.execute({snapshots!r}[variant - {variants}])"""
     tests = f"""import psycopg
 from pathlib import Path
 with psycopg.connect() as c:
-    for variant in range({variants}):
+    for variant in range({variants + len(snapshots)}):{load_snapshot}
         if variant == 2:
             c.execute("INSERT INTO orders VALUES (20,1,300,'paid','2026-01-02'),(21,1,300,'paid','2026-01-02'),(22,4,50,'paid','2026-01-06'),(23,3,45,'new','2026-01-05')")
         if variant == 2 and {lesson in ("21", "102", "103")}:

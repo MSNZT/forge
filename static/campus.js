@@ -351,6 +351,8 @@ function lessonBody(root, m) {
       if(m.algorithmReason) root.append(section(m.algorithmReason[0],E("p",m.algorithmReason[1])));
     }
     dataExample(root,m.id,position);
+    if(m.id==="91" && position===2) root.append(metricDemo());
+    if(m.id==="92" && position===4) root.append(cohortDemo());
     if(m.id==="21" && position===7) rankingDemo(root);
     for(const [title,body,sample,walk,after] of m.guide||[]){
       if(position!==after)continue;
@@ -362,7 +364,6 @@ function lessonBody(root, m) {
   explain(0);
   if(m.id === "81") root.append(hostDiagram());
   if(["85","86"].includes(m.id)) root.append(loadExperiment(m.id));
-  if(m.id==="91") root.append(metricDemo());
   if(m.id==="93") root.append(frameDemo());
   if(m.id==="94") root.append(snapshotDemo());
   if(m.id==="96") root.append(sagaDemo());
@@ -407,7 +408,7 @@ function lessonBody(root, m) {
       root.append(E("p",parts[i]));
       if(terms[i])root.append(terms[i]);
       const exampleAt = m.exampleAfter || {
-        21:5, 22:5, 52:4, 102:4, 103:3, 10:2, 12:2, 13:2, 14:2, 15:2, 16:2, 18:3, 19:3, 23:2, 24:2, 25:3, 26:2, 27:2, 28:4,
+        91:2, 92:3, 21:5, 22:5, 52:4, 102:4, 103:3, 10:2, 12:2, 13:2, 14:2, 15:2, 16:2, 18:3, 19:3, 23:2, 24:2, 25:3, 26:2, 27:2, 28:4,
         29:2, 33:7, 35:8, 36:8, 37:3, 83:8, 84:3, 69:7, 38:12, 73:5, 39:4, 40:5, 41:6, 70:5, 60:5, 55:2, 56:2,
         57:2, 58:3, 59:2, 63:3, 65:4, 66:2, 67:2, 68:2, 71:3, 72:2, 74:2, 77:3, 78:7, 79:5, 88:6, 34:4, 81:2, 82:2,
         85:4, 86:2, 87:2, 93:3, 95:3, 96:3, 97:2, 98:8, 99:2, 104:5

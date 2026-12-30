@@ -34,13 +34,13 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
         from school import school
         by_id = {m["id"]: m for m in modules}
         for track in school(modules)["tracks"]:
-            reviewed = {"go", "reliability", "linux", "git", "containers", "model", "data", "algo", "systems"}
+            reviewed = {"go", "reliability", "linux", "git", "containers", "model", "data", "algo", "systems", "analytics"}
             if track["key"] not in reviewed:
                 continue
             for key in track["ids"]:
                 lesson = by_id[key]
                 with self.subTest(lesson=key):
-                    if track["key"] in {"linux", "data", "model"}:
+                    if track["key"] in {"linux", "data", "model", "analytics"}:
                         for item in lesson["items"]:
                             goal, marker, sample = item["goal"].partition("\nПример\n")
                             self.assertTrue(goal and marker and sample.strip(), item["id"])
