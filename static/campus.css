@@ -1230,3 +1230,23 @@ body:not(.portal) .tabs button,body:not(.portal) footer button { padding:8px 13p
 #read h2.lessonSection {font-size:1.28rem;line-height:1.35;margin:1.8rem 0 .55rem}
 #read h3.exampleCaption {font-size:1rem;font-weight:650;line-height:1.45;margin:1.1rem 0 .3rem;color:#524584}
 #read .exampleCaption + p {margin-top:0}
+
+#read .taskUsage {
+  margin: 18px 0;
+  padding: 16px 18px;
+  background: #f5f7fb;
+  border: 1px solid #dfe4ef;
+  border-radius: 12px;
+  color: #23344b;
+}
+#read .taskUsage figcaption {
+  font-size: 14px;
+  font-weight: 650;
+  margin-bottom: 10px;
+}
+#read .taskUsage samp {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 14px/1.65 ui-monospace, monospace;
+}

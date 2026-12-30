@@ -231,19 +231,19 @@ function gitDemo(id) {
 // Small deterministic models. No learner code is executed in the browser.
 const goExamples = {
   77: {
-    after:2, title:"Как поймать ошибку на границе",
+    after:1, title:"Сравнение границ при доставке за 150 ₽",
     choices:["Сумма ≥ 1000","Сумма > 1000"],
     columns:["Корзина","Условие","Доставка"],
     run(strict){
       const rows=[999,1000,1001].map(n=>{
         const free=strict?n>1000:n>=1000;
-        return [n+" ₽",String(free),free?"0 ₽":"90 ₽"];
+        return [n+" ₽",String(free),free?"0 ₽":"150 ₽"];
       });
       return [rows,1,strict?"Ровно при 1000 ₽ появилась плата. Заказы на 999 и 1001 такую ошибку не обнаружат.":"При 1000 ₽ условие уже истинно. Измени знак и посмотри на среднюю строку."];
     }
   },
   78: {
-    after:4, title:"Когда обнулять счётчик",
+    after:7, title:"Накопление суммы между итерациями",
     choices:["Сумма до цикла","Сумма внутри цикла","Пустой список"],
     columns:["Индекс","Цена","До","После"],
     run(mode){
@@ -258,7 +258,7 @@ const goExamples = {
     }
   },
   79: {
-    after:3,title:"Кому досталась отметка об оплате?",
+    after:5,title:"Изменение поля через копию и указатель",
     choices:["b := a","b := &a"],
     columns:["Операция","a.Paid","b.Paid"],
     run(pointer){
@@ -270,7 +270,7 @@ const goExamples = {
     }
   },
   34: {
-    after:2,title:"Что станет со второй ценой после append?",
+    after:6,title:"Влияние ёмкости на запись в массив",
     choices:["all[:1]","all[:1:1]","Копия"],
     columns:["Срез","До","После добавления 99"],
     run(mode){

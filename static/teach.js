@@ -174,7 +174,7 @@ function colorExamples(root, m) {
     /\b(?:go (?:test|build|run|mod|list|tool)\b(?: (?:-[\w-]+|\.\/cmd\/\w+|\.\/\.\.\.|\w+\.go|\.\w+|[0-9]+))*)/.source,
     /\b(?:context|errors|fmt|sync|atomic|runtime|pprof|bufio|io|strconv|time|strings|slices|json|grpc|status|http|httptest|sql|redis|ctx|rows|db|tx|srv|res|r|t|w)\.[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*(?:\([\w, .&]*\))?/.source,
     /\b(?:[a-zA-Z_]\w*\.(?:go|mod|proto|sql)|nil|any|comparable|GOMAXPROCS|WaitGroup|CompareAndSwap|ReadFull|Scan|RowsAffected|QueryContext|QueryRowContext|ExecContext|BeginTx|Close|Commit|Rollback|Scan|WriteHeader|Shutdown|ServeHTTP|GOGC|alloc_space|inuse_space|allocs\/op|int64|uint64|Timeout|DeadlineExceeded|NOT_SERVING|SERVING)\b/.source,
-    /\b(?:map\[\w+\](?:\[\])?\w+|(?:len|cap|close|delete|append|copy)\([\w, .]*\))/.source,
+    /\b(?:make\(\[\]\w+, (?:len\(\w+\)|\d+)(?:, \d+)?\)|make\(map\[\w+\]\w+\)|\w+\[[\w:]+\](?!\w)|map\[\w+\](?:\[\])?\w+|(?:len|cap|close|delete|append|copy|make)\([\w, .]*\))/.source,
     /student \/lab \$|\$\{[A-Za-z_]\w*(?::[-?][^}]+)?\}|\$[!?#@1-9]|\$|\/lab(?:\/[\w-]+(?:\.\w+)*)*|\[\d*\]\w+/.source,
     /\b(?:docker compose (?:config|restart|exec|up|stop|start|down|ps|logs)|docker (?:network (?:create|connect|disconnect|inspect)|volume (?:create|inspect)|inspect|exec|logs|ps|run|stop|start|build|tag|rm)|kubectl (?:rollout (?:history|status|undo)|get|describe|scale|expose))\b/.source,
     /\b(?:mkdir|rmdir|cp|mv|rm|chmod|touch|umask|ln|find|grep|cut|sort|uniq|awk|sed|tar|gzip|sha256sum|diff|cmp|stat|du|df|ps|kill|wait|trap|flock|timeout|exec|stdin|stderr|stdout|pipefail|PIPESTATUS|HEAD|COPY|FROM|RUN|USER|WORKDIR|ENTRYPOINT|CMD|HEALTHCHECK|ENV|ClusterIP|EndpointSlice|Ready|readinessProbe|livenessProbe|maxSurge|maxUnavailable)\b/.source,

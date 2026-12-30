@@ -193,7 +193,14 @@ function read(mode = "task") {
     element("h1", title),
   );
   if (mode === "task") {
-    r.append(element("p", item.goal, "goal"));
+    const [instructions, usage] = item.goal.split("\nПример\n", 2);
+    r.append(element("p", instructions, "goal"));
+    if (usage) {
+      const sample = element("figure", "", "taskUsage");
+      sample.append(element("figcaption", "Пример входных данных и результата"));
+      for (const line of usage.split("\n")) sample.append(element("samp", line));
+      r.append(sample);
+    }
     if (item.brief && item.contract) r.append(designProject(item));
     if (state.reading) {
       r.append(
