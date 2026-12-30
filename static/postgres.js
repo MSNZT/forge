@@ -203,3 +203,98 @@ const postgresExperiment=(()=>{
     return root;
   };
 })();
+
+// These are fixed worked examples. Interactive experiments have independent inputs.
+const dataExample = (() => {
+  const cases = {
+    102: [4, "Отбор оплаченных заказов", [
+      ["orders · исходные строки", "id amount status",
+        [[1,100,"paid"],[2,200,"new"],[3,300,"paid"],[4,200,"paid"],[5,200,"cancelled"],[6,100,"paid"]]],
+      ["После WHERE и ORDER BY", "id amount", [[3,300],[4,200],[1,100],[6,100]]],
+      ["После LIMIT 2", "id amount", [[3,300],[4,200]]]
+    ], "Среди трёх заказов на 200 копеек оплачен только № 4. При одинаковой сумме меньший id идёт первым."],
+    103: [4, "LEFT JOIN по clients.id = orders.client_id", [
+      ["clients · фрагмент","id name",[[2,"Lin"],[4,"Eva"]]],
+      ["orders · заказы этих клиентов","id client_id status",[[2,2,"new"]]],
+      ["После соединения","name order_id status",[["Lin",2,"new"],["Eva",null,null]]],
+      ["После группировки по клиенту","name COUNT(*) COUNT(o.id)",[["Lin",1,1],["Eva",1,0]]]
+    ], "Строка Eva существует в результате соединения. Значения o.id в ней нет. Поэтому два способа подсчёта дают разные результаты."],
+    11: [3,"Одна транзакция в SQLite",[
+      ["До UPDATE · фрагмент orders","id amount status",[[2,70,"new"],[4,80,"paid"]]],
+      ["После UPDATE в том же соединении","id amount status",[[2,70,"new"],[4,80,"cancelled"]]],
+      ["После ROLLBACK","id amount status",[[2,70,"new"],[4,80,"paid"]]]
+    ],"Изменили только заказ 4. Откат вернул его прежний статус. Заказ 2 вообще не участвовал в изменении."],
+    106: [3,"Проверка правила rental → client",[
+      ["intake · фрагмент","rental client bike",[[31,7,8],[31,7,3],[32,9,8],[32,7,6]]],
+      ["После группировки","rental строк клиентов",[[31,2,1],[32,2,2]]]
+    ],"Повтор номера договора нормален для нескольких велосипедов. Конфликт у договора 32 виден только после подсчёта различных клиентов."],
+    89: [2,"Составной ключ позиции",[
+      ["До добавления товара","order_id sku qty",[[1,"A",2],[2,"A",1]]],
+      ["После добавления одной A в заказ 1","order_id sku qty",[[1,"A",3],[2,"A",1]]]
+    ],"Обновление ограничено обоими полями. Условие только по sku увеличило бы количество в чужом заказе."],
+    105: [6,"История одного кресла",[
+      ["После отмены","id show_id seat state",[[11,2,7,"cancelled"]]],
+      ["После повторной продажи","id show_id seat state",[[11,2,7,"cancelled"],[12,2,7,"active"]]]
+    ],"Ключ билета различает продажи. Ограничение на действующие билеты запрещает ещё одну активную строку для пары (2, 7)."],
+    107: [2,"Из массива в строки",[
+      ["До · intake","rental bikes",[[51,"{8,3,5}"],[52,"{}"],[53,"{8}"]]],
+      ["После · заявки","rental",[[51],[52],[53]]],
+      ["После · позиции","rental bike",[[51,8],[51,3],[51,5],[53,8]]]
+    ],"Три заявки и четыре позиции. Из одних позиций нельзя восстановить заявку 52. Именно поэтому нужно сохранить отдельный список заявок."],
+    108: [2,"Отделяем свойства велосипеда",[
+      ["До · intake","rental bike model fee",[[51,8,"City",120],[51,3,"Road",200],[53,8,"City",150]]],
+      ["После · frames","bike model",[[8,"City"],[3,"Road"]]],
+      ["После · parts","rental bike fee",[[51,8,120],[51,3,200],[53,8,150]]]
+    ],"У рамы 8 одна модель, но две разные цены. Соединение по bike вернёт исходные три строки, поскольку в frames у каждой рамы ровно одна запись."],
+    109: [2,"Выделяем справочник пунктов",[
+      ["До · intake","rental hub address",[[61,4,"Лесная"],[62,4,"Лесная"],[63,5,"Парк"]]],
+      ["После · deals","rental hub",[[61,4],[62,4],[63,5]]],
+      ["После · hubs","hub address",[[4,"Лесная"],[5,"Парк"]]]
+    ],"При переезде пункта 4 меняется одна строка hubs. Номера пунктов в договорах остаются прежними."],
+    110: [4,"Разложение по mechanic → skill",[
+      ["До · intake","bike skill mechanic",[[8,"brake","L"],[3,"brake","L"],[8,"wheel","M"]]],
+      ["После · skills","mechanic skill",[["L","brake"],["M","wheel"]]],
+      ["После · jobs","bike mechanic",[[8,"L"],[3,"L"],[8,"M"]]]
+    ],"Если добавить (N, brake) в skills и (8, N) в jobs, оба ключа останутся уникальными. JOIN покажет двух мастеров на тормоза рамы 8. Это нарушение видно только при сопоставлении таблиц."],
+    90: [3,"Разделение raw_sales без потери цены",[
+      ["До · raw_sales","order_id sku name qty price",[[1,"a","Чай",1,90],[1,"b","Кофе",2,200],[2,"a","Чай",3,100]]],
+      ["После · catalog","sku name",[["a","Чай"],["b","Кофе"]]],
+      ["После · lines","order_id sku qty price",[[1,"a",1,90],[1,"b",2,200],[2,"a",3,100]]]
+    ],"В первом заказе сумма равна 90 + 2 × 200 = 490. Во втором она равна 3 × 100 = 300. Одна цена чая в каталоге не позволит получить оба итога."],
+    111: [2,"Сверка после обновления тарифа",[
+      ["Чеки и действующая ставка","id hours agreed current_rate",[[1,2,120,150],[2,1,150,150],[3,2,90,90]]],
+      ["Два расчёта одной покупки","id по_договору по_тарифу",[[1,240,300],[2,150,150],[3,180,180]]]
+    ],"Только первый чек различает две формулы. Сверка на остальных двух чеках пропустила бы ошибку в выборе ставки."]
+  };
+  return (root,id,position) => {
+    const item=cases[id];
+    if(!item || item[0]!==position) return;
+    const [,title,tables,note]=item;
+    const figure=E("figure","","dataExample");
+    figure.append(E("figcaption",title));
+    for(const [caption,columns,rows] of tables){
+      const wrap=E("div","","dataScroll"), table=E("table");
+      if(columns.length>19) wrap.classList.add("wideData");
+      table.createCaption().textContent=caption;
+      const head=table.createTHead().insertRow();
+      for(const field of columns.split(" ")){
+        const th=E("th",/[а-я]/i.test(field)?field.replaceAll("_"," "):field);
+        th.scope="col";
+        head.append(th);
+      }
+      const body=table.createTBody();
+      for(const row of rows){
+        const tr=body.insertRow();
+        for(const value of row){
+          const cell=tr.insertCell();
+          cell.textContent=value??"NULL";
+          if(value===null)cell.className="missingValue";
+        }
+      }
+      wrap.append(table);
+      figure.append(wrap);
+    }
+    figure.append(E("p",note));
+    root.append(figure);
+  };
+})();

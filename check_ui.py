@@ -241,6 +241,16 @@ window.addEventListener("load", async () => {
         flow.querySelector("input").click();
         expect(flow.querySelector("output").textContent!==result,"Модель TCP");
       }
+      const expectedTables = {11:3,89:2,90:3,102:3,103:4,105:2,106:2,107:3,108:3,109:3,110:3,111:2};
+      if (expectedTables[m.id]) {
+        const tables=document.querySelectorAll("#read .dataExample table");
+        expect(tables.length===expectedTables[m.id],"Таблицы урока "+m.id);
+        for (const table of tables) {
+          const n=table.querySelectorAll("thead th[scope=col]").length;
+          expect(table.caption?.textContent && n && table.tBodies[0].rows.length &&
+            [...table.tBodies[0].rows].every(row=>row.cells.length===n),"Структура таблицы "+m.id);
+        }
+      }
       if (m.id === "110") {
         const flags = document.querySelectorAll("#read .demoControls input");
         flags[0].click();

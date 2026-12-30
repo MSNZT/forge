@@ -93,3 +93,27 @@
 #read :is(.saleRace,.joinDemo) output {display:block; padding:14px 0 0; white-space:normal; line-height:1.55}
 #read .saleRace table {table-layout:fixed; overflow-wrap:anywhere}
 #read .saleRace th:first-child {width:16%}
+
+#read .dataExample {
+  margin: 1.6rem 0;
+  padding: clamp(12px,3%,22px);
+  border: 1px solid #d5daea;
+  background: #f7f9ff;
+  color: #20283e;
+  border-radius: 16px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,235px),1fr));
+  align-items: start;
+  gap: 16px;
+}
+.dataExample figcaption, #read .dataExample p { grid-column:1/-1; margin:0; color:inherit }
+.dataExample figcaption { font-weight:700; line-height:1.35 }
+.dataScroll { overflow-x:auto; min-width:0; border:1px solid #dbe1ef; border-radius:10px; background:white }
+.dataScroll table { border-collapse:collapse; width:100%; font:14px/1.45 ui-monospace,monospace }
+.dataScroll caption { text-align:left; font:600 14px/1.4 system-ui; padding:10px; color:#433596 }
+.dataScroll :is(th,td) { text-align:left; white-space:nowrap; padding:7px 10px; border-top:1px solid #e6eaf2 }
+.dataScroll th { background:#ebeef9; color:#333e60 }
+.dataScroll tr:hover td { background:#eef9f7 }
+.dataScroll .missingValue { color:#78512b; font-style:italic }
+
+.dataScroll.wideData { grid-column:1/-1 }
