@@ -145,18 +145,18 @@ def opt(slug, title, goal, note, hint, flags, check):
     task(
         slug,
         title,
-        "Запусти фоновый api из busybox:1.36 с командой sleep 3600. " + goal,
+        goal,
         note,
         hint,
         "docker run -d --name api " + flags + " busybox:1.36 sleep 3600",
-        "test \"$(docker inspect -f '{{.State.Running}}' api)\" = true && " + check,
+        """test "$(docker inspect -f '{{.State.Running}} {{.Config.Image}} {{join .Config.Cmd " "}}' api)" = 'true busybox:1.36 sleep 3600' && """ + check,
     )
 
 
 opt(
     "offline",
     "Без сети",
-    "Оставь только loopback через режим none.",
+    "Запусти api в фоне из busybox:1.36 с командой sleep 3600. Выбери сетевой режим none, чтобы внутри остался только интерфейс loopback.\nПример\nВ HostConfig.NetworkMode ожидается none. Отключение публикации портов само по себе сеть не отключает.",
     "Статической обработке сеть может не требоваться.",
     "Выбери --network.",
     "--network none",
@@ -165,7 +165,7 @@ opt(
 opt(
     "tmp",
     "Временные файлы",
-    "Смонтируй tmpfs на /scratch.",
+    "Запусти api в фоне из busybox:1.36 с командой sleep 3600. Подключи к /scratch временную файловую систему tmpfs. Данные не должны сохраняться после остановки.\nПример\nВнутри контейнера в /proc/mounts напротив /scratch указан тип tmpfs.",
     "После остановки эти данные пропадут.",
     "Используй --tmpfs.",
     "--tmpfs /scratch",
@@ -174,7 +174,7 @@ opt(
 opt(
     "log",
     "Ротация вывода",
-    "Используй json-file с max-size=5m и max-file=3.",
+    "Запусти api в фоне из busybox:1.36 с командой sleep 3600. Выбери драйвер журнала json-file. Установи порог ротации max-size равным 5m и максимальное число файлов max-file равным 3.\nПример\nВ HostConfig.LogConfig видны драйвер json-file и обе настройки. Текущий файл входит в число трёх.",
     "Оцени верхнюю границу расхода места для всех реплик.",
     "Укажи --log-opt дважды.",
     "--log-driver json-file --log-opt max-size=5m --log-opt max-file=3",
@@ -183,7 +183,7 @@ opt(
 opt(
     "limit",
     "Дескрипторы",
-    "Установи soft и hard nofile равными 512.",
+    "Запусти api в фоне из busybox:1.36 с командой sleep 3600. Установи для открытых файлов процесса оба лимита nofile, мягкий и жёсткий, равными 512.\nПример\nВнутри api команды ulimit -Sn и ulimit -Hn должны обе вывести 512.",
     "Лимит учитывает также сокеты и журналы.",
     "Передай --ulimit.",
     "--ulimit nofile=512:512",
@@ -192,7 +192,7 @@ opt(
 opt(
     "grace",
     "Время на завершение",
-    "Задай таймаут остановки 25 секунд.",
+    "Запусти api в фоне из busybox:1.36 с командой sleep 3600. При создании задай время ожидания штатного завершения контейнера в 25 секунд. Оставь api работающим.\nПример\nВ Config.StopTimeout записано 25. Разовое указание таймаута при остановке не меняет эту настройку создания.",
     "Согласуй его со сроком завершения запросов.",
     "Используй --stop-timeout.",
     "--stop-timeout 25",
@@ -201,7 +201,7 @@ opt(
 opt(
     "mount",
     "Неизменяемый том",
-    "Подключи именованный том settings к /cfg только для чтения.",
+    "Запусти api в фоне из busybox:1.36 с командой sleep 3600. Подключи именованный том settings к /cfg только для чтения. Остальная корневая файловая система может оставаться доступной для записи.\nПример\nВ Mounts у тома settings ожидаются Destination = /cfg и RW = false.",
     "Права проверяются на границе подключения.",
     "Укажи :ro в -v.",
     "-v settings:/cfg:ro",
@@ -210,7 +210,7 @@ opt(
 task(
     "exit",
     "След завершения",
-    "Сохрани в report сначала код выхода завершённого api, затем его единственную строку вывода. Контейнер сохрани.",
+    "Для завершённого api создай в /lab/report ровно две строки. В первой запиши числовой код завершения, во второй единственную строку журнала. Не удаляй контейнер.\nПример\nПри коде 3 и сообщении invalid port файл выглядел бы так\n3\ninvalid port",
     "Осмотри остановленный контейнер до удаления.",
     "Сопоставь inspect и logs.",
     "docker inspect -f '{{.State.ExitCode}}' api > report\ndocker logs api >> report",
@@ -220,7 +220,7 @@ task(
 task(
     "args",
     "Контракт образа",
-    "Собери local:1 из busybox:1.36 с ENTRYPOINT в JSON для echo и аргументом CMD default. При передаче аргумента custom должен выводиться только custom.",
+    "Собери local:1 из busybox:1.36. В Dockerfile укажи ENTRYPOINT в форме массива с единственным элементом echo. В CMD задай аргумент default. Переданный при запуске аргумент должен его заменить.\nПример\ndocker run --rm local:1 → default\ndocker run --rm local:1 custom → custom",
     "Аргументы run заменяют CMD.",
     "Отдели исполняемый файл от дефолта.",
     write("Dockerfile", 'FROM busybox:1.36\nENTRYPOINT ["echo"]\nCMD ["default"]')

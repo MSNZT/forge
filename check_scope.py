@@ -113,6 +113,16 @@ def selection(scopes, tasks, groups, current, previous):
     return chosen
 
 
+def ui_pages(scopes, lessons, groups):
+    # Rendering a lesson never starts its privileged infrastructure.
+    if not scopes or "changed" in scopes:
+        return []
+    pages = set(lessons)
+    for scope in scopes:
+        pages.update(groups.get(scope, ()))
+    return sorted(pages, key=int)
+
+
 def run(scopes):
     from course import modules, tasks
     from school import school
@@ -140,7 +150,7 @@ def run(scopes):
     subprocess.run(["bash", "dev.sh", "audit"], check=True)
     print("[2/3] Интерфейс в Chrome", flush=True)
     # Text and UI changes do not affect task hashes. In automatic mode check every page.
-    pages = lessons if scopes and "changed" not in scopes else []
+    pages = ui_pages(scopes, lessons, groups)
     subprocess.run([sys.executable, "check_ui.py", *pages], check=True)
     built = set()
     if chosen:

@@ -36,17 +36,17 @@ def k(slug, title, goal, note, hint, answer, check, setup=":"):
 k(
     "deploy",
     "Создать Deployment",
-    "Запусти Deployment api с одной репликой busybox:1.36, команда sleep 3600. Дождись доступности.",
+    "Создай Deployment api с одной репликой busybox:1.36. В command контейнера передай два элемента sleep и 3600. Дождись доступности реплики.\nПример\nВ kubectl get deployment api столбец READY показывает 1/1, AVAILABLE равен 1.",
     "Имя образа совпадает с загруженным в кластер.",
     "Аргументы процесса идут после --.",
     seed,
     wait
-    + """ && kubectl get deploy api -o json | jq -e '.status.availableReplicas==1 and .spec.template.spec.containers[0].image=="busybox:1.36" and .spec.template.spec.containers[0].command==["sleep","3600"]'""",
+    + """ && kubectl get deploy api -o json | jq -e '.spec.replicas==1 and .status.availableReplicas==1 and .spec.template.spec.containers[0].image=="busybox:1.36" and .spec.template.spec.containers[0].command==["sleep","3600"]'""",
 )
 k(
     "scale",
     "Три экземпляра",
-    "Увеличь Deployment api до трёх реплик и дождись готовности.",
+    "В существующем Deployment api измени желаемое число реплик с одной до трёх. Дождись готовности всех трёх Pod.\nПример\nСразу после изменения возможно READY 1/3. Итоговое состояние — 3/3.",
     "Значение replicas отражает цель.",
     "Используй kubectl scale.",
     "kubectl scale deployment/api --replicas=3\n" + wait,
@@ -60,7 +60,7 @@ web = (
 """
     + wait
 )
-testsvc = """kubectl get svc api -o json|jq -e '.spec.type=="ClusterIP" and .spec.selector.app=="api" and .spec.ports[0].port==80 and .spec.ports[0].targetPort==8080'
+testsvc = """kubectl get svc api -o json|jq -e '.spec.type=="ClusterIP" and .spec.selector.app=="api" and any(.spec.ports[]; .port==80 and .protocol=="TCP" and .targetPort==8080)'
 for i in {1..20};do
  if kubectl get endpointslices -l kubernetes.io/service-name=api -o json | jq -e 'any(.items[].endpoints[]?; .conditions.ready==true)';then exit 0;fi
  sleep 1
@@ -70,7 +70,7 @@ expose = "kubectl expose deployment api --port=80 --target-port=8080"
 k(
     "service",
     "Внутренняя публикация",
-    "Создай ClusterIP Service api. Порт 80 должен вести к приложению на 8080 в Deployment api.",
+    "Для работающего Deployment api создай Service api типа ClusterIP. Метка для отбора Pod — app=api. Настрой TCP-порт сервиса 80 и числовой targetPort 8080. Дождись появления готового адреса в EndpointSlice.\nПример\nКлиент внутри кластера обращается к api:80. Выбранный Pod получает соединение на порту 8080.",
     "Не нужен NodePort.",
     "kubectl expose deployment подхватывает метки.",
     expose,
@@ -80,22 +80,24 @@ k(
 k(
     "selector",
     "Нет готовых адресов",
-    "У Service api нет адресов. Исправь selector, сохрани существующий Service и Deployment. Приложение слушает 8080.",
+    "У Service api ошибочный selector. Сопоставь его с метками Pod и исправь на месте. Сохрани исходные Service и Deployment, тип ClusterIP и маршрут TCP 80 → 8080. Дождись появления готового адреса в EndpointSlice.\nПример\nДо исправления app=wrong не выбирает ни одного Pod. После исправления Service выбирает Pod с меткой app=api. UID обоих объектов не меняются.",
     "Сравни метки pod и selector.",
     "Используй kubectl patch service с --type=merge.",
     """kubectl patch svc api --type=merge -p '{"spec":{"selector":{"app":"api"}}}' """,
-    """test "$(kubectl get svc api -o jsonpath='{.metadata.uid}')" = "$(cat uid)"\n"""
+    """test "$(kubectl get svc api -o jsonpath='{.metadata.uid}')" = "$(cat uid)"
+test "$(kubectl get deployment api -o jsonpath='{.metadata.uid}')" = "$(cat deployment-uid)"\n"""
     + testsvc,
     web
     + "\n"
     + expose
     + """\nkubectl get svc api -o jsonpath='{.metadata.uid}' >uid
+kubectl get deployment api -o jsonpath='{.metadata.uid}' >deployment-uid
 kubectl patch svc api --type=merge -p '{"spec":{"selector":{"app":"wrong"}}}'""",
 )
 k(
     "probe",
     "Проверка сокета",
-    "Добавь первому контейнеру Deployment api readinessProbe с tcpSocket.port 8080, periodSeconds 2. Дождись готовности.",
+    "Добавь в шаблон Pod существующего Deployment api проверку readinessProbe для первого контейнера. Проверяй TCP-соединение на числовом порту 8080 каждые 2 секунды. Дождись завершения обновления.\nПример\nУ первого контейнера readinessProbe.tcpSocket.port равен 8080 и periodSeconds равен 2. После замены Pod реплика снова готова.",
     "Открытый сокет подтверждает возможность установить соединение, но не содержимое ответа.",
     "JSON Patch добавляет поле в контейнер с индексом 0.",
     """kubectl patch deploy api --type=json -p '[{"op":"add","path":"/spec/template/spec/containers/0/readinessProbe","value":{"tcpSocket":{"port":8080},"periodSeconds":2}}]'
@@ -108,7 +110,7 @@ k(
 k(
     "undo",
     "Неудачный релиз",
-    "Новая версия api завершается с ошибкой. Верни рабочую ревизию, в которой команда sleep 3600. Дождись завершения обновления.",
+    "Новая ревизия Deployment api запускает команду, которая завершается с ошибкой. Откати шаблон к предыдущей рабочей ревизии и дождись завершения обновления.\nПример\nВ восстановленном шаблоне command состоит из sleep и 3600. В kubectl rollout status обновление завершается успешно.",
     "Рабочие реплики могут оставаться доступными при застрявшем обновлении.",
     "Посмотри rollout history, затем rollout undo.",
     "kubectl rollout undo deployment/api\n" + wait,

@@ -259,7 +259,7 @@ const serviceModels={
     }
   },
   59:{
-    title:"Три реплики, обновляем по одной",
+    title:"Первый шаг обновления трёх реплик",
     controls:["Есть место для четвёртой","Новая копия прошла readiness"],
     labels:["Старые готовы","Новая","Убрать старую"],
     run([space,ready]){
@@ -333,6 +333,42 @@ const serviceModels={
     }
   }
 };
+// Two snapshots of a single update step. Terminating Pods are omitted.
+function rolloutDiagram(space,ready){
+  const canReplace=space && ready;
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  svg.setAttribute("viewBox","0 0 360 185");
+  svg.setAttribute("role","img");
+  svg.setAttribute("aria-label",canReplace
+    ?"Новая реплика готова. После удаления одной старой останутся две старые и одна новая."
+    :"Три старые реплики продолжают работать. Новая "+(space?"не готова.":"ожидает назначения на узел."));
+  svg.classList.add("rolloutDiagram");
+  function node(tag,attrs,text){
+    const el=document.createElementNS(svg.namespaceURI,tag);
+    for(const [name,value] of Object.entries(attrs)) el.setAttribute(name,value);
+    if(text)el.textContent=text;
+    svg.append(el);
+  }
+  for(const [step,y] of [23,113].entries()){
+    const replaced=step===1 && canReplace;
+    const caption=!step?"После создания Pod v2":replaced?"После удаления одного Pod v1":"Замена приостановлена";
+    node("text",{x:8,y,fill:"#282654","font-weight":650},caption);
+    for(let i=0;i<4;i++){
+      const x=8+i*87;
+      const empty=replaced && i===3;
+      const fresh=i===(replaced?2:3);
+      const waiting=fresh && !canReplace;
+      const color=empty?"#575a72":waiting?"#803b10":fresh?"#4930a2":"#125543";
+      const fill=empty?"#f6f7fc":waiting?"#fff0df":fresh?"#eae6ff":"#dcf4eb";
+      node("rect",{x,y:y+9,width:81,height:51,rx:9,fill,stroke:color,"stroke-dasharray":empty?"4 3":"none"});
+      const style={x:x+40.5,fill:color,"text-anchor":"middle"};
+      node("text",{...style,y:y+29,"font-weight":650},empty?"Свободно":fresh?"v2":"v1");
+      node("text",{...style,y:y+48},empty?"—":waiting?(space?"Не готов":"Pending"):"Готов");
+    }
+  }
+  return svg;
+}
+
 customElements.define("forge-flow",class extends HTMLElement {
   connectedCallback(){
     if(this.children.length)return;
@@ -348,8 +384,12 @@ customElements.define("forge-flow",class extends HTMLElement {
       return input;
     });
     this.append(E("small","ИНТЕРАКТИВНАЯ МОДЕЛЬ"),E("h3",model.title),controls,grid,result);
+    const diagram=this.dataset.lab==="59" ? E("div","","rolloutPreview") : null;
+    if(diagram) grid.before(diagram);
     function paint(){
-      const [values,failure,why]=model.run(inputs.map(i=>i.checked));
+      const flags=inputs.map(i=>i.checked);
+      const [values,failure,why]=model.run(flags);
+      if(diagram) diagram.replaceChildren(rolloutDiagram(...flags));
       grid.replaceChildren();
       values.forEach((value,i)=>{
         const node=E("li","",i===failure?"alert":"");

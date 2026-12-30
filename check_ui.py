@@ -288,6 +288,18 @@ window.addEventListener("load", async () => {
         const flow=flows[0], flags=flow.querySelectorAll("input");
         for (let mask=0;mask<(1<<flags.length);mask++) {
           flags.forEach((f,i)=>{ if(f.checked!==Boolean(mask & (1<<i))) f.click(); });
+          if(m.id==="59"){
+            const diagram=flow.querySelector(".rolloutDiagram");
+            const states=[...diagram.querySelectorAll("text")].map(el=>el.textContent);
+            expect(diagram.getAttribute("aria-label") && diagram.querySelectorAll("rect").length===8 &&
+              states.includes(mask===3?"Свободно":mask===1?"Не готов":"Pending") &&
+              states.filter(x=>x==="Готов").length===(mask===3?7:6),"Бюджет выпуска "+mask);
+          }
+          if(m.id==="72"){
+            const path=[...flow.querySelectorAll("li strong")].map(el=>el.textContent);
+            expect(path[0]===(mask&1?"Выбран":"Мимо") && path[1]===((mask&3)===3?"Есть":"Нет")
+              && path[2]===(mask===7?"HTTP 200":"Нет ответа"),"Маршрут Service "+mask);
+          }
           expect(flow.querySelectorAll("li strong").length===3 &&
             flow.querySelector("output").textContent.length>10,"Состояние модели "+m.id+" / "+mask);
         }

@@ -441,11 +441,11 @@ test "$(docker inspect -f '{{len .NetworkSettings.Networks}}' OTHER)" = 1
 test "$(docker exec shop wget -T 3 -qO- http://catalog:8080/)" = VERSION
 """.replace("ACTIVE",active).replace("OTHER",other).replace("VERSION",version)
 
-task("alias","Связать магазин с каталогом","Подключи blue к сети edge с именем catalog. Из shop получи http://catalog:8080/ и сохрани тело в /lab/page снаружи shop. Сохрани private, не меняй сети остальных и не перезапускай контейнеры. Порты не публикуй.",
+task("alias","Связать магазин с каталогом","Сейчас shop подключён только к edge, а blue и green только к private. Добавь blue в edge под сетевым псевдонимом catalog. Из shop запроси http://catalog:8080/ и сохрани тело в /lab/page лаборатории. Сохрани private и все исходные процессы. Не меняй подключения shop и green, не публикуй порты.\nПример\nВ page нужна строка v1. У blue два подключения, у остальных по одному.",
     "Выполняй перенаправление после docker exec, в оболочке лаборатории.","После network connect укажи --alias, псевдоним, сеть и контейнер.",
     "docker network connect --alias catalog edge blue\ndocker exec shop wget -qO- http://catalog:8080/ > page",
     alias_check("blue","green","v1")+'test "$(cat page)" = v1')
-task("switch","Переключить магазин на v2","На новом стенде blue уже подключён к edge как catalog. Проверь green из private и сохрани ответ в candidate. Убери blue из edge, сделай green единственным catalog в edge. Из shop запиши новый ответ в after. Сохрани private и все процессы. Не публикуй порты.",
+task("switch","Переключить магазин на v2","В edge клиент shop видит blue под именем catalog. В private работают blue и green. Проверь http://green:8080/ из private, сохрани тело в /lab/candidate. Переключи псевдоним catalog в edge на green и отключи blue от edge. Из shop запроси http://catalog:8080/ и сохрани тело в /lab/after. Сохрани все процессы, private и исходное подключение shop. Не публикуй порты.\nПример\nВ candidate и after должна быть строка v2. У green две сети, у blue остаётся только private.",
     "Временный контейнер с --rm может проверить кандидата по его собственному имени.","Укажи --network private при запуске клиента для предварительной проверки.",
     """docker run --rm --network private busybox:1.36 wget -qO- http://green:8080/ > candidate
 docker network disconnect edge blue
@@ -488,11 +488,11 @@ verify_copy="""set -eu
 test -s backup.tar
 check_data='test "$(cat /data/.schema)" = 2 && test "$(cat /data/orders/current)" = 42 && test "$(cat /data/orders/previous)" = 180 && test -d /data/empty'
 """
-task("archive","Сохранить полное дерево","Создай /lab/backup.tar из корня тома source. При распаковке в /data файлы должны оказаться прямо в /data. Включи скрытую версию схемы и пустой каталог. Сохрани содержимое source.",
+task("archive","Сохранить полное дерево","Создай tar-архив /lab/backup.tar из корня тома source. Сохрани всё дерево, включая .schema, orders и пустой каталог empty. Не добавляй внешний каталог data и не изменяй источник.\nПример\nПосле распаковки в /data путь /data/orders/current содержит 42, /data/orders/previous содержит 180, /data/.schema содержит 2. Существует каталог /data/empty.",
     "Для чтения тома используй временный busybox:1.36 с подключением :ro.","Передай tar точку вместо маски *.",archive,
     verify_copy+"""docker run --rm -v source:/data:ro busybox:1.36 sh -ec "$check_data"
 docker run --rm -i busybox:1.36 sh -ec "mkdir /data; tar -C /data -xf -; $check_data" < backup.tar""")
-task("restore","Восстановить вчерашний заказ","В /lab уже лежит backup.tar со вчерашними данными. Сегодня в source номер заказа 99. Восстанови архив в отдельный именованный том restored. Не меняй исходные файлы и архив. Сохрани версию схемы и пустой каталог.",
+task("restore","Восстановить вчерашний заказ","Восстанови /lab/backup.tar в корень нового именованного тома restored. Перенеси все файлы, включая .schema и пустой каталог empty. Сохрани архив и текущее содержимое рабочего тома source.\nПример\nВ restored файл orders/current содержит 42, в source тот же путь содержит 99. В восстановленном томе orders/previous содержит 180 и .schema содержит 2.",
     "Сравни номер заказа в двух томах.","Подключи restored для записи и передай поток в tar через docker run -i.",
     """docker volume create restored
 docker run --rm -i -v restored:/data busybox:1.36 tar -C /data -xf - < backup.tar""",

@@ -2,7 +2,7 @@
 import unittest
 from unittest.mock import patch
 
-from check_scope import remember, select, selection, snapshot
+from check_scope import remember, select, selection, snapshot, ui_pages
 
 
 class Selection(unittest.TestCase):
@@ -18,6 +18,13 @@ class Selection(unittest.TestCase):
 
     def plan(self, scope="changed"):
         return select(scope, self.tasks, self.groups, snapshot(self.tasks), self.before)
+
+    def test_privileged_pages_without_privileged_tasks(self):
+        groups = {"containers": {"12", "59", "72"}}
+        self.assertEqual(ui_pages(["containers"], ["59"], groups), ["12", "59", "72"])
+        self.assertEqual(ui_pages(["59-probe"], ["59"], groups), ["59"])
+        self.assertEqual(ui_pages(["changed"], ["59"], groups), [])
+        self.assertEqual(ui_pages([], ["59"], groups), [])
 
     def test_scopes(self):
         self.assertEqual(self.plan("linux"), {"01-pwd", "01-exam", "07-stop"})
