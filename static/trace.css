@@ -69,3 +69,27 @@ forge-trace svg :is(.known,.current) .value {fill:#1e2539}
 }
 forge-trace svg .cut {fill:#ffb392;font-size:23px}
 forge-trace svg .released rect {fill:none;stroke:#929fb9;stroke-dasharray:4 4}
+
+#read .runtimeLab {margin:24px 0; min-width:0}
+#read .runtimeLab h4 {font-size:1.04rem;line-height:1.4;margin:0 0 12px;color:#26244a}
+.runtimeChoices {display:flex;flex-wrap:wrap;gap:7px}
+#read .runtimeChoices button {
+  background:white;color:#393560;border:1px solid #cbcbe0;border-radius:10px;
+  padding:10px 13px;font:600 14px/1.35 system-ui;white-space:normal;
+}
+#read .runtimeChoices button:hover {background:#ece9ff;color:#352277}
+#read .runtimeChoices button[aria-pressed=true] {color:white;background:#5140ae;border-color:#5140ae}
+.runtimeLab forge-trace {margin:12px 0}
+.runtimeLab .traceCells b {font-size:13px}
+.runtimeLab .traceHead span {white-space:nowrap}
+.runtimeLab svg .stalled rect {fill:#ffce90}
+.runtimeLab svg .stalled .value {fill:#36230c}
+.runtimeLab .traceDiagram svg {display:block;width:100%;max-width:510px;margin:auto;font:600 14px system-ui;text-anchor:middle}
+.runtimeLab[data-runtime=budget] svg text {fill:#f4f3ff}
+.runtimeLab[data-runtime=budget] svg .known {fill:#99e8d1}
+.runtimeLab[data-runtime=budget] svg .current {fill:#bdafff}
+.runtimeLab[data-runtime=budget] svg .idle {fill:#394660}
+.runtimeLab[data-runtime=budget] svg .cursor {stroke:#ffcf80;stroke-width:3}
+.runtimeLab[data-runtime=budget] svg .accent {fill:#c6bbff}
+.runtimeLab[data-runtime=budget] input {width:100%;accent-color:#5140ae;cursor:pointer}
+.runtimeLab[data-runtime=budget] output {display:block;margin:10px 0;font-weight:650;font-variant-numeric:tabular-nums}

@@ -1,8 +1,8 @@
 "use strict";
-function lessonOpening(sections) {
+function lessonOpening(sections, experiments = {}) {
   const block = document.createElement("section");
   block.className = "lessonOpening";
-  sections.forEach(([heading, ...paragraphs]) => {
+  sections.forEach(([heading, ...paragraphs], index) => {
     if (heading) {
       const title = document.createElement("h3");
       title.textContent = heading;
@@ -15,6 +15,7 @@ function lessonOpening(sections) {
       if (sample) p.dataset.lang = sample[1];
       block.append(p);
     }
+    if(experiments[index]) block.append(experiments[index]());
   });
   return block;
 }
@@ -181,7 +182,7 @@ function colorExamples(root, m) {
     /\*\.\w+|(?:\/lab|\/proc|\/tmp)(?:\/[\w.-]+)+|\B\.dockerignore\b/.source,
     /\bgit (?:cherry-pick|bisect|merge-base|reflog|rev-parse|ls-remote|stash|diff --cached|status --short|add|commit|diff|status|log|init|show|restore|switch|merge|rebase|fetch|push|pull|reset|revert|branch|clone)\b/.source,
     /\b(?:O\([^()]+\)|BFS|DFS|LRU|BST|FIFO|LIFO|DSU|sort\.SearchInts|sort\.Search|list\.New|MoveToFront|PushFront|lowbit|pivot|trie|int64|rune|map|make|break|continue)(?!\w)/.source,
-    /\b(?:runtime\/metrics|runtime\/pprof|sync\/atomic|CompareAndSwap|Unlock|Lock|WithCancelCause|WithTimeout|KindUint64|KindBad|GOMAXPROCS|GOMEMLIMIT|GOGC|RSS|CPU|GC|runtime|runnable|running|waiting|happens-before|pprof\.Do|pprof\.Labels|pprof|alloc_space|inuse_space|flat|cum|unsafe\.Sizeof|io\.Reader|io\.ReadFull|io\.EOF|bytes\.Reader|strconv\.AppendInt|errors\.As|errors\.Is|PostgreSQL|MEMORY USAGE|CONFIG GET|TTL|INCRBY|HGET|HSET|EXISTS|GET|SET|DEL|NX|EX|KEEPTTL|WRONGTYPE|RDB|AOF|MVCC|LSN|WAL|VACUUM|SAVEPOINT|ROLLBACK TO|SKIP LOCKED|NOWAIT|FOR UPDATE|HEAD|GC|GOGC|GOMEMLIMIT|GOMAXPROCS|pprof|gRPC|JWT|HTTP|SQL|SELECT|WHERE|JOIN|GROUP BY|ORDER BY|LIMIT|NULL|FROM|INSERT|UPDATE|DELETE|BEGIN|COMMIT|ROLLBACK|EXPLAIN ANALYZE|EXPLAIN|ANALYZE|Dockerfile|Pod|Deployment|Service|ReplicaSet|git|docker|kubectl|curl|jq|readlink|mktemp|pg_restore|pg_dump|pg_basebackup|psql|redis-cli|pwd|ls|cat|cd|echo|whoami|printf|go test|go vet|gofmt|return|int(?:32|64)?|func|panic|if|else if|else|true|false|bool|var|const|string|byte|rune|for|range|break|continue|switch|case|defer|chan|select|go|map|struct|interface|type|package|import|nil|error|make|append|copy|len|cap|solution\.go|where\.txt|greeting\.txt|Ctrl\+C|Tab|Enter)\b/.source,
+    /\b(?:runtime\/metrics|runtime\/pprof|sync\/atomic|CompareAndSwap|Unlock|Lock|WithCancelCause|WithTimeout|KindUint64|KindBad|netpoll|STW|GOMAXPROCS|GOMEMLIMIT|GOGC|RSS|CPU|GC|runtime|runnable|running|waiting|happens-before|pprof\.Do|pprof\.Labels|pprof|alloc_space|inuse_space|flat|cum|unsafe\.Sizeof|io\.Reader|io\.ReadFull|io\.EOF|bytes\.Reader|strconv\.AppendInt|errors\.As|errors\.Is|PostgreSQL|MEMORY USAGE|CONFIG GET|TTL|INCRBY|HGET|HSET|EXISTS|GET|SET|DEL|NX|EX|KEEPTTL|WRONGTYPE|RDB|AOF|MVCC|LSN|WAL|VACUUM|SAVEPOINT|ROLLBACK TO|SKIP LOCKED|NOWAIT|FOR UPDATE|HEAD|GC|GOGC|GOMEMLIMIT|GOMAXPROCS|pprof|gRPC|JWT|HTTP|SQL|SELECT|WHERE|JOIN|GROUP BY|ORDER BY|LIMIT|NULL|FROM|INSERT|UPDATE|DELETE|BEGIN|COMMIT|ROLLBACK|EXPLAIN ANALYZE|EXPLAIN|ANALYZE|Dockerfile|Pod|Deployment|Service|ReplicaSet|git|docker|kubectl|curl|jq|readlink|mktemp|pg_restore|pg_dump|pg_basebackup|psql|redis-cli|pwd|ls|cat|cd|echo|whoami|printf|go test|go vet|gofmt|return|int(?:32|64)?|func|panic|if|else if|else|true|false|bool|var|const|string|byte|rune|for|range|break|continue|switch|case|defer|chan|select|go|map|struct|interface|type|package|import|nil|error|make|append|copy|len|cap|solution\.go|where\.txt|greeting\.txt|Ctrl\+C|Tab|Enter)\b/.source,
     /(?<![\wа-яА-Я])--?[a-zA-Z][\w-]*(?=\s|$|[,.])/.source, operator.source.replace("!;",""), /(?<=\s)[\/-](?=\s)/.source
   ].join("|") + ")", "gu");
   for(const p of root.querySelectorAll("p,summary")) {

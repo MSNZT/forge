@@ -6,7 +6,7 @@ customElements.define("forge-trace", class extends HTMLElement {
     if(this.children.length) return;
     const {columns,frames}=this.model, last=frames.length-1;
     const head=E("div","","traceHead"), counter=E("span");
-    head.append(E("strong","Пошаговая модель"),counter);
+    head.append(E("strong",this.model.title || "Пошаговая модель"),counter);
     const panel=E("div","","traceCells"), diagram=E("div","","traceDiagram");
     const cells=columns.map(label=>{
       const cell=E("div"),value=E("b");
@@ -21,7 +21,7 @@ customElements.define("forge-trace", class extends HTMLElement {
     slider.type="range";
     slider.min=0;
     slider.max=last;
-    slider.setAttribute("aria-label","Шаг модели");
+    slider.setAttribute("aria-label",this.model.title ? "Шаг модели · "+this.model.title : "Шаг модели");
     const stop=()=>{
       clearInterval(this.timer);
       this.timer=null;
