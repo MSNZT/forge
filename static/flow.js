@@ -363,3 +363,53 @@ function routeExperiment() {
   paint();
   return box;
 }
+
+function cacheCostDemo(){
+  const panel=E("section","","cacheCost");
+  const result=E("output");
+  result.setAttribute("aria-live","polite");
+  panel.append(E("h3","Среднее время чтения с кешем"),
+    E("p","Учебная модель, без замеров стенда. При промахе приложение ждёт и чтение из базы, и запись копии. Чтение и запись Redis занимают одинаковое время с учётом сети."));
+  const fmt=n=>n.toLocaleString("ru-RU",{maximumFractionDigits:3});
+  const controls=[
+    ["Попадания из 100 запросов",0,100,1,80,""],
+    ["Подготовка ответа из PostgreSQL",0.1,30,0.1,6," мс"],
+    ["Одно обращение к Redis",0.1,10,0.1,1," мс"]
+  ].map(([label,min,max,step,value,unit])=>{
+    const row=E("label"),amount=E("strong"),input=E("input");
+    Object.assign(input,{type:"range",min,max,step,value});
+    input.setAttribute("aria-label",label);
+    row.append(E("span",label),amount,input);
+    panel.append(row);
+    input.oninput=render;
+    return {input,amount,unit};
+  });
+  const bars=["Без кеша","С кешем"].map(text=>{
+    const row=E("div","","costRow"),bar=E("i"),amount=E("strong");
+    row.append(E("span",text),bar,amount);
+    panel.append(row);
+    return {bar,amount};
+  });
+  function render(){
+    const [hits,db,redis]=controls.map(({input,amount,unit})=>{
+      const value=Number(input.value);
+      amount.textContent=fmt(value)+unit;
+      return value;
+    });
+    const miss=db+2*redis;
+    const mean=(hits*redis+(100-hits)*miss)/100;
+    [db,mean].forEach((value,i)=>{
+      bars[i].amount.textContent=fmt(value)+" мс";
+      bars[i].bar.style.width=(100*value/Math.max(db,mean))+"%";
+    });
+    const diff=db-mean;
+    // mean = redis + (1 - hitRate) * (db + redis). Solve mean < db.
+    const threshold=200*redis/(db+redis);
+    result.textContent="Попадание занимает "+fmt(redis)+" мс, промах — "+fmt(miss)+" мс. Среднее за 100 запросов равно ("+hits+" × "+fmt(redis)+" + "+(100-hits)+" × "+fmt(miss)+") / 100 = "+fmt(mean)+" мс. "+
+      (Math.abs(diff)<1e-8?"Время одинаковое.":(diff>0?"С кешем быстрее на ":"С кешем медленнее на ")+fmt(Math.abs(diff))+" мс.")+
+      (threshold>=100?" Даже попадание занимает не меньше времени, чем прямое чтение.":" Для выигрыша нужно минимум "+(Math.floor(threshold+1e-9)+1)+" попаданий из 100.");
+  }
+  panel.append(result);
+  render();
+  return panel;
+}

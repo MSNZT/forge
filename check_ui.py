@@ -241,7 +241,15 @@ window.addEventListener("load", async () => {
         flow.querySelector("input").click();
         expect(flow.querySelector("output").textContent!==result,"Модель TCP");
       }
-      const expectedTables = {11:3,89:2,90:3,102:3,103:4,105:2,106:2,107:3,108:3,109:3,110:3,111:2};
+      if (m.id==="98") {
+        const panel=$("#read .cacheCost"), hits=panel.querySelector("input");
+        for (const [value,word] of [[0,"медленнее"],[100,"быстрее"]]) {
+          hits.value=value;
+          hits.dispatchEvent(new Event("input"));
+          expect(panel.querySelector("output").textContent.includes(word),"Стоимость кеша "+value);
+        }
+      }
+      const expectedTables = {21:2,22:1,52:1,94:1,98:2,99:1,134:1,135:1,136:1,137:1,138:1,139:1,140:2,11:3,89:2,90:3,102:3,103:4,105:2,106:2,107:3,108:3,109:3,110:3,111:2};
       if (expectedTables[m.id]) {
         const tables=document.querySelectorAll("#read .dataExample table");
         expect(tables.length===expectedTables[m.id],"Таблицы урока "+m.id);
