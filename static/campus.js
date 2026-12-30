@@ -396,7 +396,7 @@ function lessonBody(root, m) {
       if(terms[i])root.append(terms[i]);
       const exampleAt = m.exampleAfter || {
         21:5, 22:5, 52:4, 102:4, 103:3, 10:2, 12:2, 13:2, 14:2, 15:2, 16:2, 18:3, 19:3, 23:2, 24:2, 25:3, 26:2, 27:2, 28:4,
-        29:2, 33:7, 36:2, 55:2, 56:2,
+        29:2, 33:7, 35:8, 36:8, 37:3, 83:8, 84:3, 69:7, 55:2, 56:2,
         57:2, 58:3, 59:2, 63:3, 65:4, 66:2, 67:2, 68:2, 71:3, 72:2, 74:2, 77:3, 78:7, 79:5, 88:6, 34:4, 81:2, 82:2,
         85:4, 86:2, 87:2, 93:3, 95:3, 96:3, 97:2, 98:8, 99:2, 104:5
       }[m.id] || 1;
@@ -408,7 +408,7 @@ function lessonBody(root, m) {
       if(m.id==="102" && i===2) root.append(queryDemo());
       if(m.id==="103" && i===4) root.append(joinDemo());
       if(m.id==="32" && i===1) root.append(routeExperiment());
-      const experimentAt = {"04":1,10:3,38:2,73:1,98:12,101:3,"08":3,12:3,13:2,15:3,36:2,37:1,39:3,54:2,55:2,66:4,80:2,59:4,72:3}[m.id] || 1;
+      const experimentAt = {"04":1,10:3,38:2,73:1,98:12,101:3,"08":3,12:3,13:2,15:3,36:8,37:8,39:3,54:2,55:2,66:4,80:2,59:4,72:3}[m.id] || 1;
       if(serviceModels[m.id] && i+1===Math.min(experimentAt,parts.length)) root.append(lessonExperiment(m));
       const model=goExamples[m.id];
       if(model?.after===i+1)root.append(goExamplePanel(model));
