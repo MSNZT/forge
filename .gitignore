@@ -7,3 +7,4 @@ __pycache__/
 .env
 Course.html
 Atlas.html
+.forge-check.json

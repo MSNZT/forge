@@ -80,7 +80,7 @@ async def finish_lab(lab):
         raise
 
 
-async def main():
+async def main(*, only_ids=None):
     lab = Lab(os.getenv("FORGE_ENGINE") == "1")
     errors = {}
     requested = {
@@ -127,11 +127,14 @@ async def main():
         raise SystemExit("Нарушена конфигурация smoke")
     selected = [
         (uid, t) for uid, t in tasks.items()
-        if (not smoke or uid in chosen)
+        if (only_ids is None or uid in only_ids)
+        and (not smoke or uid in chosen)
         and (not requested or uid.partition("-")[0] in requested)
         and (not t["engine"] or lab.allow_engine)
         and (not t.get("kind") or lab.allow_kind)
     ]
+    if only_ids is not None and {uid for uid, _ in selected} != only_ids:
+        raise SystemExit("Не все выбранные задания доступны.")
     count = len(selected)
     if not count:
         raise SystemExit("Нет заданий для проверки.")
