@@ -34,13 +34,16 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
         from school import school
         by_id = {m["id"]: m for m in modules}
         for track in school(modules)["tracks"]:
-            reviewed = {"go", "reliability", "linux", "git", "containers", "model", "data"}
+            reviewed = {"go", "reliability", "linux", "git", "containers", "model", "data", "algo"}
             if track["key"] not in reviewed:
                 continue
             for key in track["ids"]:
                 lesson = by_id[key]
                 with self.subTest(lesson=key):
-                    if "chapters" in lesson:
+                    if "algorithmSections" in lesson:
+                        parts = lesson["algorithmSections"]
+                        self.assertTrue(all(title and body for title, body in parts))
+                    elif "chapters" in lesson:
                         parts = lesson["chapters"]
                         self.assertTrue(all(c["title"] and c["blocks"] for c in parts))
                     elif "readingSections" in lesson:
@@ -50,6 +53,9 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
                         parts = lesson["theory"].split("\n\n")
                         self.assertEqual(len(lesson["headings"]), len(parts))
                         self.assertTrue(all(x.strip() for x in lesson["headings"]))
+                    if track["key"] == "algo":
+                        self.assertIn(lesson["traceAfter"], range(1,len(parts)+1))
+                        self.assertIn(lesson["exampleAfter"], range(1,len(parts)+1))
                     for *_, position in lesson.get("guide", []):
                         self.assertIn(position, range(len(parts) + 1))
 

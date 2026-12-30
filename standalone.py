@@ -47,18 +47,29 @@ const reveal=(label,...nodes)=>{const b=make('button',label);b.onclick=()=>b.rep
 const nav=make('select','');nav.setAttribute('aria-label','Раздел курса');
 courseData.forEach((m,i)=>nav.add(new Option((i+1)+' / '+courseData.length+' · '+m.title,i)));
 const chapter=make('div','');
-book.append(make('small','GO  /  '+courseData.length+' ГЛАВ  /  '+taskCount+' ЗАДАЧ'),make('h2','От идеи к коду'),make('p','Прочитай разбор, сделай прогноз и проверь его в анимации. Напиши решение на Go и проверь крайние случаи. Для запуска тестов нужен полный проект Forge. Отметки в этом файле служат только для самопроверки.'),nav,chapter);
+book.append(make('small','GO  /  '+courseData.length+' ГЛАВ  /  '+taskCount+' ЗАДАЧ'),make('h2','От идеи к коду'),make('p','Прочитай разбор и проследи изменения данных по шагам на схеме. Напиши решение на Go и проверь крайние случаи. Для запуска тестов нужен полный проект Forge. Отметки в этом файле служат только для самопроверки.'),nav,chapter);
 function showChapter(i){
  const m=courseData[i];nav.value=i;chapter.replaceChildren(make('h2',m.title),make('strong',m.summary));
  if(m.opening)chapter.append(lessonOpening(m.opening));
- for(const [title,body,sample,walk] of m.guide||[])chapter.append(detail(title,body),make('pre',sample),make('p',walk));
- algorithmLab(chapter,m.id);
+ const explain=position=>{
+   if(m.exampleAfter===position)chapter.append(make('pre',m.example.code),make('p',m.example.why));
+   if(m.traceAfter===position){
+     algorithmLab(chapter,m.id);
+     if(m.algorithmReason)chapter.append(detail(...m.algorithmReason));
+   }
+   for(const [title,body,sample,walk,after] of m.guide||[]){
+     if(position!==after)continue;
+     chapter.append(detail(title,body));
+     if(sample)chapter.append(make('pre',sample));
+     if(walk)chapter.append(make('p',walk));
+   }
+ };
+ explain(0);
+ const parts=m.algorithmSections||m.theory.split('\\n\\n').map((body,index)=>[m.headings[index],body]);
+ parts.forEach(([heading,body],index)=>{chapter.append(detail(heading,body));explain(index+1)});
+ if(m.application)chapter.append(detail(...m.application));
  if(m.reasonCheck)chapter.append(make('p',m.reasonCheck.question),reveal('Сверить объяснение',make('p',m.reasonCheck.answer)));
- if(m.algorithmReason)chapter.append(detail(...m.algorithmReason));
- if(m.algorithmSections)for(const part of m.algorithmSections)chapter.append(detail(...part));
- else
- for(let s of m.theory.split('\\n\\n'))chapter.append(make('p',s))
- chapter.append(make('pre',m.example.code),make('p',m.example.why),reveal(m.example.question,make('p',m.example.answer)));
+ chapter.append(reveal(m.example.question,make('p',m.example.answer)));
  chapter.append(prediction(m.intro));
  chapter.append(detail(m.caseStudy.title,m.caseStudy.prompt),reveal("Сверить рассуждение",make("p",m.caseStudy.explanation)));
  const offset=courseData.slice(0,i).reduce((n,c)=>n+c.items.length,0);

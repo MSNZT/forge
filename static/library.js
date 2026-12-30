@@ -13,7 +13,7 @@ const lessonText = (() => {
       m.headings,m.guide?.map(g=>g.slice(0,4)),
       m.chapters?.map(c=>[c.title,c.blocks]) || m.readingSections ||
         m.algorithmSections || m.theory.split("\n\n"),
-      m.algorithmReason,m.reasonCheck?.question,m.example.code,m.example.why,
+      m.algorithmReason,m.application,m.reasonCheck?.question,m.example.code,m.example.why,
       m.caseStudy?.title,m.caseStudy?.prompt,coach?.title,coach?.intro,coach?.code,coach?.why
     ];
     const rows=fields.flat(Infinity).filter(s=>typeof s==="string" && s.trim())

@@ -15,7 +15,16 @@ modules = json.loads(Path(__file__).with_name("compiled.json").read_text())
 modules.extend(chapters)
 modules.extend(internals)
 modules.extend(advanced)
+# One-based section numbers for the live lesson and the offline reader.
+algorithm_positions = {
+    # lesson: (interactive trace, worked example)
+    42:(4,4), 43:(3,3), 44:(4,1), 45:(4,2), 46:(4,6),
+    47:(2,2), 48:(3,2), 49:(2,3), 50:(2,1), 51:(3,3),
+    130:(3,2), 131:(3,2), 132:(2,2), 133:(3,3),
+}
 for lesson in modules:
+    if int(lesson["id"]) in algorithm_positions:
+        lesson["traceAfter"], lesson["exampleAfter"] = algorithm_positions[int(lesson["id"])]
     if int(lesson["id"]) in reasoning:
         lesson["algorithmReason"] = reasoning[int(lesson["id"])]
 tasks = {}

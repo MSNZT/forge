@@ -257,7 +257,7 @@ def apply(modules, tasks):
             m = by[i]
             if i in notes:
                 name, why, q = notes[i]
-                m["theory"] += "\n\n" + name + ". " + why
+                m["application"] = (name, why)
                 m["reasonCheck"] = dict(question=q, answer=answers[i])
             m.update(route=title, routeGoal=goal)
             m.setdefault("requires", [k.zfill(2) for k in requirements[i - 1].split()])

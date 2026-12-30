@@ -66,6 +66,39 @@ const algorithmLab = (() => {
       label(s,180,109,note,"minor");
     }};
   }
+  // Keep the input and the derived state on screen together. Copy at capture
+  // time so a later mutation never changes a previous frame.
+  function pairedRows(topName,top,bottomName,bottom,topFocus=[],bottomFocus=[],caption=""){
+    const rows=[[topName,top.slice(),topFocus.slice()],[bottomName,bottom.slice(),bottomFocus.slice()]];
+    return {height:166,draw(s){
+      rows.forEach(([name,values,focus],k)=>{
+        const y=k*72,step=344/values.length;
+        label(s,180,y+14,name,"minor");
+        values.forEach((v,i)=>{
+          const x=8+step*(i+.5);
+          const box=node(s,"g",{class:focus.includes(i)?"current":v==="·"?"idle":"known"});
+          node(box,"rect",{x:x-step/2+2,y:y+22,width:step-4,height:28,rx:5});
+          label(box,x,y+41,v,"value");
+          label(s,x,y+64,i,"minor");
+        });
+      });
+      label(s,180,159,caption,"accent");
+    }};
+  }
+  function searchFrame(a,l,r,mid){
+    const done=l===r;
+    const scene=cells(a,range(l,r),done?[l]:[mid],{},
+      done?"Граница · "+l:"Непроверенные индексы · ["+l+", "+r+")");
+    return {height:scene.height,draw(s){
+      scene.draw(s);
+      // l and r are gaps between elements, including the gap at len(a).
+      for(const i of new Set([l,r])){
+        const x=8+344*i/a.length;
+        line(s,x,25,x,70,"cursor");
+        label(s,Math.max(22,Math.min(338,x)),85,done?"L = R":i===l?"L":"R","minor");
+      }
+    }};
+  }
   function graph(points,edges,seen,now,values,weighted=false){
     return {height:175,draw(s){
       for(const [a,b,w] of edges){
@@ -106,13 +139,13 @@ const algorithmLab = (() => {
   const experiments={
     42:["Сумма продаж за период",["Дни 2–4","Только первый день"],["Слагаемое","Накоплено","Период"],(alt,add)=>{
       const a=[4,2,7,3,5],l=alt?0:1,r=alt?1:4,p=[0];
-      add("—",0,"—","Перед первым днём продаж ещё нет. Поэтому в начале таблицы стоит ноль.",cells([0,"·","·","·","·","·"],[],[0],{},"Суммы до границы"));
+      add("—",0,"—","Перед первым днём продаж ещё нет. Поэтому в начале таблицы стоит ноль.",pairedRows("Продажи · a",a,"Сумма первых i значений · p",[0,"·","·","·","·","·"],[],[0],"p[0] = 0"));
       a.forEach((v,i)=>{
         p.push(p[i]+v);
         add(v,p[i+1],"—",`День ${i+1} добавил ${v}. До границы ${i+1} накоплено ${p[i]} + ${v} = ${p[i+1]}.`,
-          cells([...p,...Array(5-i-1).fill("·")],range(0,i+1),[i+1],{},"Суммы до границы"));
+          pairedRows("Продажи · a",a,"Сумма первых i значений · p",[...p,...Array(4-i).fill("·")],[i],[i+1],"p["+(i+1)+"] = p["+i+"] + a["+i+"]"));
       });
-      add("—",p[r],p[r]-p[l],`Из суммы первых ${r} дней вычитаем сумму первых ${l}. Получаем ${p[r]} − ${p[l]} = ${p[r]-p[l]}.`,cells(p,range(l+1,r),[l,r],{[l]:"L",[r]:"R"},"Два обращения к таблице"));
+      add("—",p[r],p[r]-p[l],`Из суммы первых ${r} дней вычитаем сумму первых ${l}. Получаем ${p[r]} − ${p[l]} = ${p[r]-p[l]}.`,pairedRows("Продажи · a",a,"Сумма первых i значений · p",p,range(l,r),[l,r],"p["+r+"] − p["+l+"] = "+(p[r]-p[l])));
     }],
     43:["Два платежа на сумму 10",["Есть два платежа по 5","Только одна пятёрка"],["Сумма","Ищем","Индексы"],(alt,add)=>{
       const a=alt?[5,2,6,1]:[5,2,6,5],seen=new Map();
@@ -126,7 +159,7 @@ const algorithmLab = (() => {
       }
       add("—","—","нет пары","Все платежи проверены. Единственную пятёрку нельзя использовать дважды.",cells(a,range(0,a.length)));
     }],
-    44:["Самый короткий пакет",["Нужно хотя бы 8","Нужно хотя бы 14"],["Границы","Сумма","Мин. длина"],(alt,add)=>{
+    44:["Минимальная длина окна с суммой от порога",["Нужно хотя бы 8","Нужно хотя бы 14"],["Границы","Сумма","Мин. длина"],(alt,add)=>{
       const a=[2,3,1,6,2],goal=alt?14:8;
       let l=0,sum=0,best=Infinity;
       for(let r=0;r<a.length;r++){
@@ -143,19 +176,23 @@ const algorithmLab = (() => {
       }
     }],
     45:["Следующее большее значение",["Резкий рост","Равные значения"],["Индекс","Стек индексов","Ответ"],(alt,add)=>{
-      const a=alt?[3,3,3,4]:[5,2,1,4,6],stack=[];
+      const a=alt?[3,3,3,4]:[5,2,1,4,6],stack=[],answers=Array(a.length).fill("·");
+      const state=(focus,changed)=>pairedRows("Исходные числа",a,"Индекс следующего большего",answers,focus,changed,
+        "Стек индексов · "+(stack.join(" → ")||"пусто"));
       for(const [i,v] of a.entries()){
         while(stack.length && a[stack.at(-1)]<v){
           const k=stack.pop();
+          answers[k]=i;
           add(i,stack.join(" ")||"—",k+" → "+i,`Для ${a[k]} первое строго большее значение равно ${v}. Убираем индекс ${k}. Проверим новую вершину.`,
-            cells(a,stack.slice(),[k,i],{[k]:"было",[i]:"рост"},"Справа вершина стека индексов"));
+            state([k,i],[k]));
         }
         stack.push(i);
-        add(i,stack.join(" "),"—",`Запоминаем индекс ${i}. Для него ещё не встретилось ничего строго больше.`,cells(a,stack.slice(),[i],{},"Подсвечены ожидающие индексы"));
+        add(i,stack.join(" "),"—",`Индекс ${i} остаётся в стеке, пока не встретится строго большее число.`,state([i],[]));
       }
-      add("—",stack.join(" "),"нет", "Для оставшихся индексов справа нет большего значения.",cells(a,stack.slice()));
+      for(const k of stack)answers[k]=-1;
+      add("—",stack.join(" "),"-1","Для оставшихся индексов справа нет большего значения. Записываем −1.",state([],stack));
     }],
-    46:["Кого вытеснит кеш LRU",["Повторно читаем A","Повторно читаем B"],["Запрос","Результат","Вытеснен"],(alt,add)=>{
+    46:["Порядок обращений в LRU",["Повторно читаем A","Повторно читаем B"],["Запрос","Результат","Вытеснен"],(alt,add)=>{
       const cache=[];
       for(const key of ["A","B",alt?"B":"A","C"]){
         const i=cache.indexOf(key);
@@ -174,11 +211,11 @@ const algorithmLab = (() => {
         const mid=l+Math.floor((r-l)/2);
         add(l,r,mid,a[mid]<x?`${a[mid]} меньше ${x}. Весь отрезок до середины включительно можно пропустить.`:
           `${a[mid]} подходит, но левее может быть ещё один ответ. Оставим индекс ${mid} правой границей.`,
-          cells(a,range(l,r),[mid],{[mid]:"mid"},`Поиск в [${l}, ${r})`));
+          searchFrame(a,l,r,mid));
         if(a[mid]<x)l=mid+1;else r=mid;
       }
       add(l,r,"—",l===a.length?"Получили длину массива. Подходящей версии нет, обращаться по этому индексу нельзя.":`Границы сошлись на индексе ${l}. Слева все версии меньше ${x}.`,
-        cells(a,[],[l],{},`Индекс вставки · ${l}`));
+        searchFrame(a,l,r,null));
     }],
     48:["Путь в дереве поиска",["Найти 6","Найти 5"],["Ключ","Ищем","Действие"],(alt,add)=>{
       const keys=[8,4,12,2,6,10,14],x=alt?5:6,visited=[];
@@ -203,16 +240,21 @@ const algorithmLab = (() => {
       add("—",x,"нет","Нужного потомка нет. В другой ветви такого ключа быть не может.",tree(-1));
     }],
     49:["Очередь обхода в ширину",["Связный граф","Изолировать E"],["Вершина","Очередь","До E"],(alt,add)=>breadth(alt?[[0,1],[0,2],[1,3],[2,3]]:links,[0],add)],
-    50:["Когда короткий путь дорог",["Прямая дорога стоит 9","Прямая дорога стоит 2"],["Закрепили","Цена","До E"],(alt,add)=>{
+    50:["Минимальная стоимость пути до E",["Прямая дорога стоит 9","Прямая дорога стоит 2"],["Закрепили","Цена","До E"],(alt,add)=>{
       const edges=[[0,1,1],[1,3,2],[3,4,1],[0,2,5],[2,4,2],[0,4,alt?2:9]];
-      const d=[0,Infinity,Infinity,Infinity,Infinity],done=[];
+      const adjacent=Array.from({length:5},()=>[]);
+      for(const [a,b,w] of edges){adjacent[a].push([b,w]);adjacent[b].push([a,w])}
+      const d=[0,Infinity,Infinity,Infinity,Infinity],done=[],fixed=d.map(()=>false);
       for(let k=0;k<5;k++){
-        const v=range(0,5).filter(i=>!done.includes(i)).sort((a,b)=>d[a]-d[b])[0];
+        let v=-1;
+        for(let i=0;i<d.length;i++){
+          if(!fixed[i] && (v<0 || d[i]<d[v])) v=i;
+        }
+        if(v<0 || !Number.isFinite(d[v])) break;
+        fixed[v]=true;
         done.push(v);
         const better=[];
-        for(const [a,b,w] of edges){
-          if(a!==v&&b!==v)continue;
-          const u=a===v?b:a;
+        for(const [u,w] of adjacent[v]){
           if(d[v]+w<d[u]){
             d[u]=d[v]+w;
             better.push(`${names([u])} = ${d[v]} + ${w}`);
@@ -224,7 +266,7 @@ const algorithmLab = (() => {
         if(v===4)break;
       }
     }],
-    51:["Размен без жадной ошибки",["Монеты 1, 3, 4","Только 3 и 4"],["Сумма","До добавления","Минимум"],(alt,add)=>{
+    51:["Минимальное число монет для суммы 6",["Монеты 1, 3, 4","Только 3 и 4"],["Сумма","До добавления","Минимум"],(alt,add)=>{
       const coins=alt?[3,4]:[1,3,4],dp=[0];
       for(let i=1;i<=6;i++){
         const prev=coins.filter(v=>v<=i).map(v=>i-v);
@@ -247,48 +289,57 @@ const algorithmLab = (() => {
       }
     }],
     131:["Сумма из блоков Фенвика",["Первые 7 дней","Первые 8 дней"],["Граница","Блок","Сумма"],(alt,add)=>{
-      const a=[3,1,2,4,1,2,5,3],used=[];
+      const a=[3,1,2,4,1,2,5,3];
+      const bit=Array(a.length+1).fill(0);
+      a.forEach((value,k)=>{
+        for(let i=k+1;i<bit.length;i+=(i&-i))bit[i]+=value;
+      });
       let sum=0;
-      add(alt?8:7,"—",0,"На схеме показаны исходные дни. В дереве их суммы уже собраны в блоки. Начинаем с правой границы.",cells(a,[],[],{},"Исходные значения"));
+      add(alt?8:7,"—",0,"На схеме показаны исходные дни. В дереве их суммы уже собраны в блоки. Начинаем с правой границы.",pairedRows("Дни · a",a,"Суммы блоков · bit",["·",...bit.slice(1)],[],[],"Ячейка 0 служебная"));
       for(let r=alt?8:7;r>0;){
-        const size=r&-r,l=r-size,v=a.slice(l,r).reduce((a,b)=>a+b,0);
+        const size=r&-r,l=r-size,v=bit[r];
         sum+=v;
         add(r,size,sum,"Ячейка bit["+r+"] хранит сумму "+v+" на участке ["+l+", "+r+"). "+(l?"Следующая граница — "+l+".":"Дошли до нуля."),
-          cells(a,used.slice(),range(l,r),{},"Индексы исходных данных с нуля"));
-        used.push(...range(l,r));r=l;
+          pairedRows("Дни · a",a,"Суммы блоков · bit",["·",...bit.slice(1)],range(l,r),[r],"bit["+r+"] = "+v+" · диапазон ["+l+", "+r+")"));
+        r=l;
       }
     }],
     132:["Ближайшая точка выдачи",["Источники A и E","Только источник A"],["Сейчас","Очередь","До E"],(alt,add)=>breadth(links,alt?[0]:[0,4],add)],
-    133:["Какая бронь выгоднее",["Длинная стоит 9","Длинная стоит 15"],["Бронь","Взять / пропустить","Лучший доход"],(alt,add)=>{
+    133:["Выбор совместимых броней",["Длинная стоит 9","Длинная стоит 15"],["Бронь","Взять / пропустить","Лучший доход"],(alt,add)=>{
       const slots=[[0,2,5],[2,4,6],[0,5,alt?15:9],[5,8,4]],d=[0],sets=[[]];
       slots.forEach(([a,b,w],i)=>{
-        let p=i;
-        while(p>0&&slots[p-1][1]>a)p--;
+        let p=0,right=i;
+        while(p<right){
+          const mid=p+Math.floor((right-p)/2);
+          if(slots[mid][1]<=a)p=mid+1;
+          else right=mid;
+        }
         const take=d[p]+w;
         d.push(Math.max(take,d[i]));
         sets.push(take>d[i]?[...sets[p],i]:sets[i]);
-        add(names([i]),take+" / "+d[i],d[i+1],`За ${names([i])} заплатят ${w}. До начала можно заработать ${d[p]}. Лучший набор среди первых ${i+1} предложений — ${names(sets[i+1])}.`,timeline(slots,b,sets[i+1]));
+        add(names([i]),take+" / "+d[i],d[i+1],`За ${names([i])} заплатят ${w}. Длина совместимого префикса равна ${p}, d[${p}] = ${d[p]}. Лучший набор среди первых ${i+1} предложений — ${names(sets[i+1])}.`,timeline(slots,b,sets[i+1]));
       });
     }]
   };
   const links=[[0,1],[0,2],[1,3],[2,3],[3,4]];
   function breadth(edges,sources,add){
     const q=sources.slice(),dist=Array(5).fill(null),seen=[];
+    let head=0;
+    const adjacent=dist.map(()=>[]);
+    for(const [a,b] of edges){adjacent[a].push(b);adjacent[b].push(a)}
     sources.forEach(v=>dist[v]=0);
-    const step=(v,msg)=>add(v<0?"—":names([v]),names(q),dist[4]??"∞",msg,
+    const step=(v,msg)=>add(v<0?"—":names([v]),names(q.slice(head)),dist[4]??"∞",msg,
       graph([[26,79],[115,23],[115,135],[216,79],[324,79]],edges,seen.slice(),v,dist.map(n=>n??"∞")));
     step(-1,sources.length>1?"Помещаем оба склада в очередь. Числа под вершинами покажут расстояния до ближайшего склада.":"Начинаем с A. До неё самой ноль шагов. Остальным расстояние пока не назначено.");
-    while(q.length){
-      const v=q.shift(),fresh=[];
+    while(head<q.length){
+      const v=q[head++],fresh=[];
       seen.push(v);
-      for(const [a,b] of edges){
-        if(a!==v&&b!==v)continue;
-        const u=v===a?b:a;
+      for(const u of adjacent[v]){
         if(dist[u]!==null)continue;
         dist[u]=dist[v]+1;q.push(u);fresh.push(u);
       }
       step(v,fresh.length?`Добавляем ${names(fresh)} на расстоянии ${dist[v]+1}. Отмечаем их сразу при постановке в очередь.`:
-        q.length?"У всех соседей уже есть расстояние. Повторно их не ставим.":"Очередь пуста. Знак ∞ остаётся только у недостижимых вершин.");
+        head<q.length?"У всех соседей уже есть расстояние. Повторно их не ставим.":"Очередь пуста. Знак ∞ остаётся только у недостижимых вершин.");
     }
   }
   return function mount(root,id){

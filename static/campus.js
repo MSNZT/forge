@@ -341,6 +341,10 @@ function lessonBody(root, m) {
   if (m.opening) root.append(lessonOpening(m.opening));
 
   const explain = position => {
+    if(m.traceAfter===position){
+      algorithmLab(root,m.id);
+      if(m.algorithmReason) root.append(section(m.algorithmReason[0],E("p",m.algorithmReason[1])));
+    }
     dataExample(root,m.id,position);
     for(const [title,body,sample,walk,after] of m.guide||[]){
       if(position!==after)continue;
@@ -350,8 +354,6 @@ function lessonBody(root, m) {
     }
   };
   explain(0);
-  algorithmLab(root,m.id);
-  if(m.algorithmReason) root.append(section(m.algorithmReason[0],E("p",m.algorithmReason[1])));
   if(m.id === "81") root.append(hostDiagram());
   if(["85","86"].includes(m.id)) root.append(loadExperiment(m.id));
   if(m.id==="91") root.append(metricDemo());
@@ -364,7 +366,7 @@ function lessonBody(root, m) {
   if (m.algorithmSections) {
     m.algorithmSections.forEach(([heading,body],index)=>{
       root.append(E("h2",heading),E("p",body));
-      if(index===1) root.append(...example);
+      if(index+1===m.exampleAfter) root.append(...example);
       explain(index+1);
     });
   } else if (m.readingSections) {
@@ -392,9 +394,9 @@ function lessonBody(root, m) {
       if(heading) root.append(E("h2",heading,"lessonSection"));
       root.append(E("p",parts[i]));
       if(terms[i])root.append(terms[i]);
-      const exampleAt = {
+      const exampleAt = m.exampleAfter || {
         21:5, 22:5, 52:4, 102:4, 103:3, 10:2, 12:2, 13:2, 14:2, 15:2, 16:2, 18:3, 19:3, 23:2, 24:2, 25:3, 26:2, 27:2, 28:4,
-        29:2, 33:7, 36:2, 42:3, 46:5, 55:2, 56:2,
+        29:2, 33:7, 36:2, 55:2, 56:2,
         57:2, 58:3, 59:2, 63:3, 65:4, 66:2, 67:2, 68:2, 71:3, 72:2, 74:2, 77:2, 79:3, 81:2, 82:2,
         85:4, 86:2, 87:2, 93:3, 95:3, 96:3, 97:2, 98:8, 99:2, 104:5
       }[m.id] || 1;
@@ -414,6 +416,7 @@ function lessonBody(root, m) {
     root.append(...terms.slice(parts.length));
   }
 
+  if(m.application) root.append(section(m.application[0],E("p",m.application[1])));
   root.append(intro,reasoning);
   if(m.reasonCheck){
     const c=m.reasonCheck;

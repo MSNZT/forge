@@ -172,7 +172,13 @@ window.addEventListener("load", async () => {
               !svg.innerHTML.includes("NaN") && panel.querySelector("output").textContent.length>10,
               "Кадр "+m.id+" / "+index);
           }
-          const results={42:["12","4"],44:["2","5"],46:["B","A"],49:["3","∞"],
+          if(m.id==="47"){
+            const boundary=variant?"7":"2";
+            expect([...panel.querySelectorAll(".traceCells b")].slice(0,2).every(el=>el.textContent===boundary),
+              "Границы бинарного поиска "+variant);
+          }
+          const results={42:["12","4"],43:["0 и 3","нет пары"],44:["2","5"],45:["-1","-1"],
+            46:["B","A"],48:["найден","нет"],49:["3","∞"],
             50:["4","2"],51:["2","2"],130:["2","3"],131:["18","21"],132:["0","3"],133:["15","19"],
             134:["1 строка","0 строк"],135:["5","5"],136:["6","6"],137:["—","—"],
             138:["Чек","—"],139:["80","40"],140:["1, 2","1, 3"]};
