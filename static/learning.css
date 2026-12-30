@@ -128,3 +128,6 @@
 .costRow + .costRow i { background:#167968 }
 .costRow strong { text-align:right }
 .cacheCost output { display:block; line-height:1.6; margin-top:16px }
+#read .rankOrder {display:flex;align-items:center;flex-wrap:wrap;gap:8px;grid-column:1/-1;font-weight:600}
+#read .rankOrder select {padding:9px 12px;max-width:100%;font:inherit;color:#332474;background:white;border:1px solid #c3bce9;border-radius:8px}
+#read .rankOrder select:focus-visible {outline:3px solid #604bc7;outline-offset:3px}

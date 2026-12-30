@@ -351,6 +351,7 @@ function lessonBody(root, m) {
       if(m.algorithmReason) root.append(section(m.algorithmReason[0],E("p",m.algorithmReason[1])));
     }
     dataExample(root,m.id,position);
+    if(m.id==="21" && position===7) rankingDemo(root);
     for(const [title,body,sample,walk,after] of m.guide||[]){
       if(position!==after)continue;
       root.append(E("h3",title,"exampleCaption"),E("p",body));
