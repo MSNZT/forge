@@ -1,5 +1,6 @@
 """Definitions shared by the backend labs. Only the container executes shell text."""
 
+import hashlib
 import textwrap
 
 modules = []
@@ -199,9 +200,11 @@ def chapter(number, title, summary, start, prediction, worked, sections, recall,
            "\n\n".join(text for _, text in sections), worked, *recall, env=env, setup=setup)
     title, story, example, walk = start
     prompt, answer, alternative, why = prediction
+    position = hashlib.sha256(prompt.encode()).digest()[0] % 2
     modules[-1].update(
         intro=dict(title=title, story=story, example=example, walk=walk,
-                   prompt=prompt, options=[answer, alternative], correct=0, why=why),
+                   prompt=prompt, options=[alternative, answer] if position else [answer, alternative],
+                   correct=position, why=why),
         caseStudy=dict(title=case[0], prompt=case[1], explanation=case[2]),
         readingSections=sections, extra_schema="",
     )

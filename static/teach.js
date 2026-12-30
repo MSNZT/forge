@@ -95,8 +95,8 @@ function codeWindow(pre, payload, commands) {
 
 // Tokenize text nodes only. Never interpret lesson contents as HTML.
 function colorExamples(root, m) {
-  const commands = /^(?:nginx|pwd|cd|ls|stat|ln|umask|exec|gzip|truncate|sha256sum|du|df|timeout|mktemp|tr|cut|cat|echo|printf|mkdir|touch|cp|mv|rm|diff|git|curl|docker|kubectl|go|psql|pg_dump|pg_restore|createdb|sqlite3|redis-cli|chmod|chown|ps|tar|find|grep|awk|sed|sort|uniq|sleep|kill|wait|nano|whoami|head|tail|readlink|set|export|bash|sh|id|wc|jq|true|false|test|ss|ip|env|python3?|pip|make|k6)$/;
-  const operator = />>=|<<=|&\^=|\.\.\.|>=|<=|!=|==|:=|\+=|-=|\*=|\/=|%=|\+\+|--|<-|=>|>>|<<|&&|\|\||&\^|[>|<=!;+*%&]/;
+  const commands = /^(?:cmp|flock|rmdir|trap|read|exit|nginx|pwd|cd|ls|stat|ln|umask|exec|gzip|truncate|sha256sum|du|df|timeout|mktemp|tr|cut|cat|echo|printf|mkdir|touch|cp|mv|rm|diff|git|curl|docker|kubectl|go|psql|pg_dump|pg_restore|createdb|sqlite3|redis-cli|chmod|chown|ps|tar|find|grep|awk|sed|sort|uniq|sleep|kill|wait|nano|whoami|head|tail|readlink|set|export|bash|sh|id|wc|jq|true|false|test|ss|ip|env|python3?|pip|make|k6)$/;
+  const operator = /\d+>&\d+|\d+>>?(?![=>])|>>=|<<=|&\^=|\.\.\.|>=|<=|!=|==|:=|\+=|-=|\*=|\/=|%=|\+\+|--|<-|=>|>>|<<|&&|\|\||&\^|[>|<=!;+*%&]/;
   const tokens = new RegExp([
     /\.\/(?:release|inspect|incident|run)\b|"[^"\n]*"|'[^'\n]*'|https?:\/\/[^\s;]+|\/\/.*|\$[?!\w]+|--?\w[\w-]*/.source,
     operator.source, /[\w.]+|\s+|./.source
@@ -105,7 +105,7 @@ function colorExamples(root, m) {
     for(const word of line.match(tokens) || []) {
       const cls = (commands.test(word) || word.startsWith("./")) ? "command" :
         /^['"]/.test(word) ? "literal" : /^--?\w/.test(word) ? "flag" :
-        (word.startsWith("$") || (!/^[\w.]/.test(word) && operator.test(word))) ? "operator" :
+        (word.startsWith("$") || (!/^[a-zA-Z_.]/.test(word) && operator.test(word) && !word.startsWith("//"))) ? "operator" :
         /^(rate|increase|histogram_quantile|thresholds|readinessProbe|httpGet|periodSeconds|failureThreshold|export|default|function|const|workdir|entrypoint|copy|cmd|run|env|services|image|command|environment|spec|selector|ports|targetPort|replicas|strategy|rollingUpdate|maxSurge|maxUnavailable|location|proxy_set_header|client_max_body_size|default_type|root|always|proxy_pass|proxy_next_upstream|proxy_next_upstream_tries|add_header|func|bool|switch|fallthrough|const|append|len|cap|copy|rpc|message|service|returns|return|package|import|var|int|string|if|else|for|range|defer|case|continue|break|chan|interface|map|nil|type|struct|select|from|where|left|right|inner|outer|join|on|and|or|in|is|asc|desc|coalesce|values|order|by|group|as|limit|with|distinct|explain|analyze|buffers|format|index|include|begin|commit|rollback|savepoint|vacuum|release|returning|update|delete|create|table|primary|key|references|update|insert|into|null|not|check|unique|having|count|avg|sum|filter|def|class|async|await|assert|except|try|finally|raise|yield|None|True|False|lambda)$/i.test(word) ? "keyword" :
         /^\d+$/.test(word) ? "number" : word.startsWith("//") ? "comment" : "";
       node.append(cls ? element("span",word,"tok-"+cls) : document.createTextNode(word));
@@ -175,8 +175,11 @@ function colorExamples(root, m) {
     /\b(?:context|errors|fmt|sync|atomic|runtime|pprof|bufio|io|strconv|time|strings|slices|json|grpc|status|http|httptest|sql|redis|ctx|rows|db|tx|srv|res|r|t|w)\.[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*(?:\([\w, .&]*\))?/.source,
     /\b(?:[a-zA-Z_]\w*\.(?:go|mod|proto|sql)|nil|any|comparable|GOMAXPROCS|WaitGroup|CompareAndSwap|ReadFull|Scan|RowsAffected|QueryContext|QueryRowContext|ExecContext|BeginTx|Close|Commit|Rollback|Scan|WriteHeader|Shutdown|ServeHTTP|GOGC|alloc_space|inuse_space|allocs\/op|int64|uint64|Timeout|DeadlineExceeded|NOT_SERVING|SERVING)\b/.source,
     /\b(?:map\[\w+\](?:\[\])?\w+|(?:len|cap|close|delete|append|copy)\([\w, .]*\))/.source,
-    /student \/lab \$|\$\{[A-Za-z_]\w*(?::[-?][^}]+)?\}|\$[?!1]|\$|\/lab(?:\/[\w-]+(?:\.\w+)*)*|\[\d*\]\w+/.source,
-    /\bgit (?:diff --cached|status --short|add|commit|diff|status|log|init|show|restore|switch|merge|rebase|fetch|push|pull|reset|revert|branch|clone)\b/.source,
+    /student \/lab \$|\$\{[A-Za-z_]\w*(?::[-?][^}]+)?\}|\$[!?#@1-9]|\$|\/lab(?:\/[\w-]+(?:\.\w+)*)*|\[\d*\]\w+/.source,
+    /\b(?:docker compose (?:config|restart|exec|up|stop|start|down|ps|logs)|docker (?:network (?:create|connect|disconnect|inspect)|volume (?:create|inspect)|inspect|exec|logs|ps|run|stop|start|build|tag|rm)|kubectl (?:rollout (?:history|status|undo)|get|describe|scale|expose))\b/.source,
+    /\b(?:mkdir|rmdir|cp|mv|rm|chmod|touch|umask|ln|find|grep|cut|sort|uniq|awk|sed|tar|gzip|sha256sum|diff|cmp|stat|du|df|ps|kill|wait|trap|flock|timeout|exec|stdin|stderr|stdout|pipefail|PIPESTATUS|HEAD|COPY|FROM|RUN|USER|WORKDIR|ENTRYPOINT|CMD|HEALTHCHECK|ENV|ClusterIP|EndpointSlice|Ready|readinessProbe|livenessProbe|maxSurge|maxUnavailable)\b/.source,
+    /\*\.\w+|(?:\/lab|\/proc|\/tmp)(?:\/[\w.-]+)+|\B\.dockerignore\b/.source,
+    /\bgit (?:cherry-pick|bisect|merge-base|reflog|rev-parse|ls-remote|stash|diff --cached|status --short|add|commit|diff|status|log|init|show|restore|switch|merge|rebase|fetch|push|pull|reset|revert|branch|clone)\b/.source,
     /\b(?:HEAD|GC|GOGC|GOMEMLIMIT|GOMAXPROCS|pprof|gRPC|JWT|HTTP|SQL|SELECT|WHERE|JOIN|GROUP BY|ORDER BY|LIMIT|NULL|FROM|INSERT|UPDATE|DELETE|BEGIN|COMMIT|ROLLBACK|EXPLAIN ANALYZE|EXPLAIN|ANALYZE|Dockerfile|Pod|Deployment|Service|ReplicaSet|git|docker|kubectl|curl|jq|readlink|mktemp|pg_restore|redis-cli|pwd|ls|cat|cd|echo|whoami|printf|go test|go vet|gofmt|return|int(?:32|64)?|func|panic|if|else if|else|true|false|bool|var|const|string|byte|rune|for|range|break|continue|switch|case|defer|chan|select|go|map|struct|interface|type|package|import|nil|error|make|append|copy|len|cap|solution\.go|where\.txt|greeting\.txt|Ctrl\+C|Tab|Enter)\b/.source,
     /(?<![\wа-яА-Я])--?[a-zA-Z][\w-]*(?=\s|$|[,.])/.source, operator.source.replace("!;",""), /(?<=\s)[\/-](?=\s)/.source
   ].join("|") + ")", "gu");
