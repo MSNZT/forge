@@ -1,4 +1,5 @@
 """Check the real frontend with a read-only fixture and an isolated browser profile."""
+import html
 import json
 import os
 import shutil
@@ -340,11 +341,6 @@ window.addEventListener("load", async () => {
       const left = $("article").getBoundingClientRect();
       const right = consoleNode.getBoundingClientRect();
       expect(left.width && right.width && left.right <= right.left && right.height > 100, "Разметка " + m.id);
-      if (m.id === "01") {
-        expect($("#read .tok-prompt")?.textContent === "$", "Приглашение");
-        expect($("#read .tok-command")?.textContent === "pwd", "Команда");
-        expect($("#read .tok-output")?.textContent === "/lab", "Вывод");
-      }
       if (["85","86"].includes(m.id)) {
         const slider = $("#read .loadDemo input");
         slider.value = slider.max;
@@ -435,14 +431,35 @@ window.addEventListener("load", async () => {
         feedback.hidden=true;
       }
       if (m.id === "01") {
-        const cmd=$("#read .primer .codeWindow");
-        expect(cmd.querySelector(".snippetBar .copyCode") && !cmd.querySelector("pre button"), "Копирование команды");
+        const checkShell = (pre, name, expected) => {
+          expect(pre?.dataset.lang === "Bash", name + " · нет блока Bash");
+          const actual = [...pre.querySelectorAll(".tok-prompt, .tok-command, .tok-output")]
+            .map(el => [el.className, el.textContent]);
+          expect(JSON.stringify(actual) === JSON.stringify(expected),
+            name + " · ожидалось " + JSON.stringify(expected) + ", получено " + JSON.stringify(actual));
+          const frame = pre.closest(".codeWindow");
+          const copy = frame?.querySelector(".snippetBar .copyCode");
+          expect(copy && !pre.querySelector("button"), name + " · кнопка копирования");
+          return copy;
+        };
+        const primerCopy = checkShell($("#read .primer pre"), "01 · самопроверка pwd", [
+          ["tok-prompt","$"], ["tok-command","pwd"], ["tok-output","/lab"], ["tok-prompt","$"]
+        ]);
+        const example = [...document.querySelectorAll("#read pre.transcript")]
+          .find(pre => pre.textContent.startsWith("$ whoami\\n"));
+        const exampleCopy = checkShell(example, "01 · пример whoami и pwd", [
+          ["tok-prompt","$"], ["tok-command","whoami"], ["tok-output","student"],
+          ["tok-prompt","$"], ["tok-command","pwd"], ["tok-output","/lab"]
+        ]);
         let copied;
         Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText: async text=>{copied=text;}}});
         try {
-          await cmd.querySelector(".copyCode").onclick();
-          expect(copied==="pwd", "В буфере только команда");
-          readable(cmd.querySelector(".copyCode"));
+          for(const [copy, expected] of [[primerCopy,"pwd"], [exampleCopy,"whoami\\npwd"]]){
+            copied = undefined;
+            await copy.onclick();
+            expect(copied===expected, "01 · буфер обмена · ожидалось "+JSON.stringify(expected)+", получено "+JSON.stringify(copied));
+            readable(copy);
+          }
         } finally { delete navigator.clipboard; }
         expect($("#start").closest("#welcome"), "Запуск Bash");
       }
@@ -494,7 +511,7 @@ window.addEventListener("load", async () => {
     await new Promise(resolve => setTimeout(resolve, 50));
     expect(!errors.length,errors.join(", "));
     finish("FORGE_UI_OK");
-  } catch(e) {finish("UI_ERROR " + e.stack)}
+  } catch(e) {finish("UI_ERROR " + location.pathname + " · " + (e.stack || String(e)))}
 });
 </script>
 """
@@ -536,6 +553,9 @@ with tempfile.TemporaryDirectory() as profile, ThreadingHTTPServer(("127.0.0.1",
     finally:
         http.shutdown()
     if proc.returncode or ">FORGE_UI_OK</body>" not in proc.stdout:
+        _, marker, failure = proc.stdout.rpartition(">UI_ERROR ")
+        if marker and not proc.returncode:
+            raise SystemExit("Ошибка интерфейса · " + html.unescape(failure.partition("</body>")[0]))
         raise SystemExit(f"Ошибка интерфейса (Chrome {proc.returncode}).\n"
                          + proc.stdout[-900:] + "\n" + proc.stderr[-2500:])
     print("Интерфейс проверен. Уроков:",len(modules))
