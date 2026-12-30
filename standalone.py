@@ -50,6 +50,7 @@ const chapter=make('div','');
 book.append(make('small','GO  /  '+courseData.length+' ГЛАВ  /  '+taskCount+' ЗАДАЧ'),make('h2','От идеи к коду'),make('p','Прочитай разбор, сделай прогноз и проверь его в анимации. Напиши решение на Go и проверь крайние случаи. Для запуска тестов нужен полный проект Forge. Отметки в этом файле служат только для самопроверки.'),nav,chapter);
 function showChapter(i){
  const m=courseData[i];nav.value=i;chapter.replaceChildren(make('h2',m.title),make('strong',m.summary));
+ if(m.opening)chapter.append(lessonOpening(m.opening));
  chapter.append(prediction(m.intro));
  for(const [title,body,sample,walk] of m.guide||[])chapter.append(detail(title,body),make('pre',sample),make('p',walk));
  algorithmLab(chapter,m.id);

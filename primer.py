@@ -3,6 +3,8 @@
 from pathlib import Path
 import hashlib
 
+from openings import OPENINGS
+
 
 def attach(modules):
     agenda = {m["id"]: m for m in modules if "intro" not in m}
@@ -24,6 +26,15 @@ def attach(modules):
     if agenda:
         raise ValueError(f"Нет введения для {list(agenda)}")
     index = {m["id"]: m for m in modules}
+    # Keep the introduction independent of paragraph offsets in existing guides.
+    for number, (title, *body) in OPENINGS.items():
+        sections = [[title]]
+        for paragraph in body:
+            if paragraph.startswith("## "):
+                sections.append([paragraph[3:]])
+            else:
+                sections[-1].append(paragraph)
+        index[f"{number:02d}"]["opening"] = sections
     for lesson in modules:
         if lesson["theory"].startswith("###"):
             chapters = []

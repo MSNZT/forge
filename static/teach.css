@@ -1,3 +1,20 @@
+#read .lessonOpening {
+  margin: 0 0 1.4rem;
+  padding-bottom: 1.05rem;
+  border-bottom: 1px solid #e4e3ef;
+  overflow-wrap: anywhere;
+}
+#read .lessonOpening h2 { margin: 0 0 .65rem; color: #242046 }
+#read .lessonOpening h3 { margin: 1.25rem 0 .45rem; line-height: 1.35 }
+#read .lessonOpening p { margin: 0 0 .85rem; line-height: 1.64 }
+#read .lessonOpening p:last-child { margin-bottom: 0 }
+#read .lessonOpening h2 + p {
+  padding: .8rem 1rem;
+  border-left: 3px solid #7154d7;
+  background: #f6f5fd;
+  color: #282342;
+  border-radius: 0 10px 10px 0;
+}
 .primer {
   margin: 1.35em 0 1.8em;
   line-height: 1.64;

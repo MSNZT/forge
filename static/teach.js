@@ -1,4 +1,20 @@
 "use strict";
+function lessonOpening(sections) {
+  const block = document.createElement("section");
+  block.className = "lessonOpening";
+  sections.forEach(([heading, ...paragraphs], index) => {
+    const title = document.createElement(index ? "h3" : "h2");
+    title.textContent = heading;
+    block.append(title);
+    for (const text of paragraphs) {
+      const p = document.createElement("p");
+      p.textContent = text;
+      block.append(p);
+    }
+  });
+  return block;
+}
+
 function prediction(x) {
   const node = (tag, text, cls = "") => {
     const el = document.createElement(tag);

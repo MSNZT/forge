@@ -23,6 +23,17 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(all(a.strip() for a in x["options"]))
         self.assertEqual([m["id"] for m in modules[:5]], ["76", "77", "78", "79", "88"])
 
+    def test_topic_openings(self):
+        from school import school
+        required = {track["ids"][0] for track in school(modules)["tracks"]}
+        required.update({"12", "15", "59", "72", "54", "55", "57", "98", "32"})
+        available = {m["id"] for m in modules if m.get("opening")}
+        self.assertFalse(required - available, required - available)
+        for m in modules:
+            for section in m.get("opening", []):
+                self.assertGreaterEqual(len(section), 2, m["id"])
+                self.assertTrue(all(line.strip() for line in section), m["id"])
+
     def test_independent_tracks(self):
         from school import school
         spec = school(modules)

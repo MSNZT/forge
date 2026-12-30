@@ -130,6 +130,13 @@ window.addEventListener("load", async () => {
     for (const m of state.modules) {
       await learn(m);
       expect($("#read").dataset.mode === "theory" && moduleNow === m, m.id);
+      if (m.opening) {
+        const opening=$("#read .lessonOpening");
+        expect(opening && opening.nextElementSibling?.classList.contains("primer"),"Введение до первого вопроса "+m.id);
+        expect(opening.offsetHeight && !opening.querySelector("details,button"),"Открытый текст введения "+m.id);
+        expect(m.opening.flat().every(text=>opening.textContent.includes(text)),"Текст введения "+m.id);
+        expect(lessonText.find(m,m.opening[0][0]),"Поиск по введению "+m.id);
+      }
       expect(!$("#read .caseStudy .explanation"),"Сначала условие "+m.id);
       $("#read .caseStudy button").click();
       const quiz = $("#read .reasoning");
