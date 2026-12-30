@@ -78,11 +78,14 @@ customElements.define("forge-trace", class extends HTMLElement {
             k=>offset+k>=+frame[0]?"":offset?"live":k?"gap":"hot");
         }
         break;
-      case "122":
-        row("Буфер",frame[1].split(" "),k=>k<[0,3,1,0][i]?"live":"");
+      case "122": {
+        const n=parseInt(frame[0],10)||0, bytes=frame[1].split(" ");
+        row("Буфер",bytes,k=>k<n?"live":bytes[k]==="·"?"":"gap");
+        row("Итог",frame[2]==="Пусто"?["—"]:[...frame[2]],k=>k>=frame[2].length-n?"live":"");
         break;
+      }
       case "123":
-        row("Вызовы",i===1?["handler","→","next"]:["handler"],k=>k===1?"edge":"live");
+        row("Вызовы",i===1?["demo","→","next"]:["demo"],k=>k===1?"edge":"live");
         if(i>0)row("Доступ",[i===1?"v":"a","→",i===3?"42":"8"],k=>k===1?"edge":"hot");
         break;
       case "124":
@@ -90,25 +93,30 @@ customElements.define("forge-trace", class extends HTMLElement {
         row(i===3?"Копия":"Окно",frame[2].split(" "),k=>i===3 || k===2?"hot":"live");
         break;
       case "125":
-        row("Горутины",["G1","G2","G3"],k=>frame[0]==="G"+(k+1)?"live":frame[2].includes("G"+(k+1))?"gap":frame[1].includes("G"+(k+1))?"hot":"");
+        forgeDiagrams.scheduler(target,frame);
         break;
       case "126":
-        row("Доступ",["Запись",i===3?"←":"→","Чтение"],k=>k===1?"edge":k===(i===1||i===2?2:0)?"live":"");
+        row("Доступ",["Запись",["—","→","ждёт","← Ack","—"][i],"Чтение"],
+            k=>k===1?"edge":k===(i===1||i===2?2:0)?"live":"");
         row("Данные",frame[1].split(""),()=>i===4?"hot":"live");
         break;
       case "127":
         forgeDiagrams.memory(target,i,frame);
         break;
-      case "129":
-        row("Тип",i===2?["*Problem"]:["—"],()=>i===2?"hot":"");
-        row("Адрес",[i===2?"nil":"—"],()=>i===2?"live":"");
+      case "129": {
+        const typed=frame[1]!=="Нет";
+        row("Тип",[frame[1]],()=>typed?"hot":"");
+        row("Знач.",[typed?"nil":"—"],()=>typed?"live":"");
+        row("err==nil",[frame[2]],()=>typed?"gap":"live");
         break;
+      }
       case "128":
-        for(const k of [1,2]){
+        const elapsed=parseInt(frame[1],10), cpu=parseInt(frame[2],10);
+        for(const [name,ms] of [["Время запроса",elapsed],["Время CPU",cpu],["Ожидание",elapsed-cpu]]){
           const track=E("div","","traceBar"),bar=E("div");
-          bar.style.width=parseInt(frame[k],10)/10+"%";
+          bar.style.width=ms/10+"%";
           track.append(bar);
-          target.append(E("span",k===1?"Время запроса · шкала 1 с":"Время CPU · шкала 1 с"),track);
+          target.append(E("span",name+" · "+ms+" мс из 1000"),track);
         }
         break;
     }

@@ -201,6 +201,10 @@ window.addEventListener("load", async () => {
       }
       if (m.trace) {
         const player = $("#read forge-trace");
+        const before = Array.from(document.querySelectorAll("#read h2")).filter(
+          h => h.compareDocumentPosition(player) & Node.DOCUMENT_POSITION_FOLLOWING);
+        expect(before.at(-1)?.textContent===m.readingSections[m.trace.after-1][0],"Раздел схемы "+m.id);
+        if(m.id==="125") expect(player.querySelector("svg title")?.textContent.includes("G1"),"Поток и первая горутина");
         if(m.id==="127") expect(player.querySelectorAll("svg rect").length===6,"Корень и пять объектов");
         const frames = m.trace.frames;
         const slider = player.querySelector("input");

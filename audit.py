@@ -34,7 +34,7 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
         from school import school
         by_id = {m["id"]: m for m in modules}
         for track in school(modules)["tracks"]:
-            reviewed = {"go", "reliability", "linux", "git", "containers", "model", "data", "algo"}
+            reviewed = {"go", "reliability", "linux", "git", "containers", "model", "data", "algo", "systems"}
             if track["key"] not in reviewed:
                 continue
             for key in track["ids"]:
@@ -218,6 +218,8 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
         for m in lessons:
             with self.subTest(lesson=m["id"]):
                 trace = m["trace"]
+                for key in ("after", "exampleAfter"):
+                    self.assertIn(trace[key], range(1, len(m["readingSections"]) + 1))
                 self.assertEqual(len(trace["columns"]), 3)
                 self.assertGreaterEqual(len(trace["frames"]), 3)
                 for frame in trace["frames"]:

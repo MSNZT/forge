@@ -17,6 +17,23 @@ const forgeDiagrams = (() => {
     node(svg,"title",{},description);
     scene.draw(svg);
   }
+  function scheduler(host,frame){
+    const [running,ready,waiting]=frame;
+    picture(host,{height:158,draw(s){
+      function box(x,y,w,title,value,style){
+        label(s,x+w/2,y-9,title,"minor");
+        const group=node(s,"g",{class:style});
+        node(group,"rect",{x,y,width:w,height:36,rx:8});
+        label(group,x+w/2,y+23,value,"value");
+      }
+      line(s,58,47,302,47,"lit");
+      box(6,29,100,"Поток ОС","M1","idle");
+      box(130,29,100,"Ресурс Go","P1","known");
+      box(254,29,100,"Исполнение",running,"current");
+      box(6,110,168,"Готовы",ready,ready==="—"?"idle":"known");
+      box(186,110,168,"Ждут сеть",waiting,"idle");
+    }},'Один поток M1 с P1 выполняет '+running+'. Готовы '+ready+'. Ожидают сеть '+waiting);
+  }
   function memory(host,step,frame){
     const labels=["Кеш","A","B","C","D","E"];
     const points=[[36,42],[123,42],[218,42],[315,42],[123,115],[218,115]];
@@ -46,7 +63,7 @@ const forgeDiagrams = (() => {
       label(s,180,80,step===3?"Память можно использовать снова":"Зелёный путь от корня сохраняет объект","minor");
     }},frame.join(". "));
   }
-  return {node,label,line,picture,memory};
+  return {node,label,line,picture,memory,scheduler};
 })();
 
 const algorithmLab = (() => {

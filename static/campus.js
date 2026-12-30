@@ -373,8 +373,8 @@ function lessonBody(root, m) {
     m.readingSections.forEach(([heading,body,commands],index)=>{
       root.append(E("h2",heading),E("p",body));
       if(commands) root.append(E("pre",commands,"transcript"));
-      if(index===0) root.append(lessonExperiment(m));
-      if(index===1) root.append(...example);
+      if(index+1===(m.trace?.after ?? 1)) root.append(lessonExperiment(m));
+      if(index+1===(m.trace?.exampleAfter ?? 2)) root.append(...example);
       explain(index+1);
     });
   } else if (m.chapters) {
