@@ -40,6 +40,10 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
             for key in track["ids"]:
                 lesson = by_id[key]
                 with self.subTest(lesson=key):
+                    if track["key"] == "linux":
+                        for item in lesson["items"]:
+                            goal, marker, sample = item["goal"].partition("\nПример\n")
+                            self.assertTrue(goal and marker and sample.strip(), item["id"])
                     if "algorithmSections" in lesson:
                         parts = lesson["algorithmSections"]
                         self.assertTrue(all(title and body for title, body in parts))

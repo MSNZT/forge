@@ -2,6 +2,66 @@
 
 // Models are intentionally deterministic. The adjacent terminal uses real processes.
 const serviceModels={
+  "01":{
+    title:"Что останется в журнале после второй команды?",
+    controls:["Вторая команда использует >>","Повторить вторую команду"],
+    labels:["Первая запись","Вторая запись","Строк в файле"],
+    run([append,again]){
+      const rows=append?["start","ready"]:["ready"];
+      if(again&&append)rows.push("ready");
+      return [["echo start > log",append?"echo ready >> log":"echo ready > log",rows.length],-1,
+        "Сначала записали строку start, затем ready. Содержимое по строкам — "+rows.join(", ")+". "+
+        (append?"Каждая новая запись дополняет файл.":"При каждом открытии через > прежнее содержимое теряется.")];
+    }
+  },
+  "02":{
+    title:"Где окажется копия src/main?",
+    controls:["Каталог dst уже существует","Копировать src/. вместо src"],
+    labels:["Команда","До запуска","После запуска"],
+    run([exists,contents]){
+      const nested=exists&&!contents;
+      return [[contents?"cp -a src/. dst":"cp -a src dst",exists?"есть dst":"нет dst",nested?"dst/src/main":"dst/main"],-1,
+        nested?"В существующий каталог скопирован весь каталог src.":contents?"Точка выбирает содержимое src вместе со скрытыми именами.":"Создана копия каталога src с новым именем dst."];
+    }
+  },
+  "05":{
+    title:"Какие узлы пропустит select в jq?",
+    controls:["Добавить узел c со строкой «false»","Сравнить с логическим true"],
+    labels:["Значения up","Условие","Выбранные id"],
+    run([dirty,strict]){
+      const wrong=dirty&&!strict;
+      return [[dirty?'true, false, "false"':"true, false",strict?".up == true":".up",wrong?"a, c":"a"],wrong?2:-1,
+        wrong?"Строка не равна логическому false. Фильтр select(.up) пропустил и узел c.":dirty?"Сравнение типов исключило строковое значение у c.":"У a и b значения логические. Только у a значение true."];
+    }
+  },
+  "06":{
+    title:"Куда распакуется файл базы?",
+    controls:["Включить каталог data в архив","Распаковать в restore"],
+    labels:["В архиве","Папка распаковки","Итоговый путь"],
+    run([root,restore]){
+      const file=root?"data/db":"db",dir=restore?"restore":"tmp";
+      return [[file,dir,dir+"/"+file],-1,"Оба каталога назначения пусты. Архиватор сохраняет вложенность пути из архива внутри выбранной папки."];
+    }
+  },
+  "07":{
+    title:"PID какой задачи попадёт в файл?",
+    controls:["Запустить второй sleep","Сохранить PID сразу после первого запуска"],
+    labels:["Первый PID","Последний $!","В файле"],
+    run([second,save]){
+      const last=second?414:410,wrong=second&&!save;
+      return [[410,last,save?410:last],wrong?2:-1,wrong?"Новый фоновый запуск заменил $!. В файл попал PID второго sleep.":"PID первого sleep сохранён. Номера процессов в этой модели условны."];
+    }
+  },
+  17:{
+    title:"Какой статус получит вызывающий сценарий?",
+    controls:["Команда работает три секунды","Быстрая команда возвращает 1"],
+    labels:["Срок","Событие","Код timeout"],
+    run([slow,fail]){
+      return [["1 секунда",slow?"Срок истёк":"Завершение",slow?124:fail?1:0],slow?1:fail?2:-1,
+        slow?"В модели процесс завершился по TERM. Код 124 сообщает об истечении времени. Второй переключатель влияет только на быструю команду.":"Команда успела завершиться сама. timeout передал её собственный код."];
+    }
+  },
+
   98:{
     title:"Два обработчика прочитали счётчик 10",
     controls:["Оба прочитали до первой записи","Использовать INCRBY вместо чтения и SET"],

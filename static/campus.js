@@ -395,6 +395,7 @@ function lessonBody(root, m) {
         const transcript=text.startsWith("$ ");
         root.append(transcript||text.startsWith("    ")?E("pre",text.replace(/^    /gm,""),transcript?"transcript":""):E("p",text));
       }
+      if(m.id==="01" && chapter.title==="Перезапись и добавление строк") root.append(lessonExperiment(m));
       if(m.id==="09" && i===2) root.append(indexExperiment());
     }
     root.append(E("h3",x.name),...example);
@@ -419,7 +420,7 @@ function lessonBody(root, m) {
       if(m.id==="102" && i===2) root.append(queryDemo());
       if(m.id==="103" && i===4) root.append(joinDemo());
       if(m.id==="32" && i===1) root.append(routeExperiment());
-      const experimentAt = {"04":1,10:3,38:6,73:3,98:12,101:3,"08":3,12:3,13:2,15:3,36:8,37:8,39:10,54:2,55:2,66:4,80:2,59:4,72:3}[m.id] || 1;
+      const experimentAt = {"02":3,"03":1,"04":2,"05":5,"06":4,"07":2,17:6,10:3,38:6,73:3,98:12,101:3,"08":7,12:3,13:2,15:3,36:8,37:8,39:10,54:2,55:2,66:4,80:2,59:4,72:3}[m.id] || 1;
       if(serviceModels[m.id] && i+1===Math.min(experimentAt,parts.length)) root.append(lessonExperiment(m));
       const model=goExamples[m.id];
       if(model?.after===i+1)root.append(goExamplePanel(model));
