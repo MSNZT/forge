@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -11,6 +12,12 @@ from pathlib import Path
 
 from course import modules
 from school import school
+
+# The navigation tests need the complete course, even for one lesson.
+lesson_ids = set(sys.argv[1:]) or {m["id"] for m in modules}
+unknown = lesson_ids - {m["id"] for m in modules}
+if unknown:
+    raise SystemExit("Нет таких уроков: " + ", ".join(sorted(unknown)))
 
 root = Path(__file__).parent / "static"
 browser = os.getenv("CHROME") or next((p for p in [
@@ -128,14 +135,31 @@ window.addEventListener("load", async () => {
     draftStore.removeItem(reserveKey);
     catalog();
     const consoleNode = $(".console");
-    for (const m of state.modules) {
+    const requestedLessons = new Set(window.forgeCheckLessons);
+    const lessons = state.modules.filter(m => requestedLessons.has(m.id));
+    expect(lessons.length === requestedLessons.size && lessons.length, "Выбор уроков для Chrome");
+    for (const m of lessons) {
       await learn(m);
       expect($("#read").dataset.mode === "theory" && moduleNow === m, m.id);
       if (m.opening) {
         const opening=$("#read .lessonOpening");
         expect(opening && !$("#read .readingOutline") && (opening.compareDocumentPosition($("#read .primer")) & Node.DOCUMENT_POSITION_FOLLOWING),"Введение до первого вопроса "+m.id);
-        expect(opening.offsetHeight && !opening.querySelector("details,button"),"Открытый текст введения "+m.id);
-        expect(m.opening.flat().every(text=>opening.textContent.includes(text.startsWith(">") ? text.slice(text.indexOf(" ")+1) : text)),"Текст введения "+m.id);
+        // Model controls change the illustration. All authored text must already be visible.
+        expect(opening.offsetHeight && !opening.querySelector("details"),"Открытое введение "+m.id);
+        for (const button of opening.querySelectorAll("button")) {
+          expect(button.matches(".runtimeLab .runtimeChoices > button, .runtimeLab .traceControls > button, .snippetBar > button.copyCode"),
+            "Неожиданная кнопка во введении "+m.id+" · "+button.textContent);
+        }
+        const blocks = [...opening.querySelectorAll(":scope > h3, :scope > p, :scope > pre, :scope > .codeWindow > pre")];
+        const expected = m.opening.flat().filter(Boolean);
+        expect(blocks.length===expected.length,"Число блоков введения "+m.id+" · "+blocks.length+" вместо "+expected.length);
+        blocks.forEach((block,i)=>{
+          const text=expected[i], css=getComputedStyle(block);
+          expect(block.offsetHeight && css.visibility==="visible" && css.opacity!=="0" && !block.closest("[hidden]"),
+            "Скрытый блок введения "+m.id+" · "+(i+1));
+          expect(block.textContent===(text.startsWith(">") ? text.slice(text.indexOf(" ")+1) : text),
+            "Текст введения "+m.id+" · "+(i+1));
+        });
         expect(lessonText.find(m,m.opening[0][1].slice(0,32)),"Поиск по введению "+m.id);
       }
       expect(!$("#read .caseStudy .explanation"),"Сначала условие "+m.id);
@@ -559,7 +583,8 @@ window.addEventListener("load", async () => {
 """
 fixture = dict(modules=modules, school=school(modules), progress={}, current=None,
                engine=True, kind=True, reading=False)
-page = (root / "index.html").read_text().replace("</body>", "<script>window.forgeBook=" +
+page = (root / "index.html").read_text().replace("</body>", "<script>window.forgeCheckLessons=" +
+    json.dumps(sorted(lesson_ids)) + ";window.forgeBook=" +
     json.dumps(fixture,ensure_ascii=False).replace("<",r"\u003c") + "</script>" + script + "</body>")
 entry="/learn/01-pwd/notes?career=backend"
 files = {"/": ("text/html", page.encode()),entry:("text/html",page.encode())}
@@ -600,4 +625,4 @@ with tempfile.TemporaryDirectory() as profile, ThreadingHTTPServer(("127.0.0.1",
             raise SystemExit("Ошибка интерфейса · " + html.unescape(failure.partition("</body>")[0]))
         raise SystemExit(f"Ошибка интерфейса (Chrome {proc.returncode}).\n"
                          + proc.stdout[-900:] + "\n" + proc.stderr[-2500:])
-    print("Интерфейс проверен. Уроков:",len(modules))
+    print("Интерфейс проверен. Уроков:",len(lesson_ids))

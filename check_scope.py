@@ -104,7 +104,16 @@ def save(state):
     os.replace(f.name, STATE)
 
 
-def run(scope):
+def selection(scopes, tasks, groups, current, previous):
+    if "changed" in scopes and len(scopes) != 1:
+        raise SystemExit("Используй changed отдельно от явной выборки.")
+    chosen = set()
+    for scope in scopes or [None]:
+        chosen.update(select(scope, tasks, groups, current, previous))
+    return chosen
+
+
+def run(scopes):
     from course import modules, tasks
     from school import school
     import verify
@@ -113,23 +122,26 @@ def run(scope):
     ordinary = {uid: t for uid, t in tasks.items() if not t["engine"] and not t.get("kind")}
     previous = read_state()
     current = snapshot(ordinary)
-    chosen = select(scope, ordinary, groups, current, previous)
-    if scope is None:
+    chosen = selection(scopes, ordinary, groups, current, previous)
+    if not scopes:
         missing = DEFAULT - {uid.partition("-")[0] for uid in chosen}
         if missing:
             raise SystemExit("Недоступны уроки стандартной проверки: " + str(sorted(missing)))
-    if scope in groups:
+    for scope in set(scopes).intersection(groups):
         excluded = {uid.partition("-")[0] for uid in tasks.keys() - ordinary.keys()
                     if uid.partition("-")[0] in groups[scope]}
         if excluded:
             print("Отдельно проверяются привилегированные уроки:", ", ".join(sorted(excluded)))
     print("Docker · выбрано заданий:", len(chosen), flush=True)
+    lessons = sorted({uid.partition("-")[0] for uid in chosen}, key=int)
     if chosen:
-        print("Уроки:", ", ".join(sorted({k.partition("-")[0] for k in chosen}, key=int)), flush=True)
+        print("Уроки:", ", ".join(lessons), flush=True)
     print("[1/3] Каталог и сервер", flush=True)
     subprocess.run(["bash", "dev.sh", "audit"], check=True)
     print("[2/3] Интерфейс в Chrome", flush=True)
-    subprocess.run([sys.executable, "check_ui.py"], check=True)
+    # Text and UI changes do not affect task hashes. In automatic mode check every page.
+    pages = lessons if scopes and "changed" not in scopes else []
+    subprocess.run([sys.executable, "check_ui.py", *pages], check=True)
     built = set()
     if chosen:
         print("[3/3] Задания в Docker", flush=True)
@@ -157,7 +169,7 @@ def run(scope):
 
 if __name__ == "__main__":
     try:
-        raise SystemExit(run(sys.argv[1] if len(sys.argv) > 1 else None))
+        raise SystemExit(run(sys.argv[1:]))
     except subprocess.CalledProcessError as exc:
         raise SystemExit(exc.returncode) from None
     except KeyboardInterrupt:

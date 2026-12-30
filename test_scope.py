@@ -2,7 +2,7 @@
 import unittest
 from unittest.mock import patch
 
-from check_scope import remember, select, snapshot
+from check_scope import remember, select, selection, snapshot
 
 
 class Selection(unittest.TestCase):
@@ -27,6 +27,16 @@ class Selection(unittest.TestCase):
             self.plan("linxu")
         with self.assertRaises(SystemExit):
             select("changed", self.tasks, self.groups, self.before, None)
+
+    def test_combined_scopes(self):
+        def plan(*scopes):
+            return selection(scopes, self.tasks, self.groups, self.before, self.before)
+        self.assertEqual(plan("linux", "07-stop", "go"), set(self.tasks))
+        self.assertEqual(plan("01", "07-stop"), self.plan("linux"))
+        with self.assertRaises(SystemExit):
+            plan("changed", "go")
+        with self.assertRaises(SystemExit):
+            plan("linux", "missing")
 
     def test_text_does_not_start_containers(self):
         self.tasks["01-pwd"]["goal"] = "Новый текст"

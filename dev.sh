@@ -6,8 +6,8 @@ export FORGE_ENGINE=0 FORGE_KIND=0 FORGE_SMOKE=0
 mode=${1:-audit}
 if (( $# ));then shift;fi
 if [[ $mode == check ]]; then
-  if (( $# > 1 )) || [[ ${1:-} == -* ]]; then
-    echo 'Использование: bash dev.sh check [changed | направление | номер урока | ID задания]' >&2
+  if [[ ${1:-} == -* ]]; then
+    echo 'Использование: bash dev.sh check [changed | направление ... | номер урока | ID задания]' >&2
     exit 2
   fi
   unset FORGE_MODULES
