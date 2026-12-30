@@ -174,6 +174,15 @@ window.addEventListener("load", async () => {
         expect($("#read [data-lab]")?.dataset.lab === m.id, "Схема урока " + m.id);
         expect($("#read [data-lab] output").textContent.length > 10, "Вывод опыта " + m.id);
       }
+      if(m.id==="42"){
+        const cost=$("#read .searchCost"), input=cost.querySelector("input");
+        for(const [power,expected] of [[0,"1,1"],[5,"32,5"],[12,"4096,12"]]){
+          input.value=power;
+          input.dispatchEvent(new Event("input"));
+          expect([...cost.querySelectorAll(".costRow b")].map(v=>v.textContent).join(",")===expected,
+            "Сравнения поиска "+power);
+        }
+      }
       if (trackFor(m).key==="algo" || m.pgLab) {
         const panel=$("#read "+(m.pgLab?".pgExperiment":".algoExperiment"));
         const select=panel.querySelector("select");
@@ -197,12 +206,17 @@ window.addEventListener("load", async () => {
               !svg.innerHTML.includes("NaN") && panel.querySelector("output").textContent.length>10,
               "Кадр "+m.id+" / "+index);
           }
+          const routeLength={49:[3,0],50:[3,1],132:[0,3]}[m.id];
+          if(routeLength){
+            expect(panel.querySelectorAll("svg .pathEdge").length===routeLength[variant],
+              "Число рёбер маршрута "+m.id+" / "+variant);
+          }
           if(m.id==="47"){
             const boundary=variant?"7":"2";
             expect([...panel.querySelectorAll(".traceCells b")].slice(0,2).every(el=>el.textContent===boundary),
               "Границы бинарного поиска "+variant);
           }
-          const results={42:["12","4"],43:["0 и 3","нет пары"],44:["2","5"],45:["-1","-1"],
+          const results={42:["12","4"],43:["0 и 3","нет пары"],44:["2","5"],45:["4, 3, 3, 4, -1","3, 3, 3, -1"],
             46:["B","A"],48:["найден","нет"],49:["3","∞"],
             50:["4","2"],51:["2","2"],130:["2","3"],131:["18","21"],132:["0","3"],133:["15","19"],
             134:["1 строка","0 строк"],135:["5","5"],136:["6","6"],137:["—","—"],

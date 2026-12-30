@@ -98,3 +98,14 @@ forge-trace svg .released rect {fill:none;stroke:#929fb9;stroke-dasharray:4 4}
 .runtimeLab[data-runtime=pages] svg .known text {fill:#1e2539}
 .runtimeLab:is([data-runtime=pages],[data-runtime=budget]) input {width:100%;accent-color:#5140ae;cursor:pointer}
 .runtimeLab:is([data-runtime=pages],[data-runtime=budget]) output {display:block;margin:10px 0;font-weight:650;font-variant-numeric:tabular-nums}
+
+forge-trace svg .pathEdge { stroke:#ffce72; stroke-width:4; stroke-linecap:round }
+#read .searchCost { padding:18px; margin:22px 0; background:#f6f7fc; border:1px solid #dcdff0; border-radius:16px; color:#272c47 }
+#read .searchCost h3 { margin-top:0 }
+.searchCost label,.searchCost output { display:block; font-size:15px; line-height:1.55 }
+.searchCost input[type=range] { display:block; width:100%; min-height:32px; margin:5px 0; accent-color:#5941b9 }
+.searchCost input:focus-visible { outline:2px solid #5841b9; outline-offset:3px }
+.costRow { display:grid; grid-template-columns:1fr auto; gap:5px; margin:12px 0; font-size:15px; font-variant-numeric:tabular-nums }
+.costTrack { grid-column:1/-1; height:10px; background:#dedff0; border-radius:6px; overflow:hidden }
+.costTrack div { height:100%; min-width:1px; border-radius:inherit; background:#624bc8 }
+.costRow + .costRow .costTrack div { background:#087866 }

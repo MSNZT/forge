@@ -66,6 +66,56 @@ const forgeDiagrams = (() => {
   return {node,label,line,picture,memory,scheduler};
 })();
 
+function searchCostDemo(){
+  const box=E("section","","searchCost"), control=E("label"), slider=E("input");
+  const size=E("strong"), summary=E("output");
+  slider.type="range";
+  slider.min="0";
+  slider.max="12";
+  slider.value="5";
+  slider.setAttribute("aria-label","Число элементов");
+  control.append("Размер среза ",size,slider);
+  box.append(E("h3","Сколько сравнений нужно для поиска"),
+    E("p","В отсортированном срезе лежат числа от 0 до n − 1. Ищем отсутствующее число n. Считаем только сравнения значений с искомым числом."),control);
+  const rows=["Линейный поиск","Бинарный поиск"].map(title=>{
+    const row=E("div","","costRow"), value=E("b"), meter=E("div","","costTrack"), fill=E("div");
+    meter.setAttribute("aria-hidden","true");
+    meter.append(fill);
+    row.append(E("span",title),value,meter);
+    box.append(row);
+    return {value,fill};
+  });
+  summary.setAttribute("aria-live","polite");
+  box.append(summary);
+  function paint(){
+    const n=2**slider.valueAsNumber;
+    size.textContent="n = "+n;
+    slider.setAttribute("aria-valuetext",String(n));
+    const a=Array.from({length:n},(_,i)=>i);
+    let linear=0,binary=0,l=0,r=n;
+    for(const x of a){
+      linear++;
+      if(x===n)break;
+    }
+    while(l<r){
+      const mid=l+Math.floor((r-l)/2);
+      binary++;
+      if(a[mid]<n)l=mid+1;
+      else r=mid;
+    }
+    [linear,binary].forEach((count,i)=>{
+      rows[i].value.textContent=String(count);
+      rows[i].fill.style.width=(100*count/n)+"%";
+    });
+    summary.textContent="Число сравнений при n = "+n+". Линейный поиск — "+linear+
+      ", бинарный — "+binary+". "+(n<4?
+      "На коротких срезах разница мала. Увеличь размер.":"Бинарный поиск исключает сразу часть отсортированного диапазона. Стоимость сортировки здесь не учитывается.");
+  }
+  slider.oninput=paint;
+  paint();
+  return box;
+}
+
 const algorithmLab = (() => {
   const {node,label,line,picture}=forgeDiagrams;
   // An index, value and caption stay aligned, even when the algorithm moves a boundary.
@@ -116,11 +166,12 @@ const algorithmLab = (() => {
       }
     }};
   }
-  function graph(points,edges,seen,now,values,weighted=false){
+  function graph(points,edges,seen,now,values,weighted=false,route=[]){
     return {height:175,draw(s){
       for(const [a,b,w] of edges){
         const [x,y]=points[a],[u,v]=points[b];
-        line(s,x,y,u,v,a===now||b===now?"lit":"");
+        const onPath=route.some((to,i)=>i>0 && ((route[i-1]===a && to===b)||(route[i-1]===b && to===a)));
+        line(s,x,y,u,v,onPath?"pathEdge":a===now||b===now?"lit":"");
         if(weighted){
           node(s,"circle",{cx:(x+u)/2,cy:(y+v)/2,r:11,class:"tag"});
           label(s,(x+u)/2,(y+v)/2+4,w,"weight");
@@ -153,6 +204,12 @@ const algorithmLab = (() => {
   }
   const range=(l,r)=>Array.from({length:Math.max(0,r-l)},(_,i)=>l+i);
   const names=a=>a.map(i=>String.fromCharCode(65+i)).join(" ")||"—";
+  function pathTo(parent,target){
+    const path=[];
+    for(let v=target;v!==undefined;v=parent[v])path.push(v);
+    return path.reverse();
+  }
+  const routeText=path=>path.map(i=>names([i])).join(" → ");
   const experiments={
     42:["Сумма продаж за период",["Дни 2–4","Только первый день"],["Слагаемое","Накоплено","Период"],(alt,add)=>{
       const a=[4,2,7,3,5],l=alt?0:1,r=alt?1:4,p=[0];
@@ -192,7 +249,7 @@ const algorithmLab = (() => {
         }
       }
     }],
-    45:["Следующее большее значение",["Резкий рост","Равные значения"],["Индекс","Стек индексов","Ответ"],(alt,add)=>{
+    45:["Следующее большее значение",["Резкий рост","Равные значения"],["Индекс","Стек индексов","Ответ на шаге"],(alt,add)=>{
       const a=alt?[3,3,3,4]:[5,2,1,4,6],stack=[],answers=Array(a.length).fill("·");
       const state=(focus,changed)=>pairedRows("Исходные числа",a,"Индекс следующего большего",answers,focus,changed,
         "Стек индексов · "+(stack.join(" → ")||"пусто"));
@@ -207,7 +264,7 @@ const algorithmLab = (() => {
         add(i,stack.join(" "),"—",`Индекс ${i} остаётся в стеке, пока не встретится строго большее число.`,state([i],[]));
       }
       for(const k of stack)answers[k]=-1;
-      add("—",stack.join(" "),"-1","Для оставшихся индексов справа нет большего значения. Записываем −1.",state([],stack));
+      add("—",stack.join(" "),answers.join(", "),"Для оставшихся индексов справа нет большего значения. Записываем −1. Внизу показан весь срез ответов в исходном порядке.",state([],stack));
     }],
     46:["Порядок обращений в LRU",["Повторно читаем A","Повторно читаем B"],["Запрос","Результат","Вытеснен"],(alt,add)=>{
       const cache=[];
@@ -261,6 +318,7 @@ const algorithmLab = (() => {
       const edges=[[0,1,1],[1,3,2],[3,4,1],[0,2,5],[2,4,2],[0,4,alt?2:9]];
       const adjacent=Array.from({length:5},()=>[]);
       for(const [a,b,w] of edges){adjacent[a].push([b,w]);adjacent[b].push([a,w])}
+      const parent=[];
       const d=[0,Infinity,Infinity,Infinity,Infinity],done=[],fixed=d.map(()=>false);
       for(let k=0;k<5;k++){
         let v=-1;
@@ -274,22 +332,24 @@ const algorithmLab = (() => {
         for(const [u,w] of adjacent[v]){
           if(d[v]+w<d[u]){
             d[u]=d[v]+w;
+            parent[u]=v;
             better.push(`${names([u])} = ${d[v]} + ${w}`);
           }
         }
-        add(names([v]),d[v],d[4],v===4?`Только сейчас цена до E окончательна. Минимум равен ${d[4]}.`:
-          "Выбираем минимальную незакреплённую оценку. "+(better.length?"Улучшили "+better.join(", ")+".":"Ничего улучшить не удалось."),
-          graph([[32,88],[120,22],[178,138],[239,22],[325,88]],edges,done.slice(),v,d.map(n=>isFinite(n)?n:"∞"),true));
+        const route=pathTo(parent,4);
+        add(names([v]),d[v],d[4],v===4?`Только сейчас цена до E окончательна. Маршрут ${routeText(route)} стоит ${d[4]}.`:
+          "Текущий путь до E выделен золотым. "+(better.length?"Улучшили "+better.join(", ")+".":"Ничего улучшить не удалось."),
+          graph([[32,88],[120,22],[178,138],[239,22],[325,88]],edges,done.slice(),v,d.map(n=>isFinite(n)?n:"∞"),true,route));
         if(v===4)break;
       }
     }],
-    51:["Минимальное число монет для суммы 6",["Монеты 1, 3, 4","Только 3 и 4"],["Сумма","До добавления","Минимум"],(alt,add)=>{
+    51:["Минимальное число монет для суммы 6",["Монеты 1, 3, 4","Только 3 и 4"],["Сумма","Остаток → монет","Минимум"],(alt,add)=>{
       const coins=alt?[3,4]:[1,3,4],dp=[0];
       for(let i=1;i<=6;i++){
         const prev=coins.filter(v=>v<=i).map(v=>i-v);
         dp[i]=1+Math.min(...prev.map(k=>dp[k]));
         const show=n=>isFinite(n)?String(n):"∞";
-        add(i,prev.map(k=>show(dp[k])).join(" / ")||"—",show(dp[i]),
+        add(i,prev.map(k=>k+" → "+show(dp[k])).join(" · ")||"—",show(dp[i]),
           i===6?(alt?"После четвёрки остаётся недостижимая сумма 2. Две тройки дают 6.":"После четвёрки нужны две единицы. Две тройки дают ту же сумму всего за две монеты."):isFinite(dp[i])?
           "Сравниваем число монет для подсвеченных остатков. К минимуму прибавляем одну последнюю монету.":"Для этой суммы нет достижимого остатка. Бесконечность означает, что размен пока невозможен.",
           cells([...dp.map(show),...Array(6-i).fill("·")],prev,[i],{},"Индекс — сумма, значение — число монет"));
@@ -340,20 +400,25 @@ const algorithmLab = (() => {
   };
   const links=[[0,1],[0,2],[1,3],[2,3],[3,4]];
   function breadth(edges,sources,add){
-    const q=sources.slice(),dist=Array(5).fill(null),seen=[];
+    const parent=[],q=sources.slice(),dist=Array(5).fill(null),seen=[];
     let head=0;
     const adjacent=dist.map(()=>[]);
     for(const [a,b] of edges){adjacent[a].push(b);adjacent[b].push(a)}
     sources.forEach(v=>dist[v]=0);
-    const step=(v,msg)=>add(v<0?"—":names([v]),names(q.slice(head)),dist[4]??"∞",msg,
-      graph([[26,79],[115,23],[115,135],[216,79],[324,79]],edges,seen.slice(),v,dist.map(n=>n??"∞")));
+    function step(v,msg){
+      const route=dist[4]===null?[]:pathTo(parent,4);
+      if(route.length>1)msg+=" Путь до E по первым обнаруженным рёбрам — "+routeText(route)+".";
+      else if(route.length===1)msg+=" E сама является источником. Длина пути до неё равна нулю.";
+      add(v<0?"—":names([v]),names(q.slice(head)),dist[4]??"∞",msg,
+        graph([[26,79],[115,23],[115,135],[216,79],[324,79]],edges,seen.slice(),v,dist.map(n=>n??"∞"),false,route));
+    }
     step(-1,sources.length>1?"Помещаем оба склада в очередь. Числа под вершинами покажут расстояния до ближайшего склада.":"Начинаем с A. До неё самой ноль шагов. Остальным расстояние пока не назначено.");
     while(head<q.length){
       const v=q[head++],fresh=[];
       seen.push(v);
       for(const u of adjacent[v]){
         if(dist[u]!==null)continue;
-        dist[u]=dist[v]+1;q.push(u);fresh.push(u);
+        parent[u]=v;dist[u]=dist[v]+1;q.push(u);fresh.push(u);
       }
       step(v,fresh.length?`Добавляем ${names(fresh)} на расстоянии ${dist[v]+1}. Отмечаем их сразу при постановке в очередь.`:
         head<q.length?"У всех соседей уже есть расстояние. Повторно их не ставим.":"Очередь пуста. Знак ∞ остаётся только у недостижимых вершин.");
