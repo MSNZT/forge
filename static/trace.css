@@ -91,5 +91,10 @@ forge-trace svg .released rect {fill:none;stroke:#929fb9;stroke-dasharray:4 4}
 .runtimeLab[data-runtime=budget] svg .idle {fill:#394660}
 .runtimeLab[data-runtime=budget] svg .cursor {stroke:#ffcf80;stroke-width:3}
 .runtimeLab[data-runtime=budget] svg .accent {fill:#c6bbff}
-.runtimeLab[data-runtime=budget] input {width:100%;accent-color:#5140ae;cursor:pointer}
-.runtimeLab[data-runtime=budget] output {display:block;margin:10px 0;font-weight:650;font-variant-numeric:tabular-nums}
+.runtimeLab[data-runtime=pages] label {display:block;margin:10px 0;font-weight:600}
+.runtimeLab[data-runtime=pages] svg text {fill:#f4f3ff}
+.runtimeLab[data-runtime=pages] svg .idle rect {fill:#394660}
+.runtimeLab[data-runtime=pages] svg .known rect {fill:#99e8d1}
+.runtimeLab[data-runtime=pages] svg .known text {fill:#1e2539}
+.runtimeLab:is([data-runtime=pages],[data-runtime=budget]) input {width:100%;accent-color:#5140ae;cursor:pointer}
+.runtimeLab:is([data-runtime=pages],[data-runtime=budget]) output {display:block;margin:10px 0;font-weight:650;font-variant-numeric:tabular-nums}

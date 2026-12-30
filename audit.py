@@ -226,6 +226,7 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(len(frame), 4)
                     self.assertTrue(all(value.strip() for value in frame))
                 for item in m["items"]:
+                    self.assertIn("\nПример\n", item["goal"])
                     check = tasks[item["id"]]["check"]
                     self.assertIn("contract_test.go", check)
                     self.assertEqual("go test -race " in check, m["id"] in {"125", "126"})

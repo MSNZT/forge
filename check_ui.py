@@ -199,8 +199,17 @@ window.addEventListener("load", async () => {
         const result={141:"booked",142:"+20",143:"100%",144:"74 мс",145:"resolved"};
         expect(player.querySelector(".traceCells div:last-child b").textContent===result[m.id],"Итог Checkout "+m.id);
       }
-      if (m.id==="36" || m.id==="69") {
-        const models=m.id==="36"?{handoff:2}:{schedule:3,gc:3};
+      if(m.id==="121"){
+        const panel=$("#read [data-runtime=pages]");
+        const [start,size]=panel.querySelectorAll("input");
+        for(const [a,n,count] of [[6,2,1],[7,2,2],[8,0,0],[15,8,2]]){
+          start.value=a;size.value=n;size.dispatchEvent(new Event("input"));
+          expect(panel.querySelectorAll("svg .known").length===n &&
+            panel.querySelector("output").textContent.endsWith("— "+count+"."),"Страницы "+a+" + "+n);
+        }
+      }
+      const models={36:{handoff:2},69:{schedule:3,gc:3},125:{slots:2},126:{ack:3},127:{prune:2}}[m.id];
+      if(models){
         for(const [key,count] of Object.entries(models)){
           const lab=$("#read [data-runtime="+key+"]");
           const buttons=lab.querySelectorAll(".runtimeChoices button");
@@ -289,7 +298,7 @@ window.addEventListener("load", async () => {
           expect(panel.querySelector("output").textContent.includes(word),"Стоимость кеша "+value);
         }
       }
-      const expectedTables = {38:1,73:1,39:1,40:1,41:1,70:1,60:1,83:1,84:1,35:1,36:1,37:1,69:1,78:2,79:1,34:1,21:2,22:1,52:1,94:1,98:2,99:1,134:1,135:1,136:1,137:1,138:1,139:1,140:2,11:3,89:2,90:3,102:3,103:4,105:2,106:2,107:3,108:3,109:3,110:3,111:2};
+      const expectedTables = {122:1,123:1,124:1,128:1,129:1,38:1,73:1,39:1,40:1,41:1,70:1,60:1,83:1,84:1,35:1,36:1,37:1,69:1,78:2,79:1,34:1,21:2,22:1,52:1,94:1,98:2,99:1,134:1,135:1,136:1,137:1,138:1,139:1,140:2,11:3,89:2,90:3,102:3,103:4,105:2,106:2,107:3,108:3,109:3,110:3,111:2};
       if (expectedTables[m.id]) {
         const tables=document.querySelectorAll("#read .dataExample table");
         expect(tables.length===expectedTables[m.id],"Таблицы урока "+m.id);

@@ -176,5 +176,96 @@ const goRuntimeLab = (() => {
       });
     });
   }
-  return {scheduler,garbage,budget,channel};
+  function pages(){
+    const area=E("section","","runtimeLab"),plot=E("div","","traceDiagram"),out=E("output");
+    area.dataset.runtime="pages";
+    area.append(E("h4","Диапазон чтения в памяти"),E("p","В модели страница занимает 8 байтов. Каждая строка — одна страница, число в ячейке — адрес байта. Сдвинь начало с 6 на 7 при длине 2."));
+    function control(name,max,value){
+      const wrap=E("label"),range=E("input"),caption=E("span");
+      range.type="range";range.min=0;range.max=max;range.value=value;
+      range.oninput=paint;
+      wrap.append(caption,range);area.append(wrap);
+      return ()=>{caption.textContent=name+" · "+range.value;return Number(range.value)};
+    }
+    const start=control("Начальный адрес",15,6),size=control("Число байтов",8,2);
+    function paint(){
+      const a=start(),len=size(),end=a+len;
+      const count=len?Math.floor((end-1)/8)-Math.floor(a/8)+1:0;
+      const text=len?"Первый адрес "+a+", последний "+(end-1)+". Затронуто страниц — "+count+".":"Чтения нет. Затронуто страниц — 0.";
+      plot.replaceChildren();
+      picture(plot,{height:131,draw(s){
+        for(let i=0;i<24;i++){
+          const y=6+43*Math.floor(i/8);
+          if(i%8===0) label(s,24,y+21,"№"+i/8,"minor");
+          box(s,45+39*(i%8),y,35,String(i),i>=a&&i<end?"known":"idle");
+        }
+      }},text);
+      out.textContent=text;
+    }
+    out.setAttribute("aria-live","polite");area.append(plot,out);paint();
+    return area;
+  }
+
+  function slots(){
+    return choices("slots","Занятые места и работа процессора",["Одно место","Два места"],mode=>{
+      const capacity=mode+1;
+      const states=[
+        ["работает","нет",1,"Первая задача получила место. Горутина G1 исполняется на потоке с единственным P."],
+        ["ждёт сеть","нет",1,"G1 приостановлена до готовности сокета. P доступен другой горутине, но работа G1 ещё не закончена."],
+        ["ждёт сеть",mode?"работает":"отказ",capacity,mode?"Вторая отправка в slots прошла. G2 может исполнять Go-код, пока G1 ждёт. Одного P для этого достаточно.":"Буфер заполнен. TryStart сразу вернула false. Для второй работы горутина не создавалась."],
+        ["ждёт сеть",mode?"готово":"отказ",1,mode?"G2 завершилась и освободила своё место. G1 всё ещё удерживает первое.":"Вторая задача не стоит в очереди. Без повторного вызова она не запустится."],
+        ["готово",mode?"готово":"отказ",0,"Сокет стал доступен, G1 продолжила работу и вышла. Теперь свободны все места."]
+      ];
+      return player("GOMAXPROCS = 1",["Первая","Вторая","Занято"],states.map(([a,b,n,note])=>({
+        height:123,values:[a,b,n+"/"+capacity],n,note
+      })),(svg,s)=>{
+        s.values.slice(0,2).forEach((v,i)=>box(svg,8+i*176,7,166,(i+1)+" · "+v,v==="работает"?"current":v==="ждёт сеть"?"stalled":"idle"));
+        label(svg,180,65,"Буфер канала slots","minor");
+        for(let i=0;i<capacity;i++)box(svg,180-80*capacity+160*i+4,79,152,i<s.n?"занято":"свободно",i<s.n?"known":"idle");
+      });
+    });
+  }
+
+  function ack(){
+    return choices("ack","Когда можно снова писать в массив",["Без защиты","С подтверждением","С копией"],mode=>{
+      const copy=mode===2,wait=mode===1;
+      const steps=[
+        ["PAY","—","—","Отправитель записал три байта. Получатель пока не видит пакет."],
+        ["PAY","PAY","—",copy?"Отправитель скопировал данные в отдельный массив и передал срез копии.":"Получатель принял описание среза. Оба среза указывают на один массив. Чтение байтов ещё впереди."],
+        [wait?"PAY":"NEW",copy||wait?"PAY":"NEW","—",wait?"Отправитель ждёт закрытия Ack. До подтверждения он не может перезаписать PAY.":copy?"Отправитель записал NEW в рабочий буфер. Копия осталась прежней.":"В этом возможном порядке отправитель успел перезаписать массив. Между перезаписью и чтением нет синхронизации, возникает гонка."],
+        [wait?"PAY":"NEW",copy||wait?"PAY":"NEW",copy||wait?"PAY":"NEW",wait?"Получатель прочитал PAY, сохранил результат как строку и только затем закрыл Ack.":copy?"Получатель прочитал PAY из своей копии. За независимость пришлось заплатить копированием.":"Здесь получатель увидел NEW. При гонке на такой результат полагаться нельзя. Отправка среза не гарантирует завершения его обработки."],
+        ...(wait?[["NEW","—","PAY","Отправитель дождался закрытия Ack и записал NEW. Получатель больше не использует переданный срез. Строка PAY сохранена."]]:[])
+      ];
+      return player("Передача пакета",["Буфер","Данные","Прочитано"],steps.map(([a,b,c,note])=>({height:137,values:[a,b,c],note})),(svg,s)=>{
+        ["Рабочий массив",copy?"Срез копии":"Срез получателя","Строка"].forEach((title,i)=>{
+          const y=6+i*45;
+          label(svg,98,y+21,title,"minor");
+          [...s.values[i].padEnd(3,"·")].forEach((ch,j)=>box(svg,198+j*52,y,46,ch,s.values[i]==="—"?"idle":s.values[i]==="PAY"?"known":"stalled"));
+        });
+      });
+    });
+  }
+
+  function prune(){
+    return choices("prune","Ссылки за пределами длины среза",["Только укоротить","Очистить хвост"],clear=>{
+      const rows=[
+        ["ABCD",4,"Сохраняем A и C. В этой модели каждый объект доступен только из массива очереди."],
+        ["ACCD",4,"Записали C на место B. Ссылок на B больше нет. Две ячейки указывают на один C."],
+        [clear?"AC––":"ACCD",2,clear?"В последние две ячейки записали nil и вернули срез длиной 2. Ссылки на D больше нет.":"Вернули срез длиной 2. Его массив по-прежнему содержит D. Пока массив нужен, сборщик видит эту ссылку."]
+      ];
+      return player("Очередь указателей",["Длина","Хвост","Достижимы"],rows.map(([arr,n,note])=>({
+        height:153,arr,n,note,values:[String(n),n===4?"—":clear?"nil, nil":"C, D",[...new Set(arr.replaceAll("–",""))].join(", ")]
+      })),(svg,s)=>{
+        label(svg,180,18,"Ячейки исходного массива","minor");
+        [...s.arr].forEach((v,i)=>{
+          const x=12+86*i;
+          if(v!=="–")line(svg,x+38,60,50+86*"ABCD".indexOf(v),108,"edge");
+          box(svg,x,28,76,v==="–"?"nil":"→ "+v,i<s.n?"current":v==="–"?"idle":"stalled");
+        });
+        [..."ABCD"].forEach((v,i)=>box(svg,12+86*i,108,76,v,s.arr.includes(v)?"known":"idle"));
+      });
+    });
+  }
+
+  return {scheduler,garbage,budget,channel,pages,slots,ack,prune};
 })();

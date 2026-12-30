@@ -375,12 +375,17 @@ function lessonBody(root, m) {
       explain(index+1);
     });
   } else if (m.readingSections) {
+    const visual={
+      121:[12,goRuntimeLab.pages], 125:[12,goRuntimeLab.slots],
+      126:[8,goRuntimeLab.ack], 127:[11,goRuntimeLab.prune]
+    }[m.id];
     m.readingSections.forEach(([heading,body,commands],index)=>{
       root.append(E("h2",heading),E("p",body));
       if(commands) root.append(E("pre",commands,"transcript"));
       if(index+1===(m.trace?.after ?? 1)) root.append(lessonExperiment(m));
       if(index+1===(m.trace?.exampleAfter ?? 2)) root.append(...example);
       explain(index+1);
+      if(visual && index+1===visual[0]) root.append(visual[1]());
     });
   } else if (m.chapters) {
     root.append(...terms);
