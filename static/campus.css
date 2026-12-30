@@ -1226,3 +1226,7 @@ body:not(.portal) .tabs button,body:not(.portal) footer button { padding:8px 13p
 
 #campus .syllabusLesson a {border-radius:11px;overflow-wrap:anywhere;text-decoration:none}
 @media (max-width:520px){#campus .syllabusLesson {padding:6px} #campus .unitHead {padding:12px;gap:8px} #campus .unitHead h2 {font-size:18px}}
+
+#read h2.lessonSection {font-size:1.28rem;line-height:1.35;margin:1.8rem 0 .55rem}
+#read h3.exampleCaption {font-size:1rem;font-weight:650;line-height:1.45;margin:1.1rem 0 .3rem;color:#524584}
+#read .exampleCaption + p {margin-top:0}

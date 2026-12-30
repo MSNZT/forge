@@ -30,6 +30,21 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(not i or heading.strip(), m["id"])
                 self.assertTrue(body and all(line.strip() for line in body), m["id"])
 
+    def test_section_order(self):
+        from school import school
+        by_id = {m["id"]: m for m in modules}
+        for track in school(modules)["tracks"]:
+            if track["key"] not in ("go", "reliability"):
+                continue
+            for key in track["ids"]:
+                lesson = by_id[key]
+                with self.subTest(lesson=key):
+                    parts = lesson["theory"].split("\n\n")
+                    self.assertEqual(len(lesson["headings"]), len(parts))
+                    self.assertTrue(all(x.strip() for x in lesson["headings"]))
+                    for *_, position in lesson.get("guide", []):
+                        self.assertIn(position, range(len(parts) + 1))
+
     def test_independent_tracks(self):
         from school import school
         spec = school(modules)

@@ -27,7 +27,9 @@ function prediction(x) {
     return el;
   };
   const wrap=node("div","","primer");
-  wrap.append(node("p",x.story),node("pre",x.example),node("p",x.walk));
+  const sample=node("pre",x.example);
+  if(x.language) sample.dataset.lang=x.language;
+  wrap.append(node("p",x.story),sample,node("p",x.walk));
   for (const [name,text] of x.bridges||[]) {
     const term=node("section","","concept");
     term.append(node("h3",name),node("p",text));
@@ -169,6 +171,10 @@ function colorExamples(root, m) {
   }
   // Longer expressions must precede their one-character prefixes.
   const inline = new RegExp("(" + [
+    /\b(?:go (?:test|build|run|mod|list|tool)\b(?: (?:-[\w-]+|\.\/cmd\/\w+|\.\/\.\.\.|\w+\.go|\.\w+|[0-9]+))*)/.source,
+    /\b(?:context|errors|fmt|sync|atomic|runtime|pprof|bufio|io|strconv|time|strings|slices|json|grpc|status|http|httptest|sql|redis|ctx|rows|db|tx|srv|res|r|t|w)\.[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*(?:\([\w, .&]*\))?/.source,
+    /\b(?:[a-zA-Z_]\w*\.(?:go|mod|proto|sql)|nil|any|comparable|GOMAXPROCS|WaitGroup|CompareAndSwap|ReadFull|Scan|RowsAffected|QueryContext|QueryRowContext|ExecContext|BeginTx|Close|Commit|Rollback|Scan|WriteHeader|Shutdown|ServeHTTP|GOGC|alloc_space|inuse_space|allocs\/op|int64|uint64|Timeout|DeadlineExceeded|NOT_SERVING|SERVING)\b/.source,
+    /\b(?:map\[\w+\](?:\[\])?\w+|(?:len|cap|close|delete|append|copy)\([\w, .]*\))/.source,
     /student \/lab \$|\$\{[A-Za-z_]\w*(?::[-?][^}]+)?\}|\$[?!1]|\$|\/lab(?:\/[\w-]+(?:\.\w+)*)*|\[\d*\]\w+/.source,
     /\bgit (?:diff --cached|status --short|add|commit|diff|status|log|init|show|restore|switch|merge|rebase|fetch|push|pull|reset|revert|branch|clone)\b/.source,
     /\b(?:HEAD|GC|GOGC|GOMEMLIMIT|GOMAXPROCS|pprof|gRPC|JWT|HTTP|SQL|SELECT|WHERE|JOIN|GROUP BY|ORDER BY|LIMIT|NULL|FROM|INSERT|UPDATE|DELETE|BEGIN|COMMIT|ROLLBACK|EXPLAIN ANALYZE|EXPLAIN|ANALYZE|Dockerfile|Pod|Deployment|Service|ReplicaSet|git|docker|kubectl|curl|jq|readlink|mktemp|pg_restore|redis-cli|pwd|ls|cat|cd|echo|whoami|printf|go test|go vet|gofmt|return|int(?:32|64)?|func|panic|if|else if|else|true|false|bool|var|const|string|byte|rune|for|range|break|continue|switch|case|defer|chan|select|go|map|struct|interface|type|package|import|nil|error|make|append|copy|len|cap|solution\.go|where\.txt|greeting\.txt|Ctrl\+C|Tab|Enter)\b/.source,

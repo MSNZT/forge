@@ -12,11 +12,13 @@ def attach(modules):
         Path(__file__).with_suffix(".txt").read_text(encoding="utf-8").splitlines()
     ):
         key, title, story, example, walk, prompt, yes, no, why = line.split("~")
+        key, _, language = key.partition("@")
         pos = hashlib.sha256(prompt.encode()).digest()[0] % 2
         agenda.pop(key)["intro"] = dict(
             title=title,
             story=story,
             example=example.replace("↵", "\n"),
+            language=language or None,
             walk=walk,
             prompt=prompt,
             options=[no, yes] if pos else [yes, no],
@@ -84,4 +86,7 @@ def attach(modules):
 
     for line in Path(__file__).with_name("sections.txt").read_text(encoding="utf-8").splitlines():
         key, *headings = line.split("~")
-        index[key]["headings"] = headings
+        # Legacy headings start after the first two paragraphs.
+        key, _, offset = key.partition("@")
+        lesson = index[key]
+        lesson["headings"] = [""] * int(offset or 2) + headings

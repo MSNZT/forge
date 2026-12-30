@@ -343,6 +343,11 @@ window.addEventListener("load", async () => {
         }
         expect(choices.length>1 && messages.size===choices.length,"Варианты примера "+m.id);
       }
+      if (m.intro.language) {
+        const sample=$("#read .primer pre");
+        expect(sample?.dataset.lang === m.intro.language && sample.textContent === m.intro.example,
+          "Код для самопроверки "+m.id);
+      }
       if (m.id === "77") {
         for (const selector of ["p code","pre .tok-operator"]) {
           const tokens=document.querySelectorAll("#read .lessonOpening "+selector);

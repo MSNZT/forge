@@ -339,11 +339,11 @@ function lessonBody(root, m) {
 
   intro.querySelector("p").classList.add("goal");
   if (m.opening) root.append(lessonOpening(m.opening));
-  if(m.id==="76") root.append(traceTicket());
+
   const explain = position => {
     for(const [title,body,sample,walk,after] of m.guide||[]){
       if(position!==after)continue;
-      root.append(E("h3",title,"lessonSection"),E("p",body));
+      root.append(E("h3",title,"exampleCaption"),E("p",body));
       if(sample)root.append(E("pre",sample,sample.startsWith("$ ")?"transcript":""));
       if(walk)root.append(E("p",walk));
     }
@@ -387,13 +387,10 @@ function lessonBody(root, m) {
     }
     root.append(E("h3",x.name),...example);
   } else {
-    root.append(E("p",parts[0]));
     for(let i=0;i<parts.length;i++){
-      if(i>0) {
-        const heading=m.headings?.[i-2];
-        if(heading)root.append(E("h3",heading,"lessonSection"));
-        root.append(E("p",parts[i]));
-      }
+      const heading=m.headings?.[i];
+      if(heading) root.append(E("h2",heading,"lessonSection"));
+      root.append(E("p",parts[i]));
       if(terms[i])root.append(terms[i]);
       const exampleAt = {
         10:2, 12:2, 13:2, 14:2, 15:2, 16:2, 18:3, 19:3, 23:2, 24:2, 25:3, 26:2, 27:2, 28:4,
@@ -402,6 +399,7 @@ function lessonBody(root, m) {
         85:4, 86:2, 87:2, 93:3, 95:3, 96:3, 97:2, 98:2, 99:2, 104:5
       }[m.id] || 1;
       if(i+1===exampleAt) root.append(...example);
+      if(m.id==="76" && i===1) root.append(traceTicket());
       explain(i+1);
       if(m.id==="94" && i===3) root.append(saleRace());
       if(m.id==="103" && i===4) root.append(joinDemo());
