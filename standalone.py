@@ -51,7 +51,6 @@ book.append(make('small','GO  /  '+courseData.length+' ГЛАВ  /  '+taskCount+
 function showChapter(i){
  const m=courseData[i];nav.value=i;chapter.replaceChildren(make('h2',m.title),make('strong',m.summary));
  if(m.opening)chapter.append(lessonOpening(m.opening));
- chapter.append(prediction(m.intro));
  for(const [title,body,sample,walk] of m.guide||[])chapter.append(detail(title,body),make('pre',sample),make('p',walk));
  algorithmLab(chapter,m.id);
  if(m.reasonCheck)chapter.append(make('p',m.reasonCheck.question),reveal('Сверить объяснение',make('p',m.reasonCheck.answer)));
@@ -60,6 +59,7 @@ function showChapter(i){
  else
  for(let s of m.theory.split('\\n\\n'))chapter.append(make('p',s))
  chapter.append(make('pre',m.example.code),make('p',m.example.why),reveal(m.example.question,make('p',m.example.answer)));
+ chapter.append(prediction(m.intro));
  chapter.append(detail(m.caseStudy.title,m.caseStudy.prompt),reveal("Сверить рассуждение",make("p",m.caseStudy.explanation)));
  const offset=courseData.slice(0,i).reduce((n,c)=>n+c.items.length,0);
  for(let [j,t] of m.items.entries()){

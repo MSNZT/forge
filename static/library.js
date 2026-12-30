@@ -9,7 +9,7 @@ const lessonText = (() => {
     if(cache.has(m))return cache.get(m);
     const i=m.intro, coach=state.school.coaching[m.id];
     const fields=[
-      m.opening,i.title,i.story,i.example,i.walk,i.bridges,i.prompt,
+      m.opening,i.story,i.example,i.walk,i.bridges,i.prompt,
       m.headings,m.guide?.map(g=>g.slice(0,4)),
       m.chapters?.map(c=>[c.title,c.blocks]) || m.readingSections ||
         m.algorithmSections || m.theory.split("\n\n"),
@@ -122,7 +122,7 @@ customElements.define("forge-library",class extends HTMLElement {
       for(const {m,hits,match} of ranked.sort((a,b)=>a.rank-b.rank)){
         const url=match ? lessonText.path(m,null,q) : routing.lessonPath(m);
         const line=routing.link("",url,"searchLesson");
-        line.append(E("small",trackFor(m).name+" · "+m.id),E("b",m.title));
+        line.append(E("small",trackFor(m).name),E("b",m.title));
         if(match) line.append(lessonText.snippet(match,q));
         results.append(line);
         for(const t of hits)results.append(routing.link(t.title,routing.taskPath(t),"hit"));

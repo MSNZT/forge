@@ -167,10 +167,11 @@ function enrich(r, mode) {
       );
   }
 }
-async function transition(t, next) {
+async function transition(t, next, advance=false) {
   if (busy || !t) return;
+  const autoStart = advance && run && run === passedRun;
   if (run) {
-    if (!confirm("Сменить лабораторию и удалить её временные файлы?")) return;
+    if (!autoStart && !confirm("Сменить лабораторию и удалить её временные файлы?")) return;
     if (!(await action("stop"))) return;
   }
   // A reload on the catalogue leaves the old lab detached from the editor.
@@ -196,7 +197,7 @@ async function transition(t, next) {
   $("#search").value = "";
   item = null;
   await select(t);
-  if (session?.kind === "Дежурство" && !state.reading) await action("start");
+  if ((autoStart || session?.kind === "Дежурство") && !state.reading && !run && item === t) await action("start");
 }
 function openRoundTask(t) {
   if (!session) return;
@@ -221,7 +222,7 @@ function move(delta) {
   if (!session) return courseMove(delta);
   let pos = session.pos + delta;
   if (pos >= session.ids.length) return summary();
-  if (pos >= 0) transition(byID(session.ids[pos]), { ...session, pos });
+  if (pos >= 0) return transition(byID(session.ids[pos]), { ...session, pos }, delta === 1);
 }
 function summary() {
   if (!session || busy) return;
@@ -294,7 +295,7 @@ function roadmap() {
         entry.id = "node" + m.id;
         entry.append(
           button(
-            m.id + "　" + m.title,
+            m.title,
             () => {
               modal.close();
               scope = trackFor(m).key;
@@ -317,7 +318,7 @@ function roadmap() {
         for (let id of m.requires)
           deps.append(
             button(
-              id + " " + moduleBy(id).title,
+              moduleBy(id).title,
               () => {
                 render("Все ветки");
                 let n = $("#node" + id);
@@ -371,7 +372,7 @@ function setup(kind) {
     ["alg", "Алгоритмы на Go"],
     ["any", "Вся программа"],
     ...tracks.filter(x=>x.key!=="algo").map((x) => ["topic:" + x.key, x.name]),
-    ...state.modules.map((m) => [m.id, m.id + " · " + m.title]),
+    ...state.modules.map((m) => [m.id, m.title]),
   ]);
   if (interview) topic.value = "alg";
   let pool = picker([

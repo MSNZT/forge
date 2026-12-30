@@ -2,13 +2,17 @@
 function lessonOpening(sections) {
   const block = document.createElement("section");
   block.className = "lessonOpening";
-  sections.forEach(([heading, ...paragraphs], index) => {
-    const title = document.createElement(index ? "h3" : "h2");
-    title.textContent = heading;
-    block.append(title);
+  sections.forEach(([heading, ...paragraphs]) => {
+    if (heading) {
+      const title = document.createElement("h3");
+      title.textContent = heading;
+      block.append(title);
+    }
     for (const text of paragraphs) {
-      const p = document.createElement("p");
-      p.textContent = text;
+      const sample = text.match(/^>(\w+) ([\s\S]+)$/);
+      const p = document.createElement(sample ? "pre" : "p");
+      p.textContent = sample ? sample[2] : text;
+      if (sample) p.dataset.lang = sample[1];
       block.append(p);
     }
   });
@@ -23,7 +27,7 @@ function prediction(x) {
     return el;
   };
   const wrap=node("div","","primer");
-  wrap.append(node("h2",x.title),node("p",x.story),node("pre",x.example),node("p",x.walk));
+  wrap.append(node("p",x.story),node("pre",x.example),node("p",x.walk));
   for (const [name,text] of x.bridges||[]) {
     const term=node("section","","concept");
     term.append(node("h3",name),node("p",text));
@@ -90,13 +94,17 @@ function codeWindow(pre, payload, commands) {
 // Tokenize text nodes only. Never interpret lesson contents as HTML.
 function colorExamples(root, m) {
   const commands = /^(?:nginx|pwd|cd|ls|stat|ln|umask|exec|gzip|truncate|sha256sum|du|df|timeout|mktemp|tr|cut|cat|echo|printf|mkdir|touch|cp|mv|rm|diff|git|curl|docker|kubectl|go|psql|pg_dump|pg_restore|createdb|sqlite3|redis-cli|chmod|chown|ps|tar|find|grep|awk|sed|sort|uniq|sleep|kill|wait|nano|whoami|head|tail|readlink|set|export|bash|sh|id|wc|jq|true|false|test|ss|ip|env|python3?|pip|make|k6)$/;
-  const tokens = /\.\/(?:release|inspect|incident|run)\b|"[^"\n]*"|'[^'\n]*'|https?:\/\/[^\s;]+|\/\/.*|\$[?!\w]+|--?[\w-]+|[\w.]+|>>|&&|\|\||[>|<;]|\s+|./gu;
+  const operator = />>=|<<=|&\^=|\.\.\.|>=|<=|!=|==|:=|\+=|-=|\*=|\/=|%=|\+\+|--|<-|=>|>>|<<|&&|\|\||&\^|[>|<=!;+*%&]/;
+  const tokens = new RegExp([
+    /\.\/(?:release|inspect|incident|run)\b|"[^"\n]*"|'[^'\n]*'|https?:\/\/[^\s;]+|\/\/.*|\$[?!\w]+|--?\w[\w-]*/.source,
+    operator.source, /[\w.]+|\s+|./.source
+  ].join("|"), "gu");
   function paint(node,line) {
     for(const word of line.match(tokens) || []) {
       const cls = (commands.test(word) || word.startsWith("./")) ? "command" :
         /^['"]/.test(word) ? "literal" : /^--?\w/.test(word) ? "flag" :
-        /^[|><&;$]/.test(word) ? "operator" :
-        /^(rate|increase|histogram_quantile|thresholds|readinessProbe|httpGet|periodSeconds|failureThreshold|export|default|function|const|workdir|entrypoint|copy|cmd|run|env|services|image|command|environment|spec|selector|ports|targetPort|replicas|strategy|rollingUpdate|maxSurge|maxUnavailable|location|proxy_set_header|client_max_body_size|default_type|root|always|proxy_pass|proxy_next_upstream|proxy_next_upstream_tries|add_header|func|return|package|import|var|int|string|if|else|for|range|defer|case|continue|break|chan|interface|map|nil|type|struct|select|from|where|left|right|inner|outer|join|on|and|or|in|is|asc|desc|coalesce|values|order|by|group|as|limit|with|distinct|explain|analyze|buffers|format|index|include|begin|commit|rollback|savepoint|vacuum|release|returning|update|delete|create|table|primary|key|references|update|insert|into|null|not|check|unique|having|count|avg|sum|filter|def|class|async|await|assert|except|try|finally|raise|yield|None|True|False|lambda)$/i.test(word) ? "keyword" :
+        (word.startsWith("$") || (!/^[\w.]/.test(word) && operator.test(word))) ? "operator" :
+        /^(rate|increase|histogram_quantile|thresholds|readinessProbe|httpGet|periodSeconds|failureThreshold|export|default|function|const|workdir|entrypoint|copy|cmd|run|env|services|image|command|environment|spec|selector|ports|targetPort|replicas|strategy|rollingUpdate|maxSurge|maxUnavailable|location|proxy_set_header|client_max_body_size|default_type|root|always|proxy_pass|proxy_next_upstream|proxy_next_upstream_tries|add_header|func|bool|switch|fallthrough|const|append|len|cap|copy|rpc|message|service|returns|return|package|import|var|int|string|if|else|for|range|defer|case|continue|break|chan|interface|map|nil|type|struct|select|from|where|left|right|inner|outer|join|on|and|or|in|is|asc|desc|coalesce|values|order|by|group|as|limit|with|distinct|explain|analyze|buffers|format|index|include|begin|commit|rollback|savepoint|vacuum|release|returning|update|delete|create|table|primary|key|references|update|insert|into|null|not|check|unique|having|count|avg|sum|filter|def|class|async|await|assert|except|try|finally|raise|yield|None|True|False|lambda)$/i.test(word) ? "keyword" :
         /^\d+$/.test(word) ? "number" : word.startsWith("//") ? "comment" : "";
       node.append(cls ? element("span",word,"tok-"+cls) : document.createTextNode(word));
     }
@@ -106,10 +114,10 @@ function colorExamples(root, m) {
     const raw = pre.textContent;
     const file = pre.dataset.solution;
     const solution = file !== undefined;
-    const language = solution && (file ? ({
+    const language = solution ? (file ? ({
       go:"Go", py:"Python", sql:"SQL", js:"JavaScript", sh:"Bash", json:"JSON",
       conf:"Nginx", prom:m.id==="144"?"LogQL":"PromQL", yaml:"YAML", yml:"YAML"
-    }[file.split(".").pop()] || file) : "Bash");
+    }[file.split(".").pop()] || file) : "Bash") : pre.dataset.lang;
     const primer = !!pre.closest(".primer");
     const transcript = pre.classList.contains("transcript") ||
       (primer && /^(?:student \/lab )?\$ /m.test(raw));
@@ -125,7 +133,7 @@ function colorExamples(root, m) {
       ["19","20","23","24","25","26","27","28","29","30","33"].includes(m.id) &&
       /^(?:from |import |(?:async )?def |for |try:|conn\.execute\(|r\.set\(|\w+\s*=)/m.test(raw);
     const goSample=m.go && !transcript && !primer && /:=|\.WithLabelValues\(|\b(?:func|var|interface|map|struct)\b/.test(raw);
-    if(!solution && !pythonSample && !k6 && !config && !goSample && !observability && !nginx && !shell && !sql && !((m.trace || m.algorithmSections) && !primer) && !/\b(func|return|SELECT|def|package|select|defer|type)\b/.test(raw)) continue;
+    if(!language && !pythonSample && !k6 && !config && !goSample && !observability && !nginx && !shell && !sql && !((m.trace || m.algorithmSections) && !primer) && !/\b(func|return|SELECT|def|package|select|defer|type)\b/.test(raw)) continue;
     pre.classList.add("snippet");
     if(language) pre.dataset.lang=language;
     else if(config) pre.dataset.lang=config;
@@ -159,10 +167,22 @@ function colorExamples(root, m) {
     const payload = solution ? raw : transcript ? inputs.join("\n") : plainShell ? raw : "";
     if (payload) codeWindow(pre, payload, solution ? !file : true);
   }
+  // Longer expressions must precede their one-character prefixes.
+  const inline = new RegExp("(" + [
+    /student \/lab \$|\$\{[A-Za-z_]\w*(?::[-?][^}]+)?\}|\$[?!1]|\$|\/lab(?:\/[\w-]+(?:\.\w+)*)*|\[\d*\]\w+/.source,
+    /\bgit (?:diff --cached|status --short|add|commit|diff|status|log|init|show|restore|switch|merge|rebase|fetch|push|pull|reset|revert|branch|clone)\b/.source,
+    /\b(?:HEAD|GC|GOGC|GOMEMLIMIT|GOMAXPROCS|pprof|gRPC|JWT|HTTP|SQL|SELECT|WHERE|JOIN|GROUP BY|ORDER BY|LIMIT|NULL|FROM|INSERT|UPDATE|DELETE|BEGIN|COMMIT|ROLLBACK|EXPLAIN ANALYZE|EXPLAIN|ANALYZE|Dockerfile|Pod|Deployment|Service|ReplicaSet|git|docker|kubectl|curl|jq|readlink|mktemp|pg_restore|redis-cli|pwd|ls|cat|cd|echo|whoami|printf|go test|go vet|gofmt|return|int(?:32|64)?|func|panic|if|else if|else|true|false|bool|var|const|string|byte|rune|for|range|break|continue|switch|case|defer|chan|select|go|map|struct|interface|type|package|import|nil|error|make|append|copy|len|cap|solution\.go|where\.txt|greeting\.txt|Ctrl\+C|Tab|Enter)\b/.source,
+    /(?<![\wа-яА-Я])--?[a-zA-Z][\w-]*(?=\s|$|[,.])/.source, operator.source.replace("!;",""), /(?<=\s)[\/-](?=\s)/.source
+  ].join("|") + ")", "gu");
   for(const p of root.querySelectorAll("p,summary")) {
     if(p.children.length) continue;
-    const pieces = p.textContent.split(/(student \/lab \$|\$\{[A-Za-z_]\w*(?::[-?][^}]+)?\}|\$[?!1]|\$|\b(?:docker|kubectl|curl|jq|readlink|mktemp|pg_restore|redis-cli|pwd|ls|cat|cd|echo|whoami|return|int|func|panic|solution\.go|where\.txt|greeting\.txt|Ctrl\+C|Tab|Enter)\b|\/lab(?:\/[\w.-]+)*|>>?)/g);
-    if(pieces.length>1) p.replaceChildren(...pieces.map((v,i)=> i%2 ? element("code",v) : v));
+    const value=p.textContent;
+    const term = p.matches(".lessonOpening > p:first-child") && value.match(/^([^.,—]{2,36}) — /u);
+    const pieces = value.slice(term ? term[1].length : 0).split(inline);
+    if(term || pieces.length>1) {
+      p.replaceChildren(...pieces.map((v,i)=> i%2 ? element("code",v) : v));
+      if(term)p.prepend(element("strong",term[1]));
+    }
   }
 }
 

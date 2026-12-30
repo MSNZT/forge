@@ -65,7 +65,7 @@ window.addEventListener("load", async () => {
     document.querySelector('a[href="/tracks/linux"]').click();
     await idle();
     expect(location.pathname==="/tracks/linux","Адрес направления");
-    document.querySelector(".openLesson").click();
+    document.querySelector(".unitTheory").click();
     await idle();
     expect(location.pathname==="/learn/01-pwd/theory","Адрес урока");
     $("#notes").click();
@@ -132,10 +132,10 @@ window.addEventListener("load", async () => {
       expect($("#read").dataset.mode === "theory" && moduleNow === m, m.id);
       if (m.opening) {
         const opening=$("#read .lessonOpening");
-        expect(opening && opening.nextElementSibling?.classList.contains("primer"),"Введение до первого вопроса "+m.id);
+        expect(opening && !$("#read .readingOutline") && (opening.compareDocumentPosition($("#read .primer")) & Node.DOCUMENT_POSITION_FOLLOWING),"Введение до первого вопроса "+m.id);
         expect(opening.offsetHeight && !opening.querySelector("details,button"),"Открытый текст введения "+m.id);
-        expect(m.opening.flat().every(text=>opening.textContent.includes(text)),"Текст введения "+m.id);
-        expect(lessonText.find(m,m.opening[0][0]),"Поиск по введению "+m.id);
+        expect(m.opening.flat().every(text=>opening.textContent.includes(text.startsWith(">") ? text.slice(text.indexOf(" ")+1) : text)),"Текст введения "+m.id);
+        expect(lessonText.find(m,m.opening[0][1].slice(0,32)),"Поиск по введению "+m.id);
       }
       expect(!$("#read .caseStudy .explanation"),"Сначала условие "+m.id);
       $("#read .caseStudy button").click();
@@ -424,13 +424,12 @@ window.addEventListener("load", async () => {
       for (const tab of ["task","notes","theory"]) {
         $("#" + tab).click();
         if (tab==="task") {
-          const help=$("#read .clues button");
-          expect(help && !$("#read .workedAnswer") && !$("#read .taskHint"),"Самостоятельная попытка "+m.id);
+          const [help,reveal]=document.querySelectorAll("#read .clues button");
+          expect(help && reveal && !$("#read .workedAnswer") && !$("#read .taskHint"),"Самостоятельная попытка "+m.id);
+          reveal.click();
+          expect(!$("#read .taskHint"),"Эталон доступен отдельно "+m.id);
           help.click();
-          expect($("#read .taskReason") && !$("#read .taskHint"),"Ориентир "+m.id);
-          help.click();
-          expect($("#read .taskHint") && !$("#read .workedAnswer"),"Подсказка "+m.id);
-          help.click();
+          expect($("#read .taskReason") && $("#read .taskHint"),"Подсказка "+m.id);
           const answer=$("#read .workedAnswer");
           const code=answer.querySelector(".codeWindow > pre");
           expect(code && code.textContent===item.answer,"Исходный текст решения "+m.id);

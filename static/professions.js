@@ -123,7 +123,7 @@ function showRole(role, index) {
     const content=E("div","","blockBody");
     for(const m of lessons) {
       const row=routing.link("",routing.lessonPath(m,role),"lessonLink");
-      row.append(E("span",m.items.every(done)?"✓":"○"),E("b",m.id+" · "+m.title),E("em",m.items.filter(done).length+" / "+m.items.length));
+      row.append(E("span",m.items.every(done)?"✓":"○"),E("b",m.title),E("em",m.items.filter(done).length+" / "+m.items.length));
       content.append(row);
     }
     const checks=E("div","","blockActions");

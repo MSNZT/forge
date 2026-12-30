@@ -60,6 +60,7 @@ let state,
   run,
   dashboard = null,
   fileRevision = "",
+  passedRun = null,
   busy = false;
 let term = new Terminal({
   cursorBlink: true,
@@ -82,6 +83,7 @@ function size() {
 }
 new ResizeObserver(size).observe($("#terminal"));
 term.onData((input) => {
+  passedRun = null;
   for (let i = 0; i < input.length;) {
     let end = Math.min(i + 4096, input.length);
     if (
@@ -138,7 +140,7 @@ function nav() {
       },
       show ? "open" : "",
     );
-    b.prepend(element("b", m.id));
+
     const completed = t => session ? session.passed[t.id] : done(t);
     b.append(element("em", available.filter(completed).length + "/" + available.length));
     n.append(b);
@@ -185,7 +187,7 @@ function read(mode = "task") {
       "span",
       session
         ? session.kind
-        : mode === "theory" ? trackFor(moduleNow).name + " / Урок " + moduleNow.id : moduleNow.title,
+        : mode === "theory" ? trackFor(moduleNow).name : moduleNow.title,
       "eyebrow",
     ),
     element("h1", title),
@@ -243,20 +245,21 @@ function read(mode = "task") {
       const d=element("section","","workedAnswer");
       const source=element("pre",body);
       source.dataset.solution = item.file || "";
-      d.append(element("h3","Разбор решения"),source);
-      const reveal = button("Нужен ориентир", () => {
-        if (!note.isConnected) {
-          clue.prepend(note);
-          reveal.textContent = "Получить подсказку";
-        } else if (!hint.isConnected) {
-          reveal.before(hint);
-          reveal.textContent = "Показать решение";
-        } else {
-          reveal.replaceWith(d);
+      d.append(element("h3","Эталонное решение"),source);
+      const solved = session ? session.passed[item.id] : done(item);
+      if (solved) {
+        clue.append(d);
+      } else {
+        const help = button("Подсказка", () => {
+          help.replaceWith(note,hint);
+          colorExamples(clue,moduleNow);
+        }, "thinkAction");
+        const answer = button("Показать эталон", () => {
+          answer.replaceWith(d);
           colorExamples(d,moduleNow);
-        }
-      }, "thinkAction");
-      clue.append(reveal);
+        }, "thinkAction");
+        clue.append(help,answer);
+      }
       r.append(clue);
     }
     const p = !session?.assessment && state.progress[item.id];
@@ -485,6 +488,7 @@ function showCode(show) {
   else if (run) term.focus();
 }
 function draft() {
+  passedRun = null;
   draftStore.setItem(codeKey(), $("#source").value);
   $("#saved").textContent = "Черновик";
 }
@@ -643,12 +647,14 @@ async function action(op) {
       data = await reply(res);
     }
     if (op === "check") {
+      passedRun = data.ok ? run : null;
       markCheck(data.ok, data.solution);
       const prev = state.progress[item.id] || [0, 0];
       state.progress[item.id] = data.progress ?? [prev[0] + 1, prev[1] || Number(data.ok)];
       nav();
       if (data.ok) {
-        result("✓ Задание выполнено.", true);
+        const another = session ? session.pos+1 < session.ids.length : moduleNow.items.at(-1)!==item;
+        result("✓ Задание выполнено." + (another ? " При переходе дальше временные файлы будут удалены." : ""), true);
         $("#result").append(
           button(session ? "Далее →" : nextCaption(), () => move(1)),
         );
@@ -673,6 +679,7 @@ async function action(op) {
       old?.close();
       const fresh = data.run !== run;
       run = data.run;
+      if (fresh) passedRun = null;
       dashboard = data.dashboard ? {run,url:data.dashboard} : null;
       if (run) {
         if (item.file) {
@@ -754,11 +761,12 @@ for (let op of ["start", "reset", "stop", "check"])
 document.addEventListener("keydown", (e) => {
   if ($("dialog[open]") || document.body.classList.contains("portal")) return;
   if (e.key === "Escape") document.body.classList.remove("show", "full");
-  if (e.ctrlKey && e.key === "Enter") {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !e.isComposing && !e.repeat) {
     e.preventDefault();
+    e.stopPropagation();
     $("#check").click();
   }
-});
+}, true);
 window.addEventListener("DOMContentLoaded", async () => {
   try {
     const data = window.forgeBook || (await (await fetch("/data")).json());

@@ -134,7 +134,7 @@ function catalog(key) {
           E("p","Посчитай стоимость билетов в редакторе справа. Параллельно осваивай терминал Linux и Git. Базы данных понадобятся, когда начнёшь сохранять заказы."),
           routing.link("Начать первый урок →",routing.lessonPath(moduleBy("76"),roleBy("backend")),"cta"),
           routing.link("Программа Go-бэкенда","/careers/backend","back"));
-      } else info.append(E("small", t.name + "   /   Урок " + lesson.id),
+      } else info.append(E("small", t.name),
         E("h1",current ? current.title : lesson.title),
         E("p",current ? lesson.title : lesson.summary),
         B(active ? "Вернуться в лабораторию →" : selected ? "Продолжить →" : "Начать урок →",
@@ -179,23 +179,31 @@ function catalog(key) {
         "cta",
       ),
     );
+  const syllabus = E("div","","syllabus");
   for (const id of g.ids) {
-    const m = moduleBy(id),
-      d = E("section", "", "phase"),
-      s = E("div","","phaseTitle");
-    const txt = E("div");
-    txt.append(E("b", m.title), E("span", m.summary));
-    s.append(
-      E("i", m.id),
-      txt,
-      E("em", m.items.filter(done).length + " / " + m.items.length),
-    );
-    d.append(s);
-    if (m === next) d.classList.add("focus");
-    d.append(routing.link("Открыть урок →",routing.lessonPath(m),"openLesson"));
-    for(const t of m.items) d.append(routing.link((done(t) ? "✓  " : "") + t.title,routing.taskPath(t),"bankTask"));
-    campus.append(d);
+    const m=moduleBy(id), count=m.items.filter(done).length;
+    const card=E("article","",m===next?"unit currentUnit":"unit");
+    const header=routing.link("",routing.lessonPath(m),"unitHead");
+    const label=E("div");
+    label.append(E("h2",m.title),E("p",m.summary));
+    const stat=E("span",count+" / "+m.items.length,"unitStat");
+    stat.setAttribute("aria-label","Решено "+count+" из "+m.items.length);
+    header.append(label,stat);
+    const list=E("ul","","unitTasks");
+    for (const task of m.items) {
+      const row=E("li"), link=routing.link("",routing.taskPath(task),"unitTask");
+      const status=E("span",done(task)?"✓":"","unitMark");
+      status.setAttribute("aria-label",done(task)?"Решено":"Не решено");
+      link.append(status,E("span",task.title));
+      row.append(link);
+      list.append(row);
+    }
+    const bar=E("div","","unitActions");
+    bar.append(routing.link("Теория →",routing.lessonPath(m),"unitTheory"),E("span","Практика"));
+    card.append(header,bar,list);
+    syllabus.append(card);
   }
+  campus.append(syllabus);
 }
 function useBank(t) {
   scope = trackFor(locate(t)).key;
@@ -219,6 +227,7 @@ function nextCaption() {
 function courseMove(delta) {
   const a = tasksFor(moduleNow),
     t = a[a.indexOf(item) + delta];
+  if (t && delta === 1 && run && run === passedRun) return transition(t, null, true);
   if (t) return launch(t);
   learn(moduleNow, delta < 0 ? 1 : 3);
 }
@@ -330,9 +339,7 @@ function lessonBody(root, m) {
 
   intro.querySelector("p").classList.add("goal");
   if (m.opening) root.append(lessonOpening(m.opening));
-  root.append(intro);
   if(m.id==="76") root.append(traceTicket());
-  root.append(reasoning);
   const explain = position => {
     for(const [title,body,sample,walk,after] of m.guide||[]){
       if(position!==after)continue;
@@ -380,7 +387,7 @@ function lessonBody(root, m) {
     }
     root.append(E("h3",x.name),...example);
   } else {
-    root.append(E("h2",m.id==="76"?"Как прочитать функцию":x.name),E("p",parts[0]));
+    root.append(E("p",parts[0]));
     for(let i=0;i<parts.length;i++){
       if(i>0) {
         const heading=m.headings?.[i-2];
@@ -407,20 +414,7 @@ function lessonBody(root, m) {
     root.append(...terms.slice(parts.length));
   }
 
-  const topics=[...root.querySelectorAll("h2,h3.lessonSection")].filter(h=>!intro.contains(h));
-  if(topics.length>=4){
-    const outline=E("div","","readingOutline");
-    outline.append(E("small","В этом уроке"));
-    for(const heading of topics){
-      const link=B(heading.textContent,()=>{
-        heading.tabIndex=-1;
-        heading.focus({preventScroll:true});
-        heading.scrollIntoView({block:"start"});
-      });
-      outline.append(link);
-    }
-    intro.after(outline);
-  }
+  root.append(intro,reasoning);
   if(m.reasonCheck){
     const c=m.reasonCheck;
     root.append(section("Проверка рассуждения",E("p",c.question),
