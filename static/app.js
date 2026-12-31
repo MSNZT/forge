@@ -97,9 +97,10 @@ term.onData((input) => {
   }
 });
 const done = (t) => !!state.progress[t.id]?.[1];
+const collapsedMatches=new Set();
 function nav() {
   const n = $("nav"),
-    q = $("#search").value.toLowerCase().trim();
+    q = lessonText.fold($("#search").value);
   const block = careerBlock(moduleNow);
   const groupModules = session ? [...new Set(session.ids.map(id => locate(byID(id))))] :
     block ? blockModules(block) : trackFor(moduleNow).ids.map(moduleBy);
@@ -109,54 +110,35 @@ function nav() {
   $("#total").textContent = total + " из " + subset.length;
   $("#progress").max = subset.length;
   $("#progress").value = total;
-  n.replaceChildren();
-  let group;
-  for (const m of groupModules) {
-    const available = session ? subset.filter(t=>locate(t)===m) : m.items;
-    const hits = available.filter((t) =>
-      [
-        m.id,
-        m.title,
-        m.section,
-        t.title,
-        t.goal,
-        t.note,
-        t.stack || "",
-        t.file || "",
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(q),
-    );
-    const reading = q && !session && lessonText.find(m,q);
-    if (!hits.length && !reading) continue;
-    if (group !== m.section) n.append(element("small", (group = m.section)));
-    const show = q || expanded === m.id;
-    const b = button(
-      m.title,
-      () => {
-        expanded = expanded === m.id ? "" : m.id;
-        nav();
-      },
-      show ? "open" : "",
-    );
-
-    const completed = t => session ? session.passed[t.id] : done(t);
-    b.append(element("em", available.filter(completed).length + "/" + available.length));
-    n.append(b);
-    if (reading) n.append(routing.link("К совпадению в теории →",lessonText.path(m,career,q),"sub"));
-    if (show)
-      for (const t of hits) {
-        const cell = session ? button(t.title,()=>openRoundTask(t),"sub"+(item===t?" active":"")) : routing.link(
-          t.title,
-          routing.taskPath(t,"task",career),
-          "sub" + (item === t ? " active" : ""),
-        );
-        cell.prepend(element("i", "", completed(t) ? "done" : ""));
-        n.append(cell);
-      }
+  const lessons=[];
+  const completed=t=>session ? !!session.passed[t.id] : done(t);
+  for(const m of groupModules){
+    const available=session ? subset.filter(t=>locate(t)===m) : m.items;
+    const titleMatch=[m.id,m.title,m.section].some(v=>lessonText.fold(v||"").includes(q));
+    const hits=titleMatch ? available : available.filter(t=>
+      [t.title,t.goal,t.note,t.stack,t.file].some(v=>v && lessonText.fold(v).includes(q)));
+    const match=!!(q && !session && lessonText.find(m,q));
+    if(!hits.length && !match) continue;
+    const open=q ? !collapsedMatches.has(m.id) : expanded===m.id;
+    lessons.push({
+      id:m.id,title:m.title,section:m.section,open,current:m===moduleNow,match,
+      count:available.length,passed:available.filter(completed).length,
+      path:session ? undefined : match ? lessonText.path(m,career,q) :
+        m===moduleNow ? routing.taskPath(item,"theory",career) : routing.lessonPath(m,career),
+      entries:open ? hits.map(t=>({
+        id:t.id,title:t.title,current:item===t,done:completed(t),
+        path:session ? undefined : routing.taskPath(t,"task",career),
+        select:session ? ()=>openRoundTask(t) : undefined
+      })) : []
+    });
   }
-  if (!n.children.length) n.append(element("p", "Ничего не найдено"));
+  ForgeTask.renderOutline(n,{lessons,toggle(id){
+    if(q){
+      if(collapsedMatches.has(id)) collapsedMatches.delete(id);
+      else collapsedMatches.add(id);
+    }else expanded=expanded===id?"":id;
+    nav();
+  }});
 }
 const lessonOffsets = new Map();
 function read(mode = "task") {
@@ -659,12 +641,31 @@ async function action(op) {
     routing.flush();
   }
 }
-$("#menu").onclick = () => document.body.classList.toggle("show");
-new MutationObserver(() => $("#menu").setAttribute("aria-expanded", String(document.body.classList.contains("show"))))
-  .observe(document.body,{attributes:true,attributeFilter:["class"]});
+const wideOutline=matchMedia("(min-width: 1360px)");
+const docked=()=>wideOutline.matches && !document.body.matches(".preview,.full");
+function syncOutline(){
+  const visible=docked() ? !document.body.classList.contains("hideOutline") : document.body.classList.contains("show");
+  $("#menu").setAttribute("aria-expanded",String(visible));
+  $("#menu").title=visible?"Скрыть содержание":"Показать содержание";
+}
+if(draftStore.getItem("forge:outline")==="hidden") document.body.classList.add("hideOutline");
+$("#menu").onclick=()=>{
+  if(docked()){
+    const hidden=document.body.classList.toggle("hideOutline");
+    draftStore.setItem("forge:outline",hidden?"hidden":"visible");
+  }else document.body.classList.toggle("show");
+  syncOutline();
+  if($("#menu").getAttribute("aria-expanded")==="true") $("nav .active")?.scrollIntoView({block:"nearest"});
+};
+wideOutline.addEventListener("change",()=>{
+  document.body.classList.remove("show");
+  syncOutline();
+});
+new MutationObserver(syncOutline).observe(document.body,{attributes:true,attributeFilter:["class"]});
+syncOutline();
 $("#help").onclick = () => $("dialog").showModal();
 $("#close").onclick = () => $("dialog").close();
-$("#search").oninput = nav;
+$("#search").oninput = ()=>{collapsedMatches.clear();nav()};
 for (let id of ["task", "theory", "notes"])
   $("#" + id).onclick = () => read(id);
 $("#prev").onclick = () => {

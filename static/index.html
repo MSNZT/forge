@@ -52,7 +52,7 @@
         <button id="professions">Профессии</button>
         <button id="topics">Направления</button>
         <header>
-          <button id="menu" aria-label="Задания направления" aria-expanded="false">Содержание</button>
+          <button id="menu" aria-controls="outline" aria-label="Задания направления" aria-expanded="false">Содержание</button>
           <forge-trail class="crumb" id="crumb" role="navigation"></forge-trail>
           <span class="space"></span>
           <span id="total"></span><progress id="progress" aria-label="Прогресс"></progress>
@@ -71,7 +71,8 @@
     </div>
     <div id="campus" class="wrap"><p>Загружаем курс…</p></div>
     <main>
-      <aside>
+      <aside id="outline" aria-label="Содержание">
+        <strong class="outlineTitle">Содержание</strong>
         <div class="modes">
           <button id="path">Все связи тем <span>↗</span></button>
           <button id="atlas">Алгоритмы <span>▷</span></button>
@@ -85,7 +86,7 @@
           placeholder="Теория и задания"
           aria-label="Поиск"
         />
-        <nav></nav>
+        <nav aria-label="Уроки и задания"></nav>
       </aside>
       <article>
         <div class="tabs">

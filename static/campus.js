@@ -494,8 +494,10 @@ divider.onpointerdown = e => {
 };
 divider.onpointermove = e => {
   if (!divider.hasPointerCapture(e.pointerId)) return;
-  const box = $("main").getBoundingClientRect();
-  resizeLesson(100 * (e.clientX - box.left - 19) / (box.width - 24), false);
+  const left=$("main > article").getBoundingClientRect().left;
+  const right=$("main > .console").getBoundingClientRect().right;
+  const grip=divider.getBoundingClientRect().width;
+  if(right>left+grip) resizeLesson(100*(e.clientX-left-grip/2)/(right-left),false);
 };
 divider.onlostpointercapture = () => {
   divider.classList.remove("dragging");

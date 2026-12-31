@@ -52,6 +52,20 @@ window.addEventListener("load", async () => {
   const finish = msg => {document.body.replaceChildren(document.createTextNode(msg))};
   try {
     expect(item?.id==="01-pwd" && $("#read").dataset.mode==="notes" && career?.key==="backend","Вход по прямой ссылке");
+    const outlineSearch=$("#outline #search");
+    const outlineTitle=$("#outline .unitTitle.current");
+    expect(outlineTitle?.getAttribute("aria-expanded")==="true","Открыт текущий урок");
+    expect($("#outline .lessonReading")?.dataset.forge.includes("/theory"),"Ссылка на теорию");
+    outlineSearch.value=moduleNow.title;
+    outlineSearch.dispatchEvent(new Event("input",{bubbles:true}));
+    expect($("#outline .unitTitle.current") && $("#outline .sub.active"),"Поиск по названию урока");
+    outlineSearch.value="";
+    outlineSearch.dispatchEvent(new Event("input",{bubbles:true}));
+    const menuButton=$("#menu"), wasOpen=menuButton.getAttribute("aria-expanded");
+    menuButton.click();
+    expect(menuButton.getAttribute("aria-expanded")!==wasOpen,"Переключение содержания");
+    menuButton.click();
+    expect(menuButton.getAttribute("aria-expanded")===wasOpen,"Восстановление содержания");
     catalog();
     expect(!document.querySelector("#myCourse"), "Лишняя вкладка");
     expect(document.querySelectorAll(".trackCard").length === tracks.length, "Каталог");
