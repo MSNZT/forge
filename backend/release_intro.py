@@ -66,13 +66,13 @@ def lab(slug,title,goal,note,hint,answer,check,extra=""):
     task(slug,title,goal,note,hint,answer,guard+"\n"+check,extra)
 
 lab("inspect","Какая версия сломалась",
-    "Выполни ./release status и ./release history. Сохрани полный вывод status в файл status.txt, а history в history.txt. Версии не переключай.",
+    "В каталоге /lab выполни ./release status и ./release history. Сохрани их полный стандартный вывод в разные файлы status.txt и history.txt без дополнительных подписей. Активную версию оставь прежней.\nПример\nВ status.txt две строки\nactive=v2\ncatalog=missing\nПоследняя строка history.txt → v1 -> v2",
     "Знак > направляет вывод в файл. Посмотреть его можно через cat status.txt.",
     "После команды напиши > и имя файла.",
     "./release status > status.txt\n./release history > history.txt",
     'test "$(cat current)" = v2\ndiff <(./release status) status.txt\ndiff <(./release history) history.txt')
 lab("compare","Что увидит покупатель",
-    "Проверь v1 и v2 командой probe. Сохрани обе строки в report в этом порядке. Ничего не переключай. Ошибка второй проверки ожидаема.",
+    "С помощью ./release probe ВЕРСИЯ проверь сначала v1, затем v2. Запиши обе строки вывода в report в этом порядке. Не переключай магазин. Отказ второй проверки ожидаем, сохрани и её вывод.\nПример\nСодержимое report\nv1 /catalog 200\nv2 /catalog 503",
     "Один знак > создаёт файл заново. Два знака >> дописывают следующую строку.",
     "Сначала ./release probe v1 > report, затем добавь результат для v2.",
     "./release probe v1 > report\n./release probe v2 >> report || true",
@@ -81,7 +81,7 @@ grep -qx v1 probes.log
 grep -qx v2 probes.log
 diff <(printf 'v1 /catalog 200\\nv2 /catalog 503\\n') report""")
 lab("restore","Вернуть каталог",
-    "На v2 клиенты видят 503. Проверь v1, переключи магазин обратно на v1 и выполни ./release probe > after.txt. Сохрани историю. Не редактируй файлы версий и саму программу.",
+    "Верни доступ к каталогу через ./release. Сначала проверь кандидата v1, затем переключи активную версию на него. После переключения вызови probe без номера версии, запиши вывод в after.txt. Сохрани историю, файлы версий и программу.\nПример\nВ истории появился переход v2 -> v1\nВ after.txt одна строка → v1 /catalog 200",
     "Проверка выбранной версии до отката и проверка активного адреса после него отвечают на разные вопросы.",
     "У switch должен быть номер, а у заключительного probe номера быть не должно.",
     "./release probe v1\n./release switch v1\n./release probe > after.txt",
@@ -90,7 +90,7 @@ grep -qx 'v2 -> v1' releases.log
 awk '/^probe v1 v1$/ {seen=1} /^switch v1$/ && seen {switched=1} /^probe active v1$/ && switched {ok=1} END {exit !ok}' actions.log
 grep -qx 'v1 /catalog 200' after.txt""")
 lab("gate","Не повторить аварию",
-    "Напиши файл deploy. При запуске bash deploy v2 он должен проверить v2 и завершиться с ошибкой без переключения. Для исправной версии проверь её, переключи и проверь активную версию. Номер кандидата передаётся как первый аргумент. Проверка работает в отдельной копии.",
+    "Создай файл deploy для запуска bash deploy ВЕРСИЯ. Через ./release проверь кандидата из первого аргумента. При отказе верни ненулевой код без переключения. При успехе переключись, проверь активную версию без явного номера и верни результат этой проверки. Скрипт проверяется на отдельной копии.\nПример\nАктивна v1, bash deploy v2 → ошибка, остаётся v1\nbash deploy v3 → проверка v3, переключение, проверка активной версии",
     "Открой nano deploy. Для сохранения нажми Ctrl+O и Enter, для выхода Ctrl+X. В Bash первый аргумент обозначают $1. Оператор && запускает следующую команду только после успеха предыдущей.",
     "Используй ./release probe \"$1\" && ./release switch \"$1\" && ./release probe.",
     """echo './release probe "$1" && ./release switch "$1" && ./release probe' > deploy""",

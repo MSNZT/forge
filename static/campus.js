@@ -351,6 +351,8 @@ function lessonBody(root, m) {
       if(m.algorithmReason) root.append(section(m.algorithmReason[0],E("p",m.algorithmReason[1])));
     }
     dataExample(root,m.id,position);
+    if(m.id==="58" && position===2) root.append(percentileDemo());
+    if(m.id==="145" && position===3) root.append(checkoutAlertDemo());
     if(["85","86"].includes(m.id) && position===1) root.append(loadExperiment(m.id));
     if(m.id==="96" && position===3) root.append(sagaDemo());
     if((m.id==="64" && position===5) || (m.id==="65" && position===3)) root.append(brokerDemo(m.id));

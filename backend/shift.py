@@ -42,8 +42,16 @@ class API(BaseHTTPRequestHandler):
         self.wfile.write(out)
 HTTPServer(("127.0.0.1",int(sys.argv[1])),API).serve_forever()"""
 start = """nohup python3 -u service.py "$(cat port)" </dev/null >>api.log 2>&1 &
-echo $! > api.pid
-sleep .25"""
+pid=$!
+echo "$pid" > api.pid
+for attempt in {1..50}; do
+  if ! kill -0 "$pid" 2>/dev/null; then tail -n 5 api.log >&2; exit 1; fi
+  # During an incident the server can legitimately respond with 503.
+  if curl -s --max-time 1 "http://127.0.0.1:$(cat port)/ready" >/dev/null && kill -0 "$pid" 2>/dev/null; then exit 0; fi
+  sleep .1
+done
+echo "Сервис не открыл порт $(cat port) за 50 попыток. Проверь api.log." >&2
+exit 1"""
 base = (
     write("service.py", service)
     + "\n"
@@ -69,7 +77,7 @@ for slug, name, symptom, setup, hint, answer, post, lesson in [
     (
         "port",
         "Нет соединения",
-        "Сразу после релиза клиент получает отказ TCP. Оставь один процесс API на штатном порту.",
+        "После выпуска клиент получает отказ TCP. Проверь запущенный процесс, его аргументы и файл port. Оставь один процесс API на 8080, исправь настройку для следующего запуска и освободи ошибочный порт 8088. Проверь на http://127.0.0.1:8080 оба пути. GET /catalog должен вернуть revision 7 и items [12,18], GET /ready — текст ready. Программу, start-api и backup не меняй.\nПример\n8080 принимает соединения, 8088 больше не слушает.",
         "echo 8088 > port",
         "Сопоставь ss -lnt, port и api.pid.",
         "kill $(cat api.pid)\necho 8080 > port\nbash start-api",
@@ -79,7 +87,7 @@ for slug, name, symptom, setup, hint, answer, post, lesson in [
     (
         "dead",
         "Ночная остановка",
-        "Монитор потерял обе ручки. Восстанови процесс штатным скриптом.",
+        "Монитор потерял доступ к обоим маршрутам. По api.log и списку процессов определи, запущен ли сервер. Восстанови его штатным скриптом start-api. Файл api.pid должен указывать на живой процесс. Проверь на http://127.0.0.1:8080 оба пути. GET /catalog должен вернуть revision 7 и items [12,18], GET /ready — текст ready. Программу, start-api и backup не меняй.\nПример\nПосле запуска в api.pid находится номер работающего процесса API.",
         "echo 'exit 1: worker stopped' > api.log",
         "Сопоставь ps и журнал запуска.",
         "bash start-api",
@@ -89,7 +97,7 @@ for slug, name, symptom, setup, hint, answer, post, lesson in [
     (
         "perm",
         "Ошибка чтения",
-        "После переноса файлов сервер возвращает 503. Данные должны быть доступны владельцу на чтение и запись, остальным доступ закрыт.",
+        "После переноса файлов сервер отвечает 503. Восстанови права catalog.json. Владелец должен читать и менять файл, остальные пользователи не должны иметь доступа. Исполнение файла никому не требуется. Проверь на http://127.0.0.1:8080 оба пути. GET /catalog должен вернуть revision 7 и items [12,18], GET /ready — текст ready. Программу, start-api и backup не меняй.\nПример\nРежим файла после исправления → rw-------",
         "chmod 000 catalog.json",
         "Проверь владельца и режим файла, на который указывает ссылка.",
         "chmod 600 catalog.json",
@@ -99,7 +107,7 @@ for slug, name, symptom, setup, hint, answer, post, lesson in [
     (
         "link",
         "После переключения версии",
-        "Вместо каталога клиенты видят 503. Восстанови относительную ссылку current на рабочую версию.",
+        "После переключения версий запросы дают 503. Восстанови current как относительную символьную ссылку на актуальный файл catalog.json. Сохрани файлы версий. Проверь на http://127.0.0.1:8080 оба пути. GET /catalog должен вернуть revision 7 и items [12,18], GET /ready — текст ready. Программу, start-api и backup не меняй.\nПример\nreadlink current выводит catalog.json без префикса /lab/.",
         "ln -sfn missing.json current",
         "Чем различаются readlink и readlink -f?",
         "ln -sfn catalog.json current",
@@ -109,7 +117,7 @@ for slug, name, symptom, setup, hint, answer, post, lesson in [
     (
         "config",
         "Сбой после правки",
-        "Обе ручки отвечают 503. Верни настройки из последнего рабочего снимка.",
+        "После правки настройки не загружаются. Восстанови settings.json из рабочего снимка backup/settings.json без изменения исходного снимка. Сервис перечитывает настройки при обращении. Проверь на http://127.0.0.1:8080 оба пути. GET /catalog должен вернуть revision 7 и items [12,18], GET /ready — текст ready. Программу, start-api и backup не меняй.\nПример\nФайл settings.json должен побайтно совпасть с backup/settings.json.",
         "echo '{bad' > settings.json",
         "Сравни JSON с backup, проверь синтаксис.",
         "cp backup/settings.json .",
@@ -119,7 +127,7 @@ for slug, name, symptom, setup, hint, answer, post, lesson in [
     (
         "stale",
         "Зелёный монитор",
-        "Готовность успешна, но пользователи видят устаревшие товары. Переключи current на версию 7, сохрани старую версию.",
+        "Проверка готовности успешна, но пользователи видят старые данные. Переключи относительную ссылку current на catalog.json с ревизией 7. Сохрани old.json с ревизией 6. Проверь на http://127.0.0.1:8080 оба пути. GET /catalog должен вернуть revision 7 и items [12,18], GET /ready — текст ready. Программу, start-api и backup не меняй.\nПример\nДо переключения → только товар 12\nПосле → товары 12 и 18",
         "ln -sfn old.json current",
         "Сравни revision на диске и в ответе.",
         "ln -sfn catalog.json current",
@@ -131,7 +139,7 @@ for slug, name, symptom, setup, hint, answer, post, lesson in [
     (
         "empty",
         "Пустая выгрузка",
-        "После ночного импорта API перестал отвечать успешно. Верни данные из снимка, сохрани ошибочную выгрузку как rejected.json.",
+        "После импорта каталог пуст. Сохрани исходную ошибочную выгрузку из catalog.json в rejected.json. Восстанови catalog.json из backup/catalog.json. Проверь ответ API. Проверь на http://127.0.0.1:8080 оба пути. GET /catalog должен вернуть revision 7 и items [12,18], GET /ready — текст ready. Программу, start-api и backup не меняй.\nПример\nВ rejected.json остаётся {\"items\":[]}, в восстановленном файле два товара.",
         """echo '{"items":[]}' > catalog.json""",
         "Сравни количество товаров и сохранённый снимок.",
         "mv catalog.json rejected.json\ncp backup/catalog.json .",
@@ -141,7 +149,7 @@ for slug, name, symptom, setup, hint, answer, post, lesson in [
     (
         "flag",
         "Окно работ закрыто",
-        "Регламентные работы закончены, запросы всё ещё отклоняются. Отключи режим обслуживания без перезапуска.",
+        "Регламентные работы закончены. По коду service.py и журналу найди причину принудительного отказа. Выключи режим обслуживания без перезапуска, сохрани действующий процесс и его PID. Проверь на http://127.0.0.1:8080 оба пути. GET /catalog должен вернуть revision 7 и items [12,18], GET /ready — текст ready. Программу, start-api и backup не меняй.\nПример\nДо исправления → HTTP 503\nПосле → HTTP 200 от того же процесса",
         "touch maintenance",
         "Найди в обработчике условие принудительного отказа.",
         "mv maintenance maintenance.off",
@@ -158,8 +166,7 @@ for slug, name, symptom, setup, hint, answer, post, lesson in [
     task(
         slug,
         name,
-        symptom
-        + " Цель — GET http://127.0.0.1:8080/catalog с revision 7 и товарами [12,18], /ready должен отвечать ready. Программу и backup не меняй.",
+        symptom,
         "Каталог читается при каждом запросе. Доступны api.log, service.py, bash start-api и каталог backup.",
         hint,
         answer,

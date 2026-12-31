@@ -505,6 +505,76 @@ function snapshotDemo() {
   return box;
 }
 
+function checkoutAlertDemo(){
+  const box=E("section","","hostDemo alertRuleDemo");
+  const controls=E("div"),timeline=E("ol"),result=E("output");
+  const slider=(title,max,value)=>{
+    const label=E("label"),text=E("b"),input=E("input");
+    Object.assign(input,{type:"range",min:0,max,step:1,value});
+    input.setAttribute("aria-label",title);
+    input.oninput=paint;
+    label.append(text,input);
+    controls.append(label);
+    return {text,input,title};
+  };
+  const total=slider("Запросы за окно",30,10);
+  const errors=slider("Из них 5xx",10,3);
+  const age=slider("Секунды с первой оценки",5,2);
+  function paint(){
+    const n=Number(total.input.value);
+    errors.input.max=String(n);
+    const bad=Number(errors.input.value),sec=Number(age.input.value);
+    for(const field of [total,errors,age]) field.text.textContent=field.title+" · "+field.input.value;
+    const eligible=n>=5 && bad*5>n;
+    const pct=n?(100*bad/n).toLocaleString("ru-RU",{maximumFractionDigits:2})+" %":"нет данных";
+    timeline.replaceChildren();
+    for(let i=0;i<=5;i++){
+      const state=!eligible?"inactive":i<3?"pending":"firing";
+      const item=E("li","",state);
+      item.append(E("span",i+" с"),E("strong",state));
+      if(i===sec)item.setAttribute("aria-current","step");
+      timeline.append(item);
+    }
+    const reason=n===0?"Доля не определена.":n<5?"В окне меньше пяти запросов.":
+      bad*5<=n?"Доля не превышает 20 %.":sec<3?"До firing ещё "+(3-sec)+" с при сохранении условия.":
+      "Оба условия держатся не меньше трёх секунд. Правило перешло в firing.";
+    result.textContent="Доля 5xx · "+pct+". "+reason;
+  }
+  result.setAttribute("aria-live","polite");
+  timeline.setAttribute("aria-label","Оценки правила раз в секунду");
+  box.append(E("b","Порог CheckoutErrors"),E("p","Упрощённая модель. На каждом шаге оценка за последние 10 секунд одинакова. В момент 0 правило проверено впервые. На шкале выделена выбранная секунда."),controls,timeline,result,
+    E("small","На стенде окно сдвигается. При нарушении условия отсчёт pending начинается заново со следующего превышения. Доставка уведомления в эту шкалу не входит."));
+  paint();
+  return box;
+}
+
+function percentileDemo(){
+  const box=E("section","","hostDemo percentileDemo");
+  const slider=E("input"),title=E("b"),bars=E("div"),result=E("output");
+  Object.assign(slider,{type:"range",min:0,max:5,value:1,step:1});
+  slider.setAttribute("aria-label","Число медленных запросов");
+  bars.setAttribute("role","img");
+  bars.className="latencyBars";
+  result.setAttribute("aria-live","polite");
+  function paint(){
+    const slow=Number(slider.value),fast=20-slow;
+    const p95=fast>=19?80:2000;
+    title.textContent="Ответов за 2 секунды · "+slow+" из 20";
+    bars.replaceChildren();
+    for(let i=1;i<=20;i++){
+      const bar=E("span","",i>fast?"slow":"fast");
+      if(i===19)bar.classList.add("rank");
+      bars.append(bar);
+    }
+    bars.setAttribute("aria-label",fast+" запросов по 80 мс, "+slow+" по 2000 мс. Ранг 19 — "+p95+" мс.");
+    result.textContent="p95 = "+p95+" мс · среднее = "+((fast*80+slow*2000)/20)+" мс · доля медленных = "+slow*5+" %";
+  }
+  slider.oninput=paint;
+  box.append(E("b","Какая задержка попадёт в p95"),E("p","20 ответов отсортированы от быстрых к медленным. Низкий столбец — 80 мс, высокий — 2000 мс. Рамкой отмечен 19-й ответ. Добавь второй медленный запрос."),title,slider,bars,result);
+  paint();
+  return box;
+}
+
 function shutdownDemo(){
   const box=E("section","","hostDemo shutdownDemo");
   const slider=E("input"),title=E("b"),output=E("output");

@@ -372,7 +372,7 @@ window.addEventListener("load", async () => {
           expect([...rows].map(r=>r.cells[3].textContent+"/"+r.cells[4].textContent).join(",")===ranks,"Равенства рейтинга "+i);
         }
       }
-      const expectedTables = {53:1,54:2,55:1,66:2,85:1,86:1,95:1,96:2,117:1,101:2,93:1,32:1,56:1,"03":1,"04":1,"08":1,115:1,116:1,122:1,123:1,124:1,128:1,129:1,38:1,73:1,39:1,40:1,41:1,70:1,60:1,83:1,84:1,35:1,36:1,37:1,69:1,78:2,79:1,34:1,21:5,22:2,52:2,94:2,98:3,99:2,134:2,135:2,136:2,137:2,138:2,139:2,140:3,11:4,89:5,90:3,91:4,92:3,102:4,103:5,105:4,106:2,107:5,108:3,109:4,110:6,111:3};
+      const expectedTables = {104:1,61:1,100:1,57:1,67:1,71:1,68:1,74:1,141:2,142:1,144:1,53:1,54:2,55:1,66:2,85:1,86:1,95:1,96:2,117:1,101:2,93:1,32:1,56:1,"03":1,"04":1,"08":1,115:1,116:1,122:1,123:1,124:1,128:1,129:1,38:1,73:1,39:1,40:1,41:1,70:1,60:1,83:1,84:1,35:1,36:1,37:1,69:1,78:2,79:1,34:1,21:5,22:2,52:2,94:2,98:3,99:2,134:2,135:2,136:2,137:2,138:2,139:2,140:3,11:4,89:5,90:3,91:4,92:3,102:4,103:5,105:4,106:2,107:5,108:3,109:4,110:6,111:3};
       if (expectedTables[m.id]) {
         const tables=document.querySelectorAll("#read .dataExample table");
         expect(tables.length===expectedTables[m.id],"Таблицы урока "+m.id);
@@ -479,6 +479,24 @@ window.addEventListener("load", async () => {
           const cells=[...panel.querySelectorAll("tbody td")].map(el=>el.textContent);
           expect(cells.at(-2)===signal && cells.at(-1)===next && panel.querySelector("output").textContent,
             "Доставка "+m.id+" "+a+" "+b);
+        }
+      }
+      if (m.id === "58") {
+        const panel=$("#read .percentileDemo"), slider=panel.querySelector("input");
+        for(const [n,p] of [[1,80],[2,2000],[0,80]]){
+          slider.value=n;
+          slider.dispatchEvent(new Event("input"));
+          expect(panel.querySelectorAll(".slow").length===n && panel.querySelector("output").textContent.startsWith("p95 = "+p+" мс"),"Ранг p95 "+n);
+        }
+      }
+      if (m.id === "145") {
+        const panel=$("#read .alertRuleDemo"), [total,failures,age]=panel.querySelectorAll("input");
+        for(const [n,b,s,phase] of [[10,2,4,"inactive"],[4,2,3,"inactive"],[10,3,2,"pending"],[10,3,3,"firing"],[0,0,4,"inactive"]]){
+          for(const [slider,value] of [[total,n],[failures,b],[age,s]]){
+            slider.value=value;
+            slider.dispatchEvent(new Event("input"));
+          }
+          expect(panel.querySelector("li[aria-current] strong").textContent===phase,"Порог CheckoutErrors "+phase);
         }
       }
       if (m.id === "87") {

@@ -258,7 +258,11 @@ orders=[(1,1,100,'paid','2026-01-01'),(2,2,200,'new','2026-01-02'),(3,1,300,'pai
 digest=hashlib.sha256((service.strip("\n")+"\n").encode()).hexdigest()
 
 def incident(slug,title,symptom,setup,hint,answer,review,*,late=False):
-    goal=symptom+""" Проверь http://127.0.0.1:8090/items/42 и /items/77. Нужны цены 1000 и 450, редакции 8 и 3. Бесплатный товар 85 должен остаться доступным. Рабочая БД postgres, TTL 300 с. Сохрани заказы, корзину и сессию. Код и процесс не меняй. Доступны catalog.log, catalog.py, settings.json, psql и redis-cli."""
+    goal=symptom+""" Проверь http://127.0.0.1:8090/items/42 и /items/77. Нужны цены 1000 и 450, редакции 8 и 3. Бесплатный товар 85 должен остаться доступным. Рабочая БД postgres, TTL 300 с. Сохрани заказы, корзину и сессию. Код и процесс не меняй. При повторном запросе к каждой карточке ожидается X-Source: redis. Доступны catalog.log, catalog.py, settings.json, psql и redis-cli.
+Пример
+GET /items/42 → {"price":1000,"revision":8}
+GET /items/77 → {"price":450,"revision":3}
+GET /items/85 → {"price":0,"revision":1}"""
     expected=orders+([(7,4,700,'paid','2026-01-05')] if late else [])
     task(slug,title,goal,"Воспроизведи запрос, прочитай последнюю ошибку и сравни данные из двух хранилищ.",
          hint,answer,verify % (digest,slug,expected),setup+launch)

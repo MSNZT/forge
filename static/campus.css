@@ -1105,6 +1105,18 @@ body:not(.portal) .tabs button,body:not(.portal) footer button { padding:8px 13p
 #read .brokerDemo select { display:block; box-sizing:border-box; width:100%; margin:6px 0 14px; font-weight:400 }
 .brokerDemo output { margin-top:12px }
 .brokerDemo th { white-space:normal; width:46% }
+#read :is(.alertRuleDemo,.percentileDemo) input { display:block; width:100%; min-height:28px; margin:4px 0 12px; accent-color:#5943bf; cursor:pointer }
+#read .alertRuleDemo ol { display:grid; grid-template-columns:repeat(auto-fit,minmax(78px,1fr)); padding:0; gap:7px; list-style:none; margin:16px 0 }
+#read .alertRuleDemo li { margin:0; padding:9px 3px; border-radius:8px; text-align:center; font-size:13px; background:#e1e4ee; color:#2e3654 }
+#read .alertRuleDemo li.pending { background:#ffedc8; color:#734300 }
+#read .alertRuleDemo li.firing { background:#ffdede; color:#8b2128 }
+#read .alertRuleDemo li[aria-current] { outline:2px solid #5544be; outline-offset:1px }
+#read .alertRuleDemo li strong { display:block; color:inherit }
+#read .alertRuleDemo small { display:block; margin-top:10px; line-height:1.55; color:#484760 }
+.latencyBars { height:110px; display:grid; grid-template-columns:repeat(20,minmax(0,1fr)); gap:4px; align-items:end; margin:16px 0; border-bottom:1px solid #bcb7d8 }
+.latencyBars span { height:4%; background:#4d42b8; border-radius:3px 3px 0 0 }
+.latencyBars .slow { height:100%; background:#bd5618 }
+.latencyBars .rank { outline:2px solid #1d1839; outline-offset:1px }
 .shutdownDemo svg { display:block; width:100%; max-width:540px; margin:12px auto }
 .outboxDemo select { max-width:100% }
 .outboxDemo output { margin-top:12px }

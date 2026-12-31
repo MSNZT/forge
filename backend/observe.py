@@ -34,7 +34,7 @@ Prometheus опрашивает /metrics раз в секунду и добав�
     "observe",
     setup
     + """
-for i in {1..30}; do curl -fsSG http://127.0.0.1:9090/api/v1/query --data-urlencode 'query=up{job="orders"}' | jq -e '.data.result[0].value[1]=="1"' >/dev/null && break; sleep .3; done
+for i in {1..30}; do curl -fsSG --max-time 1 http://127.0.0.1:9090/api/v1/query --data-urlencode 'query=up{job="orders"}' | jq -e '.data.result[0].value[1]=="1"' >/dev/null && break; sleep .3; done
 curl -fsSG http://127.0.0.1:9090/api/v1/query --data-urlencode 'query=up{job="orders"}' | jq -e '.data.result[0].value[1]=="1"' >/dev/null""",
 )
 prom = "http://127.0.0.1:9090/api/v1/query"
@@ -45,8 +45,7 @@ def query(slug, name, goal, note, hint, expr, want):
     task(
         slug,
         name,
-        goal
-        + " В query.prom оставь одно выражение PromQL без curl. Тест выполнит его в работающем Prometheus на двух выборках.",
+        goal,
         note,
         hint,
         expr,
@@ -56,7 +55,17 @@ for pair in "3 1" "1 3";do
  read -r good bad <<< "$pair"
  for ((i=0;i<good;i++)); do curl -fsS http://127.0.0.1:8088/orders >/dev/null;done
  for ((i=0;i<bad;i++)); do curl -s 'http://127.0.0.1:8088/orders?fail=1' >/dev/null;done
- sleep 1.4
+ # Wait for the new sample even when the previous scrape was successful.
+ expected=$(curl -fsS http://127.0.0.1:8088/metrics | awk '/^shop_requests_total[{]/ {n+=$2} END{print n+0}')
+ found=false
+ for attempt in {1..32}; do
+   if curl -fsSG --max-time 1 http://127.0.0.1:9090/api/v1/query --data-urlencode 'query=sum(shop_requests_total{job="orders"})' |
+      jq -e --argjson n "$expected" '(.data.result[0].value[1] | tonumber) == $n' >/dev/null 2>&1; then
+     found=true; break
+   fi
+   sleep .2
+ done
+ if [ "$found" != true ]; then echo "Prometheus ещё не собрал $expected запросов orders. Проверь up и /metrics." >&2; exit 1; fi
  curl -fsSG """
         + prom
         + """ --data-urlencode query@query.prom > result.json || { cat result.json;exit 1; }
@@ -81,7 +90,7 @@ done""",
 query(
     "count",
     "Сколько было отказов",
-    "Верни единственное текущее значение счётчика для кода 503 по сервису orders.",
+    "Выбери одно текущее значение shop_requests_total для job = orders и code = 503. Нужен накопленный счётчик с момента старта, без пересчёта в секунды. В query.prom оставь одно выражение PromQL без curl. Проверка выполнит его в работающем Prometheus на двух выборках.\nПример\nДля 9 успешных и 3 неудачных ответов → 3",
     "Выбирай правильный ряд даже при большем количестве успешных запросов.",
     "Используй селектор по job и code.",
     'shop_requests_total{job="orders",code="503"}',
@@ -90,7 +99,7 @@ query(
 query(
     "total",
     "Общий поток",
-    "Верни суммарное число всех запросов orders с момента старта приложения.",
+    "Вычисли число всех запросов job = orders с момента старта по счётчику shop_requests_total. Объедини статусы. Верни один ряд без группировки. В query.prom оставь одно выражение PromQL без curl. Проверка выполнит его в работающем Prometheus на двух выборках.\nПример\nДля 9 ответов 200 и 3 ответов 503 → 12",
     "Операция sum без группировки объединит оба статуса.",
     "Убери фильтр code и агрегируй ряды.",
     'sum(shop_requests_total{job="orders"})',
@@ -99,7 +108,7 @@ query(
 query(
     "fraction",
     "Доля отказов",
-    "Верни долю запросов с кодом 503 среди всех запросов orders с момента старта. Значение от 0 до 1. Выборка непустая.",
+    "Вычисли по shop_requests_total долю ответов 503 среди всех запросов job = orders с момента старта. Верни один ряд со значением от 0 до 1. В проверке есть трафик. В query.prom оставь одно выражение PromQL без curl. Проверка выполнит его в работающем Prometheus на двух выборках.\nПример\nПри 9 ответах 200 и 3 ответах 503 → 0,25",
     "Отдельные серии с разными метками могут не совпасть при делении.",
     "Сверни числитель и знаменатель до одной серии без меток.",
     'sum(shop_requests_total{job="orders",code="503"}) / sum(shop_requests_total{job="orders"})',
@@ -123,7 +132,7 @@ def push(url, file):
 task(
     "source",
     "Подключить источник Grafana",
-    "Заполни source.json для POST /api/datasources с uid shop, name Shop, типом prometheus, access proxy и url http://127.0.0.1:9090. Тест зарегистрирует источник и выполнит через него запрос up.",
+    "В source.json подготовь JSON-объект для POST /api/datasources. Нужны uid shop, name Shop, type prometheus, access proxy и url http://127.0.0.1:9090. Запрос отправит проверка. В файле оставь только объект.\nПример\nЗапрос up через зарегистрированный источник shop должен вернуть 1 для job orders.",
     "Готовность Grafana и доступность источника — две разные проверки.",
     "Используй объект JSON с полями uid, name, type, access, url.",
     ds,
@@ -150,7 +159,7 @@ task(
 task(
     "board",
     "Опубликовать график в Grafana",
-    "В board.json подготовь запрос POST /api/dashboards/db. Укажи overwrite=true, dashboard с uid shop-api и title Orders, одну панель timeseries с title Traffic и datasource {type: prometheus, uid: shop}. Для A покажи сумму shop_requests_total по code через sum by (code) (shop_requests_total).",
+    "В board.json подготовь тело POST /api/dashboards/db. Укажи overwrite = true, dashboard.uid = shop-api и dashboard.title = Orders. Добавь единственную панель timeseries с названием Traffic и datasource типа prometheus с uid shop. Для запроса A используй выражение sum by (code) (shop_requests_total). Отправку выполняет проверка.\nПример\nЕсли были ответы 200 и 503, у панели Traffic будут два ряда с накопленными количествами, по одному для каждого code.",
     "Проверка отправит документ серверу и прочитает сохранённый дашборд по UID. В Grafana найди его по названию Orders.",
     "В panels помести массив, внутри панели используй targets с полями refId и expr.",
     """{"overwrite":true,"dashboard":{"uid":"shop-api","title":"Orders","schemaVersion":40,"panels":[{"id":1,"title":"Traffic","type":"timeseries","gridPos":{"h":8,"w":12,"x":0,"y":0},"datasource":{"type":"prometheus","uid":"shop"},"targets":[{"refId":"A","expr":"sum by (code) (shop_requests_total)"}]}]}}""",
@@ -247,7 +256,7 @@ assert sum(x.startswith('GET 503') for x in a)=="""
 load(
     "smoke",
     "Дымовая проверка",
-    "Сделай 4 итерации с одним GET /orders в каждой, один виртуальный пользователь. Передай номер __VU строкой в заголовке X-Lab.",
+    "В load.js настрой k6 на одного виртуального пользователя и четыре итерации. В каждой отправь один GET по готовому url. В заголовке X-Lab передай номер __VU как строку.\nПример\nВ access.log четыре строки GET 200 1",
     "Количество подтверждается серверным журналом.",
     "Укажи iterations и vus.",
     "{ vus: 1, iterations: 4 }",
@@ -259,7 +268,7 @@ load(
 load(
     "check",
     "Валидность тела",
-    "Сделай три итерации по одному GET /orders. На каждый запрос выполни две успешные проверки check с именами status и id на статус 200 и числовой id=42 соответственно.",
+    "В load.js выполни три итерации с одним GET по url в каждой. Для каждого ответа вызови check с двумя проверками. Назови их status для HTTP 200 и id для числового значения 42 в поле id тела JSON.\nПример\n3 ответа × 2 проверки → 6 успешных проверок без ошибок",
     "Проверь JSON, даже когда код ответа успешен.",
     "Используй r.json('id').",
     "{ vus: 1, iterations: 3 }",
@@ -271,7 +280,7 @@ load(
 load(
     "threshold",
     "Условие релиза",
-    "Отправь пять GET /orders, проверь статус 200 через check. Установи пороги checks rate==1 и http_req_failed rate==0.",
+    "В load.js отправь пять GET по url. На каждый ответ выполни одну проверку статуса 200 через check. В options.thresholds задай checks с условием rate==1 и http_req_failed с условием rate==0.\nПример\nПри пяти ответах 200 проходят обе границы. Один ответ 503 нарушит обе.",
     "Утверждение и порог отвечают за разные части результата.",
     "В options укажи thresholds как объект с массивами строк.",
     "{iterations:5, thresholds:{checks:['rate==1'],http_req_failed:['rate==0']}}",
@@ -283,7 +292,7 @@ load(
 load(
     "mix",
     "Смешанная серия",
-    "Одним пользователем за 6 итераций отправь по одному GET. На третьей и шестой итерации запроси /orders?fail=1, на остальных /orders. Ожидается две ошибки из шести.",
+    "В load.js настрой одного пользователя и шесть итераций по одному GET. На третьей и шестой добавляй к url параметр ?fail=1, остальные запросы отправляй без параметра. Сохрани стандартную классификацию ошибок k6.\nПример\nВ access.log статусы идут в порядке 200, 200, 503, 200, 200, 503. Доля неудачных запросов равна 2/6.",
     "Ошибки здесь ожидаемы. Не подменяй фактический http_req_failed.",
     "__ITER отсчитывается от нуля.",
     "{vus:1, iterations:6}",
