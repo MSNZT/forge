@@ -1,58 +1,4 @@
 "use strict";
-function lessonOpening(sections, experiments = {}) {
-  const block = document.createElement("section");
-  block.className = "lessonOpening";
-  sections.forEach(([heading, ...paragraphs], index) => {
-    if (heading) {
-      const title = document.createElement("h3");
-      title.textContent = heading;
-      block.append(title);
-    }
-    for (const text of paragraphs) {
-      const sample = text.match(/^>(\w+) ([\s\S]+)$/);
-      const p = document.createElement(sample ? "pre" : "p");
-      p.textContent = sample ? sample[2] : text;
-      if (sample) p.dataset.lang = sample[1];
-      block.append(p);
-    }
-    if(experiments[index]) block.append(experiments[index]());
-  });
-  return block;
-}
-
-function prediction(x) {
-  const node = (tag, text, cls = "") => {
-    const el = document.createElement(tag);
-    el.className = cls;
-    el.textContent = text;
-    return el;
-  };
-  const wrap=node("div","","primer");
-  const sample=node("pre",x.example);
-  if(x.language) sample.dataset.lang=x.language;
-  wrap.append(node("p",x.story),sample,node("p",x.walk));
-  for (const [name,text] of x.bridges||[]) {
-    const term=node("section","","concept");
-    term.append(node("h3",name),node("p",text));
-    wrap.append(term);
-  }
-  const reasoning=node("section","","reasoning");
-  const feedback=node("p","");
-  feedback.setAttribute("role","status");
-  const options=x.options.map((label,i)=>{
-    const choice=node("button",label,"thinkAction");
-    choice.onclick=()=>{
-      options.forEach((b,j)=>{b.disabled=true; b.classList.toggle("correct",j===x.correct);});
-      feedback.textContent=(i===x.correct?"Верно. ":"Правильный ответ — "+x.options[x.correct]+". ")+x.why;
-      formatLessonText(feedback);
-    };
-    return choice;
-  });
-  reasoning.append(node("h3",x.prompt),...options,feedback);
-  wrap.append(reasoning);
-  return wrap;
-}
-
 // The toolbar is part of the window, outside the selectable source text.
 function codeWindow(pre, payload, commands) {
   const frame = element("div", "", "codeWindow");
@@ -256,36 +202,4 @@ function formatLessonText(p){
     node.replaceWith(result);
   }
   return p;
-}
-
-// A single tracked file. Branch switching, conflicts and untracked paths are outside this model.
-function indexExperiment(){
-  const lab=element("section","","indexLab");
-  const values=element("div","","snapshots");
-  const output=element("output","");
-  output.setAttribute("aria-live","polite");
-  let head=1,index=1,file=2,serial=2;
-  const show=message=>{
-    values.replaceChildren();
-    for(const [name,value] of [["HEAD",head],["Индекс",index],["Файл",file]]){
-      const cell=element("div","");
-      cell.append(element("small",name),element("strong","v"+value));
-      values.append(cell);
-    }
-    const status=(head===index?" ":"M")+(index===file?" ":"M");
-    output.textContent=message+"\n"+(status.trim()?"git status --short → "+status+" version":"Рабочая папка чиста")+
-      "\n"+(head===index?"Для коммита пока нет изменений.":"В коммит попадёт v"+index+".");
-  };
-  lab.append(element("h3","Какую версию сохранит Git?"),
-    element("p","В модели один файл version. Подготовь v2 через add, измени файл ещё раз и сделай commit. Сравни три значения. Твой репозиторий в терминале останется без изменений."),values);
-  for(const [label,action] of [
-    ["Изменить файл",()=>{file=++serial;return "Обновился только файл."}],
-    ["git add version",()=>{index=file;return "Файл скопирован в индекс."}],
-    ["git commit -m update",()=>{if(index===head)return "Нечего коммитить.";head=index;return "Сохранён снимок v"+head+"."}],
-    ["git restore --staged version",()=>{index=head;return "Индекс снова совпадает с HEAD."}],
-    ["Сначала",()=>{head=index=1;file=serial=2;return "В файле уже есть правка."}]
-  ])lab.append(button(label,()=>show(action()),"thinkAction"));
-  lab.append(output);
-  show("В файле уже есть правка.");
-  return lab;
 }

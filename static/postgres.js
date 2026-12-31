@@ -769,35 +769,8 @@ const dataExample = (() => {
       ["Два расчёта одной покупки","id по_договору по_тарифу",[[1,240,300],[2,150,150],[3,180,180]]]
     ],"Только первый чек различает две формулы. Сверка на остальных двух чеках пропустила бы ошибку в выборе ставки."]
   };
-  return (root,id,position) => {
+  return (id,position) => {
     const item=cases[id+":"+position] || cases[id];
-    if(!item || item[0]!==position) return;
-    const [,title,tables,note]=item;
-    const figure=E("figure","","dataExample");
-    figure.append(E("figcaption",title));
-    for(const [caption,columns,rows] of tables){
-      const wrap=E("div","","dataScroll"), table=E("table");
-      if(columns.length>19 || rows.some(row=>row.map(String).join(" ").length>20)) wrap.classList.add("wideData");
-      table.createCaption().textContent=caption;
-      const head=table.createTHead().insertRow();
-      for(const field of columns.split(" ")){
-        const th=E("th",/[а-я]/i.test(field)?field.replaceAll("_"," "):field);
-        th.scope="col";
-        head.append(th);
-      }
-      const body=table.createTBody();
-      for(const row of rows){
-        const tr=body.insertRow();
-        for(const value of row){
-          const cell=tr.insertCell();
-          cell.textContent=value??"NULL";
-          if(value===null)cell.className="missingValue";
-        }
-      }
-      wrap.append(table);
-      figure.append(wrap);
-    }
-    figure.append(E("p",note));
-    root.append(figure);
+    return item?.[0]===position ? item : undefined;
   };
 })();

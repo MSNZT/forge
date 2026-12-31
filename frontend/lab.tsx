@@ -1,3 +1,4 @@
+import {Theory,type TheoryProps} from "./Theory"
 import {WritingPanel,type Writing} from "./Course"
 export {clearRound,renderRound} from "./Rounds"
 export {clearCareers,renderCareers} from "./Careers"
@@ -116,4 +117,13 @@ export function mount(host:HTMLElement,props:Props){
 export function mountWriting(host:HTMLElement,props:Writing){
   const next=root=createRoot(host)
   flushSync(()=>next.render(<WritingPanel {...props}/>))
+}
+
+export function mountTheory(host:HTMLElement,props:TheoryProps){
+  const content=document.createElement("div")
+  content.className="theoryContent"
+  host.append(content)
+  const next=root=createRoot(content)
+  // Keep the highlighted code windows inside a single stable React subtree.
+  flushSync(()=>next.render(<div className="lessonText"><Theory {...props}/></div>))
 }

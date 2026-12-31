@@ -91,6 +91,7 @@ showChapter(Math.max(0,courseData.findIndex(m=>m.items.some(t=>t.visual===locati
         + read("teach.css")
         + "</style><script>"
         + read("teach.js")
+        + "\n" + read("atlas-intro.js")
         + "\n"
         + read("atlas.js")
         + "\n" + read("trace.js")

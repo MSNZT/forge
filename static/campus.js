@@ -194,27 +194,6 @@ function courseMove(delta) {
   if (t) return launch(t);
   learn(moduleNow, delta < 0 ? 1 : 3);
 }
-function traceTicket() {
-  const d = E("div", "", "experiment"),
-    n = E("b", "3"),
-    out = E("output"),
-    sub = B("−", () => paint(-1)),
-    add = B("+", () => paint(1));
-  let qty = 3;
-  function paint(change) {
-    qty += change;
-    n.textContent = qty;
-    sub.disabled = !qty;
-    add.disabled = qty === 9;
-    out.textContent = "Cost(80, " + qty + ") → " + 80 * qty + " ₽";
-  }
-  sub.setAttribute("aria-label", "Убрать билет");
-  add.setAttribute("aria-label", "Добавить билет");
-  out.setAttribute("aria-live", "polite");
-  d.append(E("strong", "Измени число билетов"), sub, n, add, out);
-  paint(0);
-  return d;
-}
 async function learn(m, step=0) {
   if (!m || busy) return;
   if (!session && moduleNow === m && item && (!done(item) || run || step === 3 || !document.body.classList.contains("portal"))) {
@@ -246,155 +225,44 @@ function writingProps(mode,m){
   };
 }
 
-// Both the reading edition and the live classroom use the same lesson.
-function lessonBody(root, m) {
-  const x = m.example;
-  const intro = prediction(m.intro);
-  const terms=[...intro.querySelectorAll(".concept")];
-  const reasoning=intro.querySelector(".reasoning");
-  reasoning.remove();
-  for(const term of terms)term.remove();
-  const deps=session?[]:missing(m);
-  const section=(title,...nodes)=>{
-    const part=E("section","","lessonSectionBlock");
-    part.append(E("h3",title),...nodes);
-    return part;
-  };
-
-  intro.querySelector("p").classList.add("goal");
-  if (m.opening) {
-    const experiments=m.id==="69" ? {
-      3:goRuntimeLab.scheduler, 6:goRuntimeLab.garbage, 7:goRuntimeLab.budget
-    } : undefined;
-    root.append(lessonOpening(m.opening,experiments));
-  }
-
-  const explain = position => {
-    if(m.traceAfter===position){
-      algorithmLab(root,m.id);
-      if(m.algorithmReason) root.append(section(m.algorithmReason[0],E("p",m.algorithmReason[1])));
-    }
-    dataExample(root,m.id,position);
-    if(m.id==="146" && position===8) root.append(gitIntegrationDemo());
-    if(m.id==="58" && position===2) root.append(percentileDemo());
-    if(m.id==="145" && position===3) root.append(checkoutAlertDemo());
-    if(["85","86"].includes(m.id) && position===1) root.append(loadExperiment(m.id));
-    if(m.id==="96" && position===3) root.append(sagaDemo());
-    if((m.id==="64" && position===5) || (m.id==="65" && position===3)) root.append(brokerDemo(m.id));
-    if(m.id==="87" && position===4) root.append(shutdownDemo());
-    if(m.id==="97" && position===3) root.append(outboxDemo());
-    if(m.id==="75" && position===5) root.append(accessDemo());
-    if(m.id==="42" && position===2) root.append(searchCostDemo());
-    if(m.id==="91" && position===2) root.append(metricDemo());
-    if(m.id==="92" && position===4) root.append(cohortDemo());
-    if(m.id==="21" && position===7) rankingDemo(root);
-    for(const [title,body,sample,walk,after] of m.guide||[]){
-      if(position!==after)continue;
-      root.append(E("h3",title,"exampleCaption"),E("p",body));
-      if(sample)root.append(E("pre",sample,sample.startsWith("$ ")?"transcript":""));
-      if(walk)root.append(E("p",walk));
+// Adapters for interactive diagrams that still own their DOM.
+function lessonBody(root,m){
+  const experiments={
+    opening:{"69:3":goRuntimeLab.scheduler,"69:6":goRuntimeLab.garbage,"69:7":goRuntimeLab.budget},
+    before:{"81:0":hostDiagram,"93:0":frameDemo,"94:0":snapshotDemo,"36:4":goRuntimeLab.channel},
+    explain:{
+      "146:8":gitIntegrationDemo,"58:2":percentileDemo,"145:3":checkoutAlertDemo,
+      "85:1":()=>loadExperiment(m.id),"86:1":()=>loadExperiment(m.id),"96:3":sagaDemo,
+      "64:5":()=>brokerDemo(m.id),"65:3":()=>brokerDemo(m.id),"87:4":shutdownDemo,
+      "97:3":outboxDemo,"75:5":accessDemo,"42:2":searchCostDemo,"91:2":metricDemo,"92:4":cohortDemo
+    },
+    after:{
+      "121:12":goRuntimeLab.pages,"125:12":goRuntimeLab.slots,"126:8":goRuntimeLab.ack,
+      "127:11":goRuntimeLab.prune,"94:4":saleRace,"98:4":cacheCostDemo,
+      "102:3":queryDemo,"103:5":joinDemo,"32:2":routeExperiment
     }
   };
-  explain(0);
-  if(m.id === "81") root.append(hostDiagram());
-  if(m.id==="93") root.append(frameDemo());
-  if(m.id==="94") root.append(snapshotDemo());
-  const parts = m.theory.split("\n\n");
-  const example = [E("pre",x.code), E("p",x.why)];
-  if (Number(m.id) <= 16 || ["18","31","61","63","67","72","74","115","117","118","119","120","98","99","100","101","104"].includes(m.id)) example[0].dataset.commands = "true";
-  if (m.algorithmSections) {
-    m.algorithmSections.forEach(([heading,body],index)=>{
-      root.append(E("h2",heading),E("p",body));
-      if(index+1===m.exampleAfter) root.append(...example);
-      explain(index+1);
-    });
-  } else if (m.readingSections) {
-    const visual={
-      121:[12,goRuntimeLab.pages], 125:[12,goRuntimeLab.slots],
-      126:[8,goRuntimeLab.ack], 127:[11,goRuntimeLab.prune]
-    }[m.id];
-    m.readingSections.forEach(([heading,body,commands],index)=>{
-      root.append(E("h2",heading),E("p",body));
-      if(commands) root.append(E("pre",commands,"transcript"));
-      if(index+1===(m.trace?.after ?? 1)) root.append(lessonExperiment(m));
-      if(index+1===(m.trace?.exampleAfter ?? 2)) root.append(...example);
-      explain(index+1);
-      if(visual && index+1===visual[0]) root.append(visual[1]());
-    });
-  } else if (m.chapters) {
-    root.append(...terms);
-    for(const [i,chapter] of m.chapters.entries()){
-      root.append(E("h2",chapter.title));
-      for(const text of chapter.blocks) {
-        const transcript=text.startsWith("$ ");
-        root.append(transcript||text.startsWith("    ")?E("pre",text.replace(/^    /gm,""),transcript?"transcript":""):E("p",text));
-      }
-      if(m.id==="01" && chapter.title==="Перезапись и добавление строк") root.append(lessonExperiment(m));
-      if(m.id==="09" && i===2) root.append(indexExperiment());
-      explain(i+1);
+  const at={"02":3,"03":1,"04":2,"05":5,"06":4,"07":2,17:6,10:3,38:6,73:3,98:12,101:3,"08":7,12:3,13:2,15:3,36:8,37:8,39:10,54:2,55:2,66:4,80:2,59:4,72:3}[m.id] || 1;
+  const serviceAt=Math.min(at,m.theory.split("\n\n").length);
+  ForgeTask.mountTheory(root,{
+    lesson:m,coach:state.school.coaching[m.id],model:goExamples[m.id],format:formatLessonText,
+    deps:(session?[]:missing(m)).map(pre=>({title:trackFor(pre).name+" / "+pre.title,open:()=>learn(pre)})),
+    tables:position=>dataExample(m.id,position),
+    widgets(stage,position){
+      const create=experiments[stage]?.[m.id+":"+position];
+      const ranking=stage==="explain" && m.id==="21" && position===7;
+      const experiment=stage==="experiment" || (stage==="after" && !m.readingSections && serviceModels[m.id] && position===serviceAt);
+      if(!create && !ranking && !experiment && stage!=="algorithm")return;
+      return ()=>{
+        const slot=document.createDocumentFragment();
+        if(create)slot.append(create());
+        if(stage==="algorithm")algorithmLab(slot,m.id);
+        if(ranking)rankingDemo(slot);
+        if(experiment)slot.append(lessonExperiment(m));
+        return slot;
+      };
     }
-    root.append(E("h3",x.name),...example);
-  } else {
-    for(let i=0;i<parts.length;i++){
-      const heading=m.headings?.[i];
-      if(heading) root.append(E("h2",heading,"lessonSection"));
-      root.append(E("p",parts[i]));
-      if(terms[i])root.append(terms[i]);
-      const exampleAt = m.exampleAfter || {
-        91:2, 92:3, 21:5, 22:5, 52:4, 102:4, 103:3, 10:2, 12:2, 13:2, 14:2, 15:2, 16:2, 18:3, 35:8, 36:8, 37:3, 83:8, 84:3, 69:7, 38:12, 73:5, 39:4, 40:5, 41:6, 70:5, 60:5, 55:2, 56:2,
-        57:2, 58:3, 59:2, 63:3, 65:4, 66:2, 67:2, 68:2, 71:3, 72:2, 74:2, 77:3, 78:7, 79:5, 88:6, 34:4, 81:2, 82:2,
-        85:4, 86:2, 87:2, 93:3, 95:3, 96:3, 97:2, 98:8, 99:2, 104:5
-      }[m.id] || 1;
-      if(i+1===exampleAt) root.append(...example);
-      if(m.id==="76" && i===1) root.append(traceTicket());
-      if(m.id==="36" && i===3) root.append(goRuntimeLab.channel());
-      explain(i+1);
-      if(m.id==="94" && i===3) root.append(saleRace());
-      if(m.id==="98" && i===3) root.append(cacheCostDemo());
-      if(m.id==="102" && i===2) root.append(queryDemo());
-      if(m.id==="103" && i===4) root.append(joinDemo());
-      if(m.id==="32" && i===1) root.append(routeExperiment());
-      const experimentAt = {"02":3,"03":1,"04":2,"05":5,"06":4,"07":2,17:6,10:3,38:6,73:3,98:12,101:3,"08":7,12:3,13:2,15:3,36:8,37:8,39:10,54:2,55:2,66:4,80:2,59:4,72:3}[m.id] || 1;
-      if(serviceModels[m.id] && i+1===Math.min(experimentAt,parts.length)) root.append(lessonExperiment(m));
-      const model=goExamples[m.id];
-      if(model?.after===i+1)root.append(goExamplePanel(model));
-    }
-    root.append(...terms.slice(parts.length));
-  }
-
-  if(m.application) root.append(section(m.application[0],E("p",m.application[1])));
-  root.append(intro,reasoning);
-  if(m.reasonCheck){
-    const c=m.reasonCheck;
-    root.append(section("Проверка рассуждения",E("p",c.question),
-      E("small","Назови правило, пройди пример по шагам и укажи, когда правило перестаёт работать."),
-      B("Сверить объяснение",ev=>ev.currentTarget.replaceWith(formatLessonText(E("p",c.answer))),"thinkAction")));
-  }
-  if(m.caseStudy) {
-    const c=m.caseStudy;
-    const story=E("section","","caseStudy");
-    story.append(E("small","СИТУАЦИЯ ИЗ ПРАКТИКИ"),E("h2",c.title),
-      E("p",c.prompt),B("Сверить рассуждение",ev=>{
-        ev.currentTarget.replaceWith(formatLessonText(E("p",c.explanation,"explanation")));
-      },"thinkAction"));
-    root.append(story);
-  }
-  const coach = state.school.coaching[m.id];
-  if(coach && x.question!==coach.question)root.append(section(x.question,
-    B("Сверить ответ",ev=>ev.currentTarget.replaceWith(formatLessonText(E("p",x.answer))),"thinkAction")));
-  if(coach) root.append(section(coach.title, E("p",coach.intro), E("pre",coach.code), E("p",coach.why)));
-  if(deps.length) root.append(section("Связанные темы",...deps.map(pre =>
-    B(trackFor(pre).name+" / "+pre.title+" →",()=>learn(pre),"topicLink"))));
-  if(m.links.length) root.append(section("Документация", ...m.links.map(url=>{
-    const label = url === "https://go.dev/tour/basics/4" ? "Функции в интерактивном учебнике Go" :
-      new URL(url).hostname + " / " + url.split("/").filter(Boolean).pop();
-    const a=E("a",label,"reference");
-    a.href=url;
-    a.target="_blank";
-    a.rel="noopener noreferrer";
-    return a;
-  })));
-
+  });
 }
 
 // Both panes stay mounted while resizing, so xterm retains its session.

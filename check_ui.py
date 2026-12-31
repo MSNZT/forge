@@ -274,6 +274,7 @@ window.addEventListener("load", async () => {
       const quiz = $("#read .reasoning");
       expect(!quiz.querySelector('[role=status]').textContent,"Прогноз "+m.id);
       quiz.querySelectorAll("button")[m.intro.correct].click();
+      await Promise.resolve();
       expect(quiz.textContent.includes(m.intro.why),"Обратная связь "+m.id);
       const study = $("#read .caseStudy .explanation");
       expect(study && !$("#read details") && study.textContent === m.caseStudy.explanation, "Разбор " + m.id);
@@ -658,7 +659,7 @@ window.addEventListener("load", async () => {
         const choices = sample.querySelectorAll("button");
         const messages = new Set();
         for(const choice of choices){
-          choice.click();
+          choice.click(); await Promise.resolve();
           expect(choice.getAttribute("aria-pressed")==="true","Выбор примера Go "+m.id);
           expect(sample.querySelector("tbody tr") && !sample.textContent.includes("undefined"),"Строки примера "+m.id);
           messages.add(sample.querySelector("output").textContent);
@@ -781,9 +782,9 @@ window.addEventListener("load", async () => {
       }
       if (m.id === "09") {
         const controls = document.querySelectorAll("#read .indexLab button");
-        controls[1].click();
-        controls[0].click();
-        controls[2].click();
+        controls[1].click(); await Promise.resolve();
+        controls[0].click(); await Promise.resolve();
+        controls[2].click(); await Promise.resolve();
         const values = Array.from(document.querySelectorAll("#read .snapshots strong"), x=>x.textContent);
         expect(values.join(",")==="v2,v2,v3","Снимок индекса");
       }

@@ -308,38 +308,6 @@ const goExamples = {
   }
 };
 
-function goExamplePanel(model){
-  const box=E("section","","rentalDemo goExample");
-  const controls=E("div","","demoControls"), grid=E("div","","demoGrid"), out=E("output");
-  const table=E("table"), body=E("tbody");
-  const head=table.createTHead().insertRow();
-  for(const name of model.columns)head.append(E("th",name));
-  table.append(body);
-  table.setAttribute("aria-label",model.title);
-  grid.append(table);
-  out.setAttribute("aria-live","polite");
-  const buttons=model.choices.map((name,i)=>B(name,()=>paint(i)));
-  function paint(i){
-    const [rows,focus,text]=model.run(i);
-    buttons.forEach((b,j)=>b.setAttribute("aria-pressed",String(i===j)));
-    body.replaceChildren();
-    rows.forEach((values,j)=>{
-      const row=body.insertRow();
-      for(const value of values)row.append(E("td",String(value),j===focus?"changed":""));
-    });
-    if(!rows.length){
-      const cell=body.insertRow().insertCell();
-      cell.colSpan=model.columns.length;
-      cell.textContent="Нет итераций";
-    }
-    out.textContent=text;
-  }
-  controls.append(...buttons);
-  box.append(E("small","GO  /  МОДЕЛЬ"),E("h3",model.title),controls,grid,out);
-  paint(0);
-  return box;
-}
-
 // A small, local ER sketch. It never writes to the SQL editor.
 function parseDesign(text) {
   const tables=new Map(), links=[], warnings=[];

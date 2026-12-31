@@ -165,12 +165,12 @@ body:not(.portal) main .console #codebar button.selected {background:#254353;col
 }
 #outline .readingIndex button:hover {background:#f1f6f7;color:var(--accent-ink)}
 #outline .readingIndex button[aria-current] {background:var(--tint);color:var(--accent-ink);border-left-color:var(--accent-line);font-weight:550}
-#read[data-mode=theory] > h2,#read .lessonOpening > h3 {
+#read[data-mode=theory] .lessonText > h2,#read .lessonOpening > h3 {
   font:640 clamp(19px,1.42vw,24px)/1.32 var(--ui);letter-spacing:-.02em;color:#122b40;
   margin:1.55em 0 .58em;text-wrap:pretty;
 }
 #read .lessonOpening > h3:first-child {margin-top:.7em}
-#read[data-mode=theory] > p,#read .lessonOpening > p {line-height:1.73;margin:0 0 1.05em}
+#read[data-mode=theory] .lessonText > p,#read .lessonOpening > p {line-height:1.73;margin:0 0 1.05em}
 #read[data-mode=theory] :is(h1,h2,h3)[tabindex="-1"]:focus-visible {outline:2px solid var(--accent-line);outline-offset:4px;border-radius:4px}
 #read[data-mode=theory] .lessonSectionBlock {padding-block:14px;border-top:1px solid var(--line);margin:18px 0}
 #read[data-mode=theory] .lessonSectionBlock > h3 {margin:0 0 12px;color:var(--ink);font-weight:620;line-height:1.35}
@@ -308,3 +308,5 @@ body:not(.portal) main .console #codebar button.selected {background:#254353;col
   #campus .unitHead h2 {font-size:19px}
   #campus .courseFilters input {flex-basis:100%}
 }
+
+#read .lessonWidget {display:contents}

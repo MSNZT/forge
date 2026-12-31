@@ -115,7 +115,7 @@ function nav() {
   const reading=!session && !q && pane.dataset.mode==="theory" && pane.dataset.lesson===moduleNow.id ? {
     pane,
     headings:Array.from(pane.querySelectorAll(
-      ":scope > h1, :scope > .lessonOpening > h3, :scope > h2, :scope > .caseStudy > h2, :scope > .lessonSectionBlock > h3"
+      ":scope > h1, .lessonText > .lessonOpening > h3, .lessonText > h2, .lessonText > .caseStudy > h2, .lessonText > .lessonSectionBlock > h3"
     )),
     closeDrawer:()=>document.body.classList.remove("show")
   } : undefined;
