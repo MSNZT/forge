@@ -1100,6 +1100,10 @@ body:not(.portal) .tabs button,body:not(.portal) footer button { padding:8px 13p
 .hostDemo b,.hostDemo output { display:block; line-height:1.55 }
 .hostDemo select { font:inherit; border:1px solid #d5d0e8; border-radius:8px; padding:8px; color:var(--ink); background:white; margin:10px 6px 0 0 }
 #read .hostDemo pre { margin:12px 0; background:#1b2036; color:#d5efff; white-space:pre-wrap }
+.shutdownDemo svg { display:block; width:100%; max-width:540px; margin:12px auto }
+.outboxDemo select { max-width:100% }
+.outboxDemo output { margin-top:12px }
+:is(.outboxDemo,.shutdownDemo) input[type=range] { display:block; width:100%; margin:8px 0; height:30px; accent-color:#5943bf; cursor:pointer }
 .loadDemo input[type=range],.loadDemo progress { display:block; width:100%; margin:12px 0; accent-color:#6049cf }
 .loadDemo input[type=range] { height:26px; cursor:pointer }
 .loadDemo progress { height:10px; accent-color:#168268 }

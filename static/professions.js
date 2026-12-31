@@ -447,6 +447,91 @@ function snapshotDemo() {
   return box;
 }
 
+function shutdownDemo(){
+  const box=E("section","","hostDemo shutdownDemo");
+  const slider=E("input"),title=E("b"),output=E("output");
+  Object.assign(slider,{type:"range",min:0,max:240,step:10,value:50});
+  slider.setAttribute("aria-label","Время на остановку, мс");
+  output.setAttribute("aria-live","polite");
+  const ns="http://www.w3.org/2000/svg";
+  const svg=document.createElementNS(ns,"svg");
+  svg.setAttribute("viewBox","0 0 360 118");
+  svg.setAttribute("role","img");
+  function mark(tag,attrs,value=""){
+    const node=document.createElementNS(ns,tag);
+    for(const [key,val] of Object.entries(attrs))node.setAttribute(key,val);
+    node.textContent=value;
+    svg.append(node);
+  }
+  function paint(){
+    const grace=Number(slider.value);
+    title.textContent="Срок ожидания · "+grace+" мс";
+    slider.setAttribute("aria-valuetext",grace+" мс");
+    svg.replaceChildren();
+    for(const [y,label,end,color] of [[15,"Активный запрос",120,"#5140ba"],[62,"Ожидание Shutdown",grace,"#087264"]]){
+      mark("text",{x:10,y,fill:"#282441","font-size":13},label+" · "+end+" мс");
+      mark("rect",{x:10,y:y+7,width:340,height:12,rx:4,fill:"#dddaf0"});
+      mark("rect",{x:10,y:y+7,width:end*340/240,height:12,rx:4,fill:color});
+    }
+    const x=10+grace*340/240;
+    mark("line",{x1:x,x2:x,y1:20,y2:91,stroke:"#a54616","stroke-width":2,"stroke-dasharray":"3 3"});
+    for(const t of [0,120,240])mark("text",{x:10+t*340/240,y:108,"text-anchor":t===0?"start":t===120?"middle":"end","font-size":12,fill:"#413960"},t+" мс");
+    const note=grace<120?"Срок истекает на "+(120-grace)+" мс раньше ответа. Shutdown вернёт ошибку срока. Обработчик ещё работает.":
+      grace===120?"Запаса нет. При совпадении событий результат зависит от того, когда сервер заметит завершение запроса.":
+      "После ответа остаётся "+(grace-120)+" мс, чтобы сервер успел заметить освобождение соединения. Если успеет, Shutdown вернёт nil.";
+    output.textContent=note;
+    svg.setAttribute("aria-label","До конца запроса 120 мс. Срок ожидания "+grace+" мс.");
+  }
+  slider.oninput=paint;
+  box.append(E("b","Остановка при активном запросе"),E("p","В момент 0 сервер снял готовность и начал Shutdown. Единственный запрос завершится через 120 мс. Процесс остаётся запущенным. Зелёная полоса показывает доступное время, пунктир отмечает дедлайн."),title,slider,svg,output);
+  paint();
+  return box;
+}
+
+function outboxDemo(){
+  const box=E("section","","hostDemo outboxDemo");
+  const outcome=picker([["commit","A фиксирует изменения"],["rollback","Вставка у A отклонена"]]);
+  outcome.setAttribute("aria-label","Исход первой транзакции");
+  const step=E("input"),title=E("b"),output=E("output");
+  Object.assign(step,{type:"range",min:0,max:4,step:1,value:2});
+  step.setAttribute("aria-label","Шаг транзакций");
+  output.setAttribute("aria-live","polite");
+  const wrap=E("div","","dataScroll wideData"),table=E("table");
+  table.createCaption().textContent="Заказ 42 · два события paid";
+  const head=table.createTHead().insertRow();
+  for(const name of ["Участник","Наблюдаемое состояние"]){
+    const th=E("th",name);
+    th.scope="col";
+    head.append(th);
+  }
+  const body=table.createTBody();
+  function paint(){
+    const i=Number(step.value),ok=outcome.value==="commit";
+    const [a,b,note]=[
+      ["Читает pending с блокировкой","Ещё не начал","Обработчик A заблокировал только строку 42."],
+      ["Обновил до confirmed","Ждёт строку 42","Обычный SELECT на третьем соединении по-прежнему видит старую зафиксированную версию."],
+      ok?["Записал ship","Ждёт строку 42","Обе записи пока видны только A."]:["Ошибка вставки ship","Ожидает результат A","У A произошла ошибка. Изменения не фиксируются. B может продолжить после снятия блокировки."],
+      ok?["COMMIT","Прочитал confirmed","B получил уже обновлённую строку. Повтор paid не требует команды."]:["ROLLBACK","Прочитал pending","B первым сможет зафиксировать оплату. В этой модели сбой вставки был только у A."],
+      [ok?"COMMIT":"ROLLBACK",ok?"COMMIT без изменений":"COMMIT с записью ship","Итог одинаковый. Команду записал обработчик "+(ok?"A":"B")+". Доставка на склад ещё не подтверждена."]
+    ][i];
+    const visible=i===4 || (i===3 && ok);
+    body.replaceChildren();
+    for(const [name,value] of [["A",a],["B",b],["deliveries",visible?"confirmed":"pending"],["dispatch_outbox",visible?"(42, ship)":"пусто"]]){
+      const row=body.insertRow(),th=E("th",name);
+      th.scope="row";row.append(th);
+      row.insertCell().textContent=value;
+    }
+    title.textContent="Шаг "+(i+1)+" из 5";
+    step.setAttribute("aria-valuetext",title.textContent);
+    output.textContent=note;
+  }
+  outcome.onchange=step.oninput=paint;
+  wrap.append(table);
+  box.append(E("b","Два обработчика одного платежа"),E("p","Выбери исход A и перемещай ползунок. Последние две строки показывают, что увидит отдельный читатель при новом запросе в режиме Read Committed."),outcome,title,step,wrap,output);
+  paint();
+  return box;
+}
+
 function sagaDemo() {
   const box=E("section","","hostDemo metricDemo sagaDemo");
   const output=E("output"), history=E("ol"), controls=E("div");
@@ -464,7 +549,7 @@ function sagaDemo() {
   function paint() {output.textContent=states[state]+" · "+state}
   function apply(event) {
     const [next,command]=rules[state]?.[event] || [state];
-    const action=command ? commands[command] : next===state ? "без изменений" : "без новой команды";
+    const action=command ? command+" · "+commands[command] : next===state ? "без изменений" : "без новой команды";
     state=next;
     history.append(E("li",events[event]+" → "+state+" · "+action));
     if(history.children.length>6) history.firstChild.remove();
@@ -473,7 +558,7 @@ function sagaDemo() {
   for(const [event,name] of Object.entries(events)) controls.append(B(name,()=>apply(event)));
   controls.append(B("Сначала",()=>{state="pending";history.replaceChildren();paint()}));
   output.setAttribute("aria-live","polite");
-  box.append(E("b","Один заказ, разные исходы"),E("p","Дождись таймаута, затем дважды подтверди оплату. Сколько раз склад получит команду?"),
+  box.append(E("b","Один заказ, разные исходы"),E("p","Дождись таймаута, затем дважды подтверди оплату. Сколько команд отгрузки сформирует координатор?"),
     output,controls,history,E("small","На экране последние шесть событий. Отдельно попробуй отказ, снятие резерва и запоздалую оплату."));
   paint();
   return box;

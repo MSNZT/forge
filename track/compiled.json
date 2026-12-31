@@ -4580,7 +4580,7 @@
    {
     "id": "85-budget",
     "title": "Хватит ли времени",
-    "goal": "Все величины в миллисекундах от 0 до 60000. Из remaining вычти pause и reserve. Верни доступное время новой попытки в пределах от 0 до capMS.",
+    "goal": "В Budget рассчитай, сколько времени можно выделить на следующую попытку. Все аргументы — целые миллисекунды от 0 до 60000. remaining уже учитывает время предыдущих вызовов. Из него ещё предстоит потратить pause на ожидание и reserve на отправку ответа. Верни остаток в пределах от 0 до capMS включительно. Самостоятельно ждать не нужно.\nПример\nBudget(200, 80, 50, 100) → 70\nBudget(500, 20, 50, 100) → 100\nBudget(90, 80, 30, 500) → 0",
     "note": "Часть времени нужна сервису для отправки ответа.",
     "hint": "Используй min и max.",
     "starter": "package lab\n\nfunc Budget(remaining, pause, reserve, capMS int) int {\npanic(\"реализуй функцию\")\n}",
@@ -4595,7 +4595,7 @@
    {
     "id": "85-policy",
     "title": "Безопасная попытка",
-    "goal": "Верни true только для GET при 502, 503 или 504 и когда сделано от 1 до 2 попыток. Лимит включает первый запрос.",
+    "goal": "В Retryable реши, разрешён ли ещё один запрос. used — число уже сделанных попыток, включая ту, которая вернула status. Верни true только для метода GET, статуса 502, 503 или 504 и значения used, равного 1 или 2. Для всех остальных сочетаний верни false. Сетевой вызов не нужен.\nПример\nRetryable(\"GET\", 503, 2) → true\nRetryable(\"GET\", 503, 3) → false\nRetryable(\"POST\", 503, 1) → false",
     "note": "Повтор после третьего ответа означал бы четвёртый вызов.",
     "hint": "Отдели проверку метода и счётчика от статусов.",
     "starter": "package lab\n\nfunc Retryable(method string, status, used int) bool {\npanic(\"реализуй функцию\")\n}",
@@ -4610,7 +4610,7 @@
    {
     "id": "85-backoff",
     "title": "Пауза с потолком",
-    "goal": "Перед первым повтором пауза 50 мс. Далее удваивай её до потолка 800 мс. Для номера повтора меньше 1 верни 0. Учти очень большой номер.",
+    "goal": "В Backoff верни длительность паузы перед повтором с номером retry. Номер 1 соответствует второму запросу. Начни с 50 мс, с каждым повтором удваивай интервал до 800 мс включительно. Для retry меньше 1 верни нулевую длительность. Учитывай очень большие номера. Ожидать или добавлять случайный разброс не требуется.\nПример\nBackoff(1) → 50 мс\nBackoff(3) → 200 мс\nBackoff(1000000000) → 800 мс",
     "note": "Сдвиг на слишком большое число разрядов может дать неожиданный ноль.",
     "hint": "Сначала ограничь номер повтора, потом применяй сдвиг.",
     "starter": "package lab\nimport \"time\"\n\nfunc Backoff(retry int) time.Duration {\npanic(\"реализуй функцию\")\n}",
@@ -4625,12 +4625,12 @@
    {
     "id": "85-wait",
     "title": "Клиент ушёл",
-    "goal": "Дождись паузы d или отмены ctx. Верни nil после паузы и ctx.Err() при отмене. Уже отменённый контекст имеет приоритет даже при d=0.",
+    "goal": "В Pause дождись истечения d или отмены ctx. Если на входе контекст уже завершён, сразу верни ctx.Err(), даже при d = 0. Если отмена пришла во время ожидания, верни её причину из ctx.Err() без ожидания остатка паузы. Когда пауза закончилась первой, верни nil.\nПример\nАктивный контекст, d = 0 → nil\nОтмена через 15 мс при d = 1 ч → context.Canceled\nСрок контекста истёк до вызова → context.DeadlineExceeded",
     "note": "Проверь ctx.Err() до постановки таймера.",
     "hint": "Дождись одного из двух каналов через select.",
     "starter": "package lab\nimport \"context\"\nimport \"time\"\n\nfunc Pause(ctx context.Context, d time.Duration) error {\npanic(\"реализуй функцию\")\n}",
     "answer": "package lab\nimport \"context\"\nimport \"time\"\n\nfunc Pause(ctx context.Context, d time.Duration) error {\nif err:=ctx.Err();err!=nil{return err}\n    timer:=time.NewTimer(d)\n    defer timer.Stop()\n    select {case <-ctx.Done():return ctx.Err();case <-timer.C:return nil}\n}",
-    "test": "package lab\nimport \"testing\"\nimport \"reflect\"\nimport \"context\"\nimport \"time\"\n\nfunc TestContract(t *testing.T) {\n eq:=func(got,want any){t.Helper();if !reflect.DeepEqual(got,want){t.Fatalf(\"Получено %#v, ожидалось %#v\",got,want)}}\n must:=func(valid bool){t.Helper();if !valid{t.Fatal(\"Нарушено условие проверки\")}}\n _,_=eq,must\n ctx,cancel:=context.WithCancel(context.Background());defer cancel();ch:=make(chan error,1);go func(){ch<-Pause(ctx,time.Hour)}();select{case <-ch:t.Fatal(\"пауза закончилась до отмены\");case <-time.After(15*time.Millisecond):};cancel();select{case err:=<-ch:eq(err,context.Canceled);case <-time.After(time.Second):t.Fatal(\"не остановилось\")};eq(Pause(ctx,0),context.Canceled);must(Pause(context.Background(),time.Millisecond)==nil)\n}\n",
+    "test": "package lab\nimport \"testing\"\nimport \"reflect\"\nimport \"context\"\nimport \"time\"\n\nfunc TestContract(t *testing.T) {\n eq:=func(got,want any){t.Helper();if !reflect.DeepEqual(got,want){t.Fatalf(\"Получено %#v, ожидалось %#v\",got,want)}}\n must:=func(valid bool){t.Helper();if !valid{t.Fatal(\"Нарушено условие проверки\")}}\n _,_=eq,must\n ctx,cancel:=context.WithCancel(context.Background());defer cancel();ch:=make(chan error,1);go func(){ch<-Pause(ctx,time.Hour)}();select{case <-ch:t.Fatal(\"пауза закончилась до отмены\");case <-time.After(15*time.Millisecond):};cancel();select{case err:=<-ch:eq(err,context.Canceled);case <-time.After(time.Second):t.Fatal(\"не остановилось\")};eq(Pause(ctx,0),context.Canceled);expired,stop:=context.WithTimeout(context.Background(),0);defer stop();eq(Pause(expired,0),context.DeadlineExceeded);must(Pause(context.Background(),time.Millisecond)==nil)\n}\n",
     "visual": "",
     "engine": false,
     "backend": true,
@@ -4640,7 +4640,7 @@
    {
     "id": "85-fetch",
     "title": "Клиент каталога",
-    "goal": "Выполни GET с ctx через c. При 502, 503 или 504 повтори запрос без паузы, максимум три вызова Do. Закрывай тело каждого ответа. Верни последний статус и nil. При отмене, ошибке URL или транспорта немедленно верни 0 и ошибку. В тесте нет перенаправлений.",
+    "goal": "В Fetch делай GET по url через переданный клиент c с контекстом ctx. Закрывай тело каждого ответа до повтора или возврата. Только после 502, 503 и 504 повторяй без паузы, всего до трёх вызовов Do. Верни последний статус и nil, даже если статус означает отказ. Если контекст уже отменён, адрес неверен или Do вернул ошибку, прекрати попытки и верни 0 и ошибку. Перенаправлений в проверке нет.\nПример\n503, 502, 200 → 200, nil\n504, 404 → 404, nil\n503, 503, 503 → 503, nil\nОшибка транспорта → 0, ошибка",
     "note": "Быстрые повторы здесь нужны для изолированной проверки логики. В сервисе добавь паузу и общий бюджет.",
     "hint": "Создай запрос с NewRequestWithContext. Закрывай Body до следующей попытки.",
     "starter": "package lab\nimport \"context\"\nimport \"net/http\"\n\nfunc Fetch(ctx context.Context, c *http.Client, url string) (int,error) {\npanic(\"реализуй функцию\")\n}",
@@ -4682,7 +4682,7 @@
    {
     "id": "86-offer",
     "title": "Очередь заполнена",
-    "goal": "Попробуй отправить id в открытый канал q без ожидания. Верни true только при успешной отправке. Для nil верни false. Не извлекай старые задания.",
+    "goal": "В Offer попробуй немедленно отправить id в открытый канал q. Верни true только при состоявшейся отправке. Если отправка сейчас заблокировалась бы или q равен nil, верни false. Не извлекай накопленные задания, не закрывай канал и не откладывай отправку в другую горутину.\nПример\nПустой канал ёмкости 1, Offer(q, 7) → true\nБез чтения вызвали Offer(q, 8) → false\nПолучатель прочитает 7",
     "note": "default позволяет сразу отказаться от записи.",
     "hint": "Не делай предварительную проверку длины очереди.",
     "starter": "package lab\n\nfunc Offer(q chan<- int,id int) bool {\npanic(\"реализуй функцию\")\n}",
@@ -4697,7 +4697,7 @@
    {
     "id": "86-slot",
     "title": "Освободить место",
-    "goal": "Займи место отправкой в slots без ожидания. Если мест нет, верни ErrBusy и не вызывай f. Иначе верни ошибку f и освободи место даже при панике. Панику передай вызывающему коду.",
+    "goal": "В Run одна запись в slots обозначает одно занятое место. Попробуй занять место без ожидания. При отказе верни ErrBusy и не вызывай f. При успехе вызови f один раз, верни её результат без замены и освободи занятое место. При панике освободи место и дай панике продолжить распространение.\nПример\nЛимит 1, свободно, f вернула ошибку → та же ошибка, свободно 1\nЛимит 1, занято 1 → ErrBusy, занято по-прежнему 1",
     "note": "Захват и освобождение образуют пару.",
     "hint": "После успешной отправки отложи чтение из канала.",
     "starter": "package lab\nimport \"errors\"\nvar ErrBusy = errors.New(\"busy\")\nfunc Run(slots chan struct{},f func() error) error {\npanic(\"реализуй функцию\")\n}",
@@ -4712,12 +4712,12 @@
    {
     "id": "86-acquire",
     "title": "Ожидание с отменой",
-    "goal": "Дождись места в slots или отмены ctx. При успехе оставь один занятый слот и верни nil. Освобождать его будет вызывающий код. При отмене верни ctx.Err(). Уже отменённый ctx не должен занимать свободное место.",
+    "goal": "В Acquire займи одно место отправкой в slots. Если свободных мест нет, дождись места или отмены ctx. При успешном захвате верни nil и оставь место занятым, его освободит вызывающий код. При отмене верни ctx.Err() без изменения занятости. Уже завершённый при входе контекст имеет приоритет даже при свободном месте.\nПример\nВ slots занято 1 из 1. Во время ожидания место освободилось → nil, занято 1\nПри входе свободно 1, ctx уже отменён → context.Canceled, занято 0",
     "note": "Пока обработчик ждёт, клиент может закрыть соединение.",
     "hint": "Сначала проверь ctx.Err(), затем используй select.",
     "starter": "package lab\nimport \"context\"\n\nfunc Acquire(ctx context.Context, slots chan struct{}) error {\npanic(\"реализуй функцию\")\n}",
     "answer": "package lab\nimport \"context\"\n\nfunc Acquire(ctx context.Context, slots chan struct{}) error {\nif err:=ctx.Err();err!=nil{return err}\n    select {case slots<-struct{}{}:return nil;case <-ctx.Done():return ctx.Err()}\n}",
-    "test": "package lab\nimport \"testing\"\nimport \"reflect\"\nimport \"context\"\nimport \"time\"\n\nfunc TestContract(t *testing.T) {\n eq:=func(got,want any){t.Helper();if !reflect.DeepEqual(got,want){t.Fatalf(\"Получено %#v, ожидалось %#v\",got,want)}}\n must:=func(valid bool){t.Helper();if !valid{t.Fatal(\"Нарушено условие проверки\")}}\n _,_=eq,must\n q:=make(chan struct{},1);ctx,cancel:=context.WithCancel(context.Background());defer cancel();must(Acquire(ctx,q)==nil);eq(len(q),1);ch:=make(chan error,1);go func(){ch<-Acquire(ctx,q)}();select{case <-ch:t.Fatal(\"нет мест\");case <-time.After(15*time.Millisecond):};cancel();eq(<-ch,context.Canceled);eq(len(q),1);<-q;eq(Acquire(ctx,q),context.Canceled);eq(len(q),0)\n}\n",
+    "test": "package lab\nimport \"testing\"\nimport \"reflect\"\nimport \"context\"\nimport \"time\"\n\nfunc TestContract(t *testing.T) {\n eq:=func(got,want any){t.Helper();if !reflect.DeepEqual(got,want){t.Fatalf(\"Получено %#v, ожидалось %#v\",got,want)}}\n must:=func(valid bool){t.Helper();if !valid{t.Fatal(\"Нарушено условие проверки\")}}\n _,_=eq,must\n q:=make(chan struct{},1);ctx,cancel:=context.WithCancel(context.Background());defer cancel();must(Acquire(ctx,q)==nil);eq(len(q),1);ch:=make(chan error,1);go func(){ch<-Acquire(ctx,q)}();select{case <-ch:t.Fatal(\"нет мест\");case <-time.After(15*time.Millisecond):};cancel();select{case err:=<-ch:eq(err,context.Canceled);case <-time.After(time.Second):t.Fatal(\"Acquire не завершилась после отмены\")};eq(len(q),1);<-q;eq(Acquire(ctx,q),context.Canceled);eq(len(q),0);q<-struct{}{};waiting,stop:=context.WithTimeout(context.Background(),3*time.Second);defer stop();go func(){ch<-Acquire(waiting,q)}();select{case <-ch:t.Fatal(\"Полный семафор требует ожидания\");case <-time.After(15*time.Millisecond):};<-q;select{case err:=<-ch:must(err==nil);case <-time.After(time.Second):t.Fatal(\"Место освободилось, но Acquire не продолжила работу\")};eq(len(q),1);<-q\n}\n",
     "visual": "",
     "engine": false,
     "backend": true,
@@ -4727,7 +4727,7 @@
    {
     "id": "86-limit",
     "title": "Защитить HTTP-обработчик",
-    "goal": "Верни middleware с общим лимитом n одновременных вызовов next. При занятом лимите немедленно отвечай 503, не вызывая next. При n ≤ 0 отклоняй всё. Освобождай слот после обработки.",
+    "goal": "Верни из Limit один HTTP-обработчик с общим для его запросов пределом n одновременно выполняющихся вызовов next. При свободном месте передай исходные запрос и ResponseWriter в next один раз, после выхода освободи место. Если все места заняты или n ≤ 0, немедленно ответь 503 без вызова next. Не ставь лишние запросы в очередь.\nПример\nn = 1, запрос A ещё выполняется → B получает 503\nA завершился → следующий запрос C снова попадает в next",
     "note": "Создай канал снаружи возвращаемой функции, иначе лимит будет у каждого запроса свой.",
     "hint": "Используй http.HandlerFunc и неблокирующий select.",
     "starter": "package lab\nimport \"net/http\"\n\nfunc Limit(n int,next http.Handler) http.Handler {\npanic(\"реализуй функцию\")\n}",
@@ -4767,7 +4767,7 @@
    {
     "id": "87-health",
     "title": "Жив, но ещё не готов",
-    "goal": "Верни обработчик. Для /live всегда отдавай 200, для /ready возвращай 200 при ready.Load()==true и 503 иначе. Остальные пути получают 404. Флаг меняется во время работы.",
+    "goal": "В Health создай один http.Handler. На каждом запросе выбирай маршрут по r.URL.Path без параметров. Для /live возвращай 200. Для /ready читай текущее значение ready и возвращай 200 при true или 503 при false. Остальные пути получают 404. Сам флаг не меняй.\nПример\nready = false → GET /live даёт 200, GET /ready даёт 503\nПосле ready.Store(true) тот же обработчик на GET /ready?x=1 отвечает 200",
     "note": "Флаг нужно читать на каждом запросе. atomic.Bool нельзя копировать после начала использования.",
     "hint": "Сравни r.URL.Path, затем вызови w.WriteHeader.",
     "starter": "package lab\nimport \"net/http\"\nimport \"sync/atomic\"\n\nfunc Health(ready *atomic.Bool) http.Handler {\npanic(\"реализуй функцию\")\n}",
@@ -4782,7 +4782,7 @@
    {
     "id": "87-serve",
     "title": "Штатное завершение",
-    "goal": "Преобразуй http.ErrServerClosed в nil, даже если ошибка обёрнута. Верни остальные ошибки без изменения. Для nil верни nil.",
+    "goal": "В ServeError обработай результат вызова Serve. Верни nil при отсутствии ошибки и при http.ErrServerClosed, в том числе внутри обёртки. Любую другую ошибку верни без изменения, даже если её текст совпадает с текстом штатной остановки.\nПример\nfmt.Errorf(\"serve: %w\", http.ErrServerClosed) → nil\nerrors.New(http.ErrServerClosed.Error()) → та же переданная ошибка",
     "note": "Запись штатного завершения как сбоя портит мониторинг.",
     "hint": "Примени errors.Is вместо сравнения текста.",
     "starter": "package lab\nimport \"errors\"\nimport \"net/http\"\n\nfunc ServeError(err error) error {\npanic(\"реализуй функцию\")\n}",
@@ -4797,7 +4797,7 @@
    {
     "id": "87-stop",
     "title": "Сначала снять готовность",
-    "goal": "Сбрось ready до вызова shutdown. Вызови shutdown один раз с новым контекстом, ограниченным grace от текущего момента. Освободи контекст при выходе, передай ошибку без изменения.",
+    "goal": "В Stop сначала установи ready в false. Затем один раз вызови переданную функцию shutdown с новым контекстом, ограниченным длительностью grace с момента создания. Вызов нужен и при grace = 0. Дождись результата, освободи ресурсы контекста при выходе и верни результат shutdown без изменений.\nПример\ngrace = 3 с → при входе в shutdown готовность уже снята, срок впереди\ngrace = 0 → контекст уже завершён, если shutdown вернула nil, верни nil",
     "note": "Сигнал остановки и время на завершение — разные события.",
     "hint": "Используй context.WithTimeout от context.Background().",
     "starter": "package lab\nimport \"context\"\nimport \"sync/atomic\"\nimport \"time\"\n\nfunc Stop(ready *atomic.Bool,grace time.Duration,shutdown func(context.Context) error) error {\npanic(\"реализуй функцию\")\n}",
@@ -4812,9 +4812,9 @@
    {
     "id": "87-drain",
     "title": "Выпуск при активном запросе",
-    "goal": "Реализуй остановку реального HTTP-сервера. Установи ready=false, затем вызови srv.Shutdown с новым таймаутом grace. Дождись возврата метода и верни его ошибку. Не обрывай текущий ответ и не вызывай Close при таймауте.",
+    "goal": "В Drain останови переданный HTTP-сервер. Сначала установи ready в false. Создай независимый контекст со сроком grace, вызови srv.Shutdown, дождись возврата и передай его результат без замены. Освободи контекст. Не вызывай srv.Close при таймауте. В шаблоне доступен srv, функции Stop из предыдущей задачи здесь нет.\nПример\nЗапрос завершился до срока → клиент получил 201, Drain вернула nil\ngrace = 0 при активном запросе → context.DeadlineExceeded, обработчик ещё может закончить ответ",
     "note": "Проверка держит запрос открытым, пока наблюдает за готовностью. В другом сценарии срок уже истёк.",
-    "hint": "Передай метод srv.Shutdown как функцию в логику предыдущего задания либо реализуй её здесь.",
+    "hint": "Используй context.WithTimeout от context.Background(). Длительность grace задаёт срок ожидания, а не обязательную паузу.",
     "starter": "package lab\nimport \"net/http\"\nimport \"sync/atomic\"\nimport \"time\"\nimport \"context\"\n\nfunc Drain(srv *http.Server,ready *atomic.Bool,grace time.Duration) error {\npanic(\"реализуй функцию\")\n}",
     "answer": "package lab\nimport \"net/http\"\nimport \"sync/atomic\"\nimport \"time\"\nimport \"context\"\n\nfunc Drain(srv *http.Server,ready *atomic.Bool,grace time.Duration) error {\nready.Store(false)\n    ctx,cancel:=context.WithTimeout(context.Background(),grace)\n    defer cancel()\n    return srv.Shutdown(ctx)\n}",
     "test": "package lab\nimport \"testing\"\nimport \"reflect\"\nimport \"net/http\"\nimport \"net/http/httptest\"\nimport \"sync/atomic\"\nimport \"time\"\nimport \"context\"\nimport \"errors\"\nimport \"sync\"\nimport \"net\"\n\nfunc TestContract(t *testing.T) {\n eq:=func(got,want any){t.Helper();if !reflect.DeepEqual(got,want){t.Fatalf(\"Получено %#v, ожидалось %#v\",got,want)}}\n must:=func(valid bool){t.Helper();if !valid{t.Fatal(\"Нарушено условие проверки\")}}\n _,_=eq,must\n for _,grace:=range []time.Duration{3*time.Second,0}{func(){entered:=make(chan struct{});release:=make(chan struct{});var once sync.Once;unblock:=func(){once.Do(func(){close(release)})};s:=httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){close(entered);<-release;w.WriteHeader(201)}));defer s.Close();defer unblock();var ready atomic.Bool;ready.Store(true);resp:=make(chan int,1);go func(){r,err:=s.Client().Get(s.URL);if err!=nil{resp<-0;return};r.Body.Close();resp<-r.StatusCode}();select{case <-entered:case <-time.After(time.Second):t.Fatal(\"обработчик не начал работу\")};end:=make(chan error,1);go func(){end<-Drain(s.Config,&ready,grace)}();deadline:=time.Now().Add(time.Second);for ready.Load()&&time.Now().Before(deadline){time.Sleep(time.Millisecond)};must(!ready.Load());if grace==0{select{case e:=<-end:must(errors.Is(e,context.DeadlineExceeded));case <-time.After(time.Second):t.Fatal(\"нет таймаута\")}}else{select{case <-end:t.Fatal(\"остановка раньше ответа\");case <-time.After(20*time.Millisecond):}};unblock();eq(<-resp,201);if grace>0{must(<-end==nil)};conn,err:=net.DialTimeout(\"tcp\",s.Listener.Addr().String(),time.Second);if err==nil{conn.Close();t.Fatal(\"порт всё ещё открыт\")}}()}\n}\n",

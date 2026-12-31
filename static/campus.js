@@ -351,6 +351,10 @@ function lessonBody(root, m) {
       if(m.algorithmReason) root.append(section(m.algorithmReason[0],E("p",m.algorithmReason[1])));
     }
     dataExample(root,m.id,position);
+    if(["85","86"].includes(m.id) && position===1) root.append(loadExperiment(m.id));
+    if(m.id==="96" && position===3) root.append(sagaDemo());
+    if(m.id==="87" && position===4) root.append(shutdownDemo());
+    if(m.id==="97" && position===3) root.append(outboxDemo());
     if(m.id==="75" && position===5) root.append(accessDemo());
     if(m.id==="42" && position===2) root.append(searchCostDemo());
     if(m.id==="91" && position===2) root.append(metricDemo());
@@ -365,10 +369,8 @@ function lessonBody(root, m) {
   };
   explain(0);
   if(m.id === "81") root.append(hostDiagram());
-  if(["85","86"].includes(m.id)) root.append(loadExperiment(m.id));
   if(m.id==="93") root.append(frameDemo());
   if(m.id==="94") root.append(snapshotDemo());
-  if(m.id==="96") root.append(sagaDemo());
   const parts = m.theory.split("\n\n");
   const example = [E("pre",x.code), E("p",x.why)];
   if (Number(m.id) <= 16 || ["18","33","61","63","67","72","74","115","117","118","119","120","98","99","100","101","104"].includes(m.id)) example[0].dataset.commands = "true";
