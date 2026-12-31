@@ -652,6 +652,17 @@ window.addEventListener("load", async () => {
         }
         source.value="package lab\\nя🙂bad\\n";
         refreshSource();
+        source.dispatchEvent(new KeyboardEvent("keydown",{key:"g",code:"KeyG",metaKey:true,cancelable:true}));
+        expect(!$("#jumpLine").hidden && document.activeElement===$("#lineNumber"),"Выбор строки");
+        $("#lineNumber").value="2";
+        $("#jumpLine").requestSubmit();
+        expect($("#jumpLine").hidden && source.selectionStart===source.value.indexOf("я"),"Переход к строке редактора");
+        ForgeTask.displayCheck(feedback,{passed:true,origin:"Редактор",detail:"",outdated:false,
+          next:{label:"Далее",go:()=>{}}});
+        expect(feedback.classList.contains("ok") && feedback.querySelector(".advance"),"Успешная проверка");
+        ForgeTask.markEdited(feedback);
+        expect(feedback.classList.contains("outdated") && !feedback.querySelector(".advance"),"Изменённый черновик");
+        result("");
         const message="./solution.go:2:7: ошибка\\nother.go:1:2: чужой файл\\nsolution.go:8: нет строки\\n    solution.go:1: тест";
         feedback.textContent=message;
         feedback.hidden=false;

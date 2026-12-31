@@ -1,0 +1,48 @@
+import {useLayoutEffect,useRef} from "react"
+import {createRoot,type Root} from "react-dom/client"
+import {flushSync} from "react-dom"
+import {CircleCheck,CircleAlert,FilePenLine} from "lucide-react"
+
+type Verdict={
+  passed:boolean
+  detail:string
+  origin:string
+  outdated:boolean
+  diagnostics?:(node:HTMLElement)=>void
+  next?:{label:string;go:()=>void}
+}
+
+function CheckResult({passed,detail,origin,outdated,diagnostics,next}:Verdict){
+  const output=useRef<HTMLPreElement>(null)
+  useLayoutEffect(()=>{
+    if(!output.current)return
+    output.current.textContent=detail
+    if(!outdated)diagnostics?.(output.current)
+  },[detail,outdated,diagnostics])
+  const Icon=outdated?FilePenLine:passed?CircleCheck:CircleAlert
+  return <section className="verdict">
+    <strong><Icon size={19} aria-hidden/>{outdated?"Код изменён после проверки":passed?"Задание выполнено":"Проверка не пройдена"}</strong>
+    <small>{outdated?"Результат относится к предыдущей версии. Проверь изменения ещё раз.":origin}</small>
+    {detail && !(outdated && passed) && <pre ref={output}/>}
+    {!outdated && next && <button className="advance" onClick={next.go}>{next.label}</button>}
+  </section>
+}
+
+let view:Root|undefined
+let current:Verdict|undefined
+export function clearCheck(){
+  view?.unmount()
+  view=undefined
+  current=undefined
+}
+export function displayCheck(host:HTMLElement,value:Verdict){
+  current=value
+  host.hidden=false
+  host.className=value.outdated?"outdated":value.passed?"ok":"failed"
+  const root=view??=createRoot(host)
+  flushSync(()=>root.render(<CheckResult {...value}/>))
+  host.scrollTop=0
+}
+export function markEdited(host:HTMLElement){
+  if(current && !current.outdated)displayCheck(host,{...current,outdated:true})
+}

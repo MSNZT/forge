@@ -227,10 +227,11 @@ function read(mode = "task") {
   if (!session) setNextLabel();
   r.scrollTop = mode === "theory" ? lessonOffsets.get(moduleNow.id)?.top || 0 : 0;
 }
-function result(msg, ok = false) {
+function result(msg) {
+  ForgeTask.clearCheck();
   const r = $("#result");
   r.hidden = !msg;
-  r.className = ok ? "ok" : "";
+  r.className = "";
   r.textContent = msg;
 }
 function update() {
@@ -428,6 +429,7 @@ function showCode(show) {
   else if (run) term.focus();
 }
 function draft() {
+  ForgeTask.markEdited($("#result"));
   passedRun = null;
   draftStore.setItem(codeKey(), $("#source").value);
   $("#saved").textContent = "Черновик";
@@ -592,25 +594,20 @@ async function action(op) {
       const prev = state.progress[item.id] || [0, 0];
       state.progress[item.id] = data.progress ?? [prev[0] + 1, prev[1] || Number(data.ok)];
       nav();
-      if (data.ok) {
-        const another = session ? session.pos+1 < session.ids.length : moduleNow.items.at(-1)!==item;
-        result("✓ Задание выполнено." + (another ? " При переходе дальше временные файлы будут удалены." : ""), true);
-        $("#result").append(
-          button(session ? "Далее →" : nextCaption(), () => move(1)),
-        );
+      const another=session ? session.pos+1 < session.ids.length : moduleNow.items.at(-1)!==item;
+      ForgeTask.displayCheck($("#result"),{
+        passed:!!data.ok,
+        origin:checkedFile ? "Редактор · "+checkedFile : "Состояние контейнера · /lab",
+        outdated:!!checkedFile && checkedText!==$("#source").value,
+        detail:data.ok ? (another ? "При переходе дальше временные файлы будут удалены." : "") :
+          data.detail || "Сверь результат в /lab с условием задания.",
+        diagnostics:!data.ok && checkedFile ? node=>linkGoDiagnostics(node,checkedFile) : undefined,
+        next:data.ok ? {label:session ? "Далее →" : nextCaption(),go:()=>move(1)} : undefined
+      });
+      if(data.ok){
         if (!session && item.id === "60-reserve" && data.solution)
           draftStore.setItem("forge-passed-" + item.id, data.solution);
         if ($("#task").classList.contains("selected")) read();
-      } else {
-        result(
-          "Проверка не пройдена. " +
-            (data.detail
-              ? "\n" + data.detail
-              : "Сверь результат в /lab с условием задания."),
-        );
-        $("#result").className="failed";
-        if (data.detail && checkedFile && checkedText === $("#source").value)
-          linkGoDiagnostics($("#result"), checkedFile);
       }
     } else {
       switched = true;
@@ -719,6 +716,7 @@ for (let op of ["start", "reset", "stop", "check"])
   };
 document.addEventListener("keydown", (e) => {
   if ($("dialog[open]") || document.body.classList.contains("portal")) return;
+  if (e.target.closest?.("#jumpLine")) return;
   if (e.key === "Escape") document.body.classList.remove("show", "full");
   if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !e.isComposing && !e.repeat) {
     e.preventDefault();

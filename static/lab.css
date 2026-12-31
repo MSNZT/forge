@@ -175,3 +175,23 @@ body:not(.portal) main .console #codebar button.selected {background:#254353;col
 #read[data-mode=theory] .lessonSectionBlock > h3 {margin:0 0 12px;color:var(--ink);font-weight:620;line-height:1.35}
 #read[data-mode=theory] .reference {display:inline-flex;max-width:100%;margin:3px 6px 3px 0;padding:8px 12px;color:#075e56;background:var(--foam);border-radius:9px;overflow-wrap:anywhere}
 #read[data-mode=theory] .reference:hover {background:#d0f0e9;text-decoration:underline}
+
+/* Editor navigation and check output */
+#editor #codeInfo,#jumpLine {display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#162337;color:#c1d1e4;font:400 12px/1.45 var(--ui);padding:5px 12px}
+#editor #codeInfo {justify-content:space-between;border-top:1px solid #293952}
+#editor #codeInfo button,#editor #jumpLine button {background:#223950;color:#eff9ff;border-radius:6px;padding:5px 9px;font:500 12px var(--ui)}
+#editor #codeInfo button:hover,#editor #jumpLine button:hover {background:#34526a}
+#editor #codeInfo button {font-variant-numeric:tabular-nums}
+#editor #jumpLine:not([hidden]) {padding:10px 12px;border-bottom:1px solid #324761}
+#editor #lineNumber {margin:0;width:82px;padding:5px 8px;background:#0d192b;color:#eff8ff;border:1px solid #58758c;font:14px var(--mono)}
+#editor #jumpLine :focus-visible,#editor #codeInfo button:focus-visible {outline:2px solid #72dfce;outline-offset:2px}
+#result:is(.ok,.failed,.outdated) {padding:13px 18px;font:400 14px/1.5 var(--ui);max-height:34%;flex:none;overscroll-behavior:contain}
+#result.outdated {background:#eef3f8;color:#28435b;border-left:4px solid #7893ab}
+#result.ok {border-left:4px solid #16916f}
+#result .verdict strong {display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600}
+#result .verdict small {display:block;margin:4px 0;font-size:13px;color:inherit}
+#result .verdict pre {font:13px/1.6 var(--mono);margin:9px 0 0;padding:10px 12px;border-radius:8px;background:#ffffffb8;color:#243849;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4}
+#result.ok .verdict pre {background:none;padding:0;font:inherit;color:inherit}
+#result .verdict .advance {display:block;background:#07675a;color:white;text-decoration:none;font:550 14px var(--ui);margin:10px 0 0;padding:9px 15px;border-radius:8px}
+#result .verdict .advance:hover {background:#054c42}
+#result .verdict button:focus-visible {outline:2px solid #175983;outline-offset:2px}

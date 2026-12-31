@@ -17,6 +17,47 @@
   input.setAttribute("aria-controls",list.id);
   layer.append(numbers,ink,input,list);
   layer.after(help);
+  const jump=document.getElementById("jumpLine");
+  const field=document.getElementById("lineNumber");
+  const go=document.createElement("button");
+  go.type="button";
+  go.title="Перейти к строке (⌘G или Ctrl+G)";
+  go.setAttribute("aria-keyshortcuts","Meta+G Control+G");
+  const keys=document.createElement("span");
+  keys.textContent="Ctrl + пробел · подсказки";
+  help.append(go,keys);
+  function openJump(){
+    close();
+    jump.hidden=false;
+    field.max=String(input.value.split("\n").length);
+    document.getElementById("lineCount").textContent="из "+field.max;
+    field.value=String(position());
+    field.focus();
+    field.select();
+  }
+  function cancelJump(){jump.hidden=true;input.focus()}
+  go.onclick=openJump;
+  document.getElementById("cancelJump").onclick=cancelJump;
+  jump.addEventListener("keydown",event=>{
+    if(event.key==="Escape"){event.preventDefault();cancelJump()}
+  });
+  input.addEventListener("keydown",event=>{
+    if((event.ctrlKey||event.metaKey)&&event.code==="KeyG"&&!event.isComposing){
+      event.preventDefault();
+      openJump();
+    }
+  });
+  jump.onsubmit=event=>{
+    event.preventDefault();
+    const lines=input.value.split("\n"), index=field.valueAsNumber-1;
+    if(!Object.hasOwn(lines,index))return;
+    const start=index===0?0:lines.slice(0,index).join("\n").length+1;
+    cancelJump();
+    input.setSelectionRange(start,start);
+    input.scrollTop=(index+.5)*parseFloat(getComputedStyle(input).lineHeight)-input.clientHeight/2+12;
+    input.scrollLeft=0;
+    position();scroll();
+  };
 
   const dictionaries = {
     go:"package import func return type struct interface var const if else switch case default break continue for range go defer select chan map error string int int64 uint byte rune bool float64 true false nil make append copy len cap delete panic recover close new any context.Context context.Background context.WithTimeout fmt.Println fmt.Sprintf fmt.Errorf errors.New errors.Is strings.TrimSpace strings.Split strings.Contains strconv.Atoi time.Second time.Now http.HandlerFunc http.Error http.StatusOK json.Marshal json.Unmarshal sync.Mutex sync.WaitGroup",
@@ -69,7 +110,7 @@
     const before=input.value.slice(0,input.selectionStart);
     const line=before.split("\n").length;
     const column=before.length-before.lastIndexOf("\n");
-    help.textContent=(language==="prom"?(item?.id==="144-missing"?"LogQL":"PromQL"):language==="go"?"Go":language==="conf"?"Nginx":language.toUpperCase())+"  ·  Стр. "+line+", ст. "+column+"   ·   Ctrl + пробел — подсказки";
+    go.textContent=(language==="prom"?(item?.id==="144-missing"?"LogQL":"PromQL"):language==="go"?"Go":language==="conf"?"Nginx":language.toUpperCase())+"  ·  Стр. "+line+", ст. "+column;
     return line;
   }
   function close() {
@@ -142,6 +183,7 @@
   window.linkGoDiagnostics=linkDiagnostics;
   function refresh(file) {
     if (file!==undefined) {
+      jump.hidden=true;
       const ext=(file||"").split(".").pop();
       language=Object.hasOwn(keywords,ext)?ext:"sh";
       cached=null;

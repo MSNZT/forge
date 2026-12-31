@@ -113,6 +113,13 @@
         </div>
         <div class="screen">
           <div id="editor" hidden>
+            <form id="jumpLine" hidden>
+              <label for="lineNumber">Строка</label>
+              <input id="lineNumber" required type="number" min="1" step="1" inputmode="numeric"/>
+              <span id="lineCount"></span>
+              <button type="submit">Перейти</button>
+              <button id="cancelJump" type="button" aria-label="Закрыть переход к строке">×</button>
+            </form>
             <textarea
               id="source"
               aria-label="Код решения"
@@ -170,7 +177,7 @@
           </div>
         </div>
         <div id="draftDock" hidden><span>Черновик в браузере</span></div>
-        <div id="result" role="status" hidden></div>
+        <div id="result" role="status" aria-atomic="true" hidden></div>
         <div class="tools">
           <button id="reset">↻　Сбросить</button
           ><button id="stop">Остановить</button><span class="space"></span
