@@ -255,6 +255,64 @@ function hostDiagram() {
   return box;
 }
 
+// Local models. Actual deliveries are checked by the broker labs.
+function brokerDemo(id){
+  const kafka=id==="64";
+  const box=E("section","","hostDemo brokerDemo");
+  const controls=E("div","","brokerInputs"),wrap=E("div","","dataScroll wideData");
+  const table=E("table"),output=E("output");
+  const select=(title,choices)=>{
+    const label=E("label",title),input=picker(choices);
+    label.append(input);
+    controls.append(label);
+    input.onchange=paint;
+    return input;
+  };
+  const action=kafka?select("Что успел сделать обработчик",[
+    ["failed","save вернула ошибку"],["saved","Сохранить без commit"],["committed","Сохранить и зафиксировать позицию"]
+  ]):select("Ключ публикации",[["paid","paid"],["void","void"]]);
+  const mode=kafka?select("Кто читает дальше",[
+    ["new","Новый клиент той же группы"],["same","Тот же клиент"]
+  ]):select("Обязательная маршрутизация",[["yes","mandatory = true"],["no","mandatory = false"]]);
+  table.createCaption().textContent=kafka?"Один раздел · автофиксация отключена":"Один обменник direct · привязка paid";
+  const body=table.createTBody();
+  function row(name,value){
+    const tr=body.insertRow(),th=E("th",name);
+    th.scope="row";
+    tr.append(th);
+    tr.insertCell().textContent=value;
+  }
+  function paint(){
+    body.replaceChildren();
+    if(kafka){
+      const saved=action.value!=="failed",committed=action.value==="committed";
+      const repeat=mode.value==="new"&&!committed;
+      row("Результат pay",saved?"Сохранён":"Не сохранён");
+      row("Позиция после чтения",8);
+      row("Позиция группы",committed?8:7);
+      row("Следующая запись",repeat?"7 · pay":"8 · ship");
+      output.textContent=repeat?(saved?"Эффект уже сохранён. Повтор pay не должен применить его второй раз.":"После перезапуска можно заново обработать pay."):
+        committed?"Новая позиция группы совпадает с позицией клиента.":
+        saved?"Клиент продвинулся. При перезапуске до фиксации pay придёт снова.":"Клиент уже перешёл к ship. Фиксация более поздней позиции без восстановления pay приведёт к пропуску работы.";
+    }else{
+      const routed=action.value==="paid",returned=!routed&&mode.value==="yes";
+      row("Publisher confirm","Ack");
+      row("Возврат basic.return",returned?"Да":"Нет");
+      row("Очередь invoices",routed?"1 сообщение":"Пуста");
+      output.textContent=routed?"Ключ совпал. Работа доступна в очереди. Подтверждение обработки от работника ещё не получено.":
+        returned?"Маршрута нет. Издатель получает возврат до положительного подтверждения публикации.":
+        "Маршрута нет, возврат отключён. Издатель видит Ack, хотя задание не попало в очередь.";
+    }
+  }
+  output.setAttribute("aria-live","polite");
+  wrap.append(table);
+  box.append(E("b",kafka?"Откуда продолжится чтение":"Что видит издатель RabbitMQ"),
+    E("p",kafka?"В разделе две записи, 7 · pay и 8 · ship. Группа сохранила позицию 7. Клиент только что прочитал pay. Измени результат работы и выбери, кто получит следующую запись.":
+      "Очередь invoices привязана по ключу paid. Других маршрутов нет. Брокер работает штатно, подтверждения включены, работников пока нет. Измени ключ и флаг mandatory."),controls,wrap,output);
+  paint();
+  return box;
+}
+
 function accessDemo() {
   const box=E("section","","hostDemo accessDemo");
   const client=picker([["reports","reports"],["billing","billing"],["audit","audit"],["none","Без токена"]]);

@@ -353,6 +353,7 @@ function lessonBody(root, m) {
     dataExample(root,m.id,position);
     if(["85","86"].includes(m.id) && position===1) root.append(loadExperiment(m.id));
     if(m.id==="96" && position===3) root.append(sagaDemo());
+    if((m.id==="64" && position===5) || (m.id==="65" && position===3)) root.append(brokerDemo(m.id));
     if(m.id==="87" && position===4) root.append(shutdownDemo());
     if(m.id==="97" && position===3) root.append(outboxDemo());
     if(m.id==="75" && position===5) root.append(accessDemo());
