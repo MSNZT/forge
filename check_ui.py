@@ -68,6 +68,7 @@ window.addEventListener("load", async () => {
     else menuButton.click();
     expect(menuButton.getAttribute("aria-expanded")===wasOpen,"Восстановление содержания");
     catalog();
+    expect(document.querySelectorAll(".studyPlan li a[data-forge]").length===3,"Прямые ссылки плана");
     expect(!document.querySelector("#myCourse"), "Лишняя вкладка");
     expect(document.querySelectorAll(".trackCard").length === tracks.length, "Каталог");
     expect(!tracks.some(t=>t.key==="python") && !state.modules.some(m=>[19,20,23,24,25,26,27,28,29,30,33].includes(+m.id)), "Состав каталога");
@@ -119,6 +120,10 @@ window.addEventListener("load", async () => {
     for (const role of professions) {
       showRole(role);
       expect(!$("#campus details") && document.querySelectorAll(".phase").length === role.blocks.length,role.key);
+      const resumeLesson=role.blocks.flatMap(blockModules).find(m=>!m.items.every(done));
+      if(resumeLesson) expect($("#campus .careerResume .cta")?.dataset.forge===routing.lessonPath(resumeLesson,role),"Продолжение маршрута "+role.key);
+      expect($("#campus .programBar select").options.length===role.blocks.length+1,"Навигация по программе "+role.key);
+      expect(document.querySelectorAll("#campus .blockActions button").length===2*role.blocks.length,"Проверки блоков "+role.key);
       for (const block of role.blocks) {
         const ids=[...assessmentIds(block,false),...assessmentIds(block,true)];
         expect(new Set(ids).size === ids.length, "Повтор задачи "+block[0]);

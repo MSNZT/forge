@@ -77,65 +77,39 @@ function roleNavigation() {
   $("#topics").classList.remove("current");
   $("#professions").classList.add("current");
 }
+function careerView(role){
+  return {
+    key:role.key,name:role.name,result:role.result,path:routing.rolePath(role),
+    blocks:role.blocks.map((block,index)=>{
+      const modules=blockModules(block);
+      return {
+        name:block[0],goal:block[1],path:routing.rolePath(role,index),
+        passed:examPassed(role,block),vm:modules.some(m=>m.engine||m.kind),
+        lessons:modules.map(m=>({
+          title:m.title,path:routing.lessonPath(m,role),
+          solved:m.items.filter(done).length,total:m.items.length
+        }))
+      };
+    })
+  };
+}
+
 function showProfessions() {
   career=null;
   openPage("professions");
   routing.record("/careers","Профессии");
   roleNavigation();
-  campus.append(heading("Профессии","Чему хочешь научиться?","Выбери маршрут или открой отдельную тему в направлениях. Решённые задания сохраняются в обоих маршрутах."));
-  const cards = E("div","","roleCards");
-  for (const role of professions) {
-    const n=role.blocks.filter(b=>examPassed(role,b)).length;
-    const card=routing.link("",routing.rolePath(role),"roleCard");
-    card.append(E("small", role.blocks.length+" блоков"),E("h2",role.name),
-      E("p",role.result),E("b",n ? "Сдано блоков · "+n+" →" : "Смотреть программу →"));
-    cards.append(card);
-  }
-  campus.append(cards);
+  ForgeTask.renderCareers(campus,{careers:professions.map(careerView)});
 }
 
-function showRole(role, index) {
+function showRole(role,index) {
   openPage("program");
   routing.record(routing.rolePath(role,index),role.name);
   roleNavigation();
   career=role;
-  const passed=role.blocks.filter(b=>examPassed(role,b)).length;
-  const first=role.blocks.findIndex(b=>!examPassed(role,b));
-  const active=index ?? (first<0 ? 0 : first);
-  campus.append(B("← Все профессии",showProfessions,"back"),
-    heading("Экзамены · "+passed+" / "+role.blocks.length,role.name,role.result));
-  const info=E("section","","guide");
-  const go=role.key==="backend";
-  const nextLesson=role.blocks.flatMap(blockModules).find(m=>!m.items.every(done));
-  info.append(E("h2",go?"Что происходит после нажатия «Купить»":"Как доставить изменение до покупателя"),
-    E("p",go?"Бэкенд принимает запрос, проверяет условия покупки и сохраняет заказ. Если последнее место выбрали двое, именно сервер с базой должны решить, кому оно достанется. К этому примеру вернёмся в итоговом проекте.":"DevOps — подход к совместной работе разработки и эксплуатации. Команда договаривается, как проверить изменение, выпустить его, заметить сбой и восстановить сервис. Начнём с магазина, у которого после обновления перестал открываться каталог."),
-    E("p",go?"Начни с функций. Как только расчёт заработает, попробуй найти файл в Linux и сохранить правку в Git. Эти два блока можно проходить параллельно с Go. После первых запросов SQL спроектируй таблицы, затем подключай базу к обработчику.":"Сначала разберись со сбоем на модели в Bash. Затем научись читать журналы Linux и проверять, куда Nginx отправляет запрос. Docker понадобится для упаковки версии, Kubernetes — для управления запущенными копиями. Для вложенного Docker и kind подготовь учебную виртуальную машину."),
-    E("p","Уроки открыты в любом порядке. Экзамен нужен только для зачёта блока. В нём и во входной проверке нет подсказок."));
-  if(nextLesson) info.append(B("К уроку · "+nextLesson.title+" →",()=>learn(nextLesson),"cta"));
-  campus.append(info);
-  role.blocks.forEach((block,i)=>{
-    const lessons=blockModules(block);
-    const total=lessons.flatMap(m=>m.items), solved=total.filter(done).length;
-    const box=E("section","","phase"+(i===active?" focus":""));
-    const label=E("div","","phaseTitle"), desc=E("div");
-    desc.append(E("b",block[0]),E("span",block[1]));
-    label.append(E("i",examPassed(role,block)?"✓":String(i+1)),desc,E("em",solved+" / "+total.length));
-    const content=E("div","","blockBody");
-    for(const m of lessons) {
-      const row=routing.link("",routing.lessonPath(m,role),"lessonLink");
-      row.append(E("span",m.items.every(done)?"✓":"○"),E("b",m.title),E("em",m.items.filter(done).length+" / "+m.items.length));
-      content.append(row);
-    }
-    const checks=E("div","","blockActions");
-    if(!state.reading) {
-      checks.append(B("Проверить уровень",()=>assessment(role,block,false)),
-        B(examPassed(role,block)?"Пересдать экзамен":"Экзамен",()=>assessment(role,block,true)));
-    }
-    if(lessons.some(m=>m.engine||m.kind)) checks.append(E("span","Нужна учебная VM"));
-    content.append(checks);
-    box.append(label,content);
-    campus.append(box);
-    if(index===i) requestAnimationFrame(()=>box.scrollIntoView({block:"start"}));
+  ForgeTask.renderCareers(campus,{
+    role:careerView(role),index,remember:path=>routing.record(path,role.name),
+    assess:state.reading ? undefined : (i,exam)=>assessment(role,role.blocks[i],exam)
   });
 }
 

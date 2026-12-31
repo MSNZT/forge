@@ -24,6 +24,7 @@ function openPage(kind) {
   document.body.classList.add("portal");
   campus.className = "wrap " + kind;
   ForgeTask.unmountLibrary();
+  ForgeTask.clearCareers();
   campus.replaceChildren();
   window.scrollTo(0, 0);
   $("#professions").classList.remove("current");
@@ -151,10 +152,9 @@ function catalog(key) {
       banner.append(info,art);
       campus.append(banner);
     }
-    if(!session) campus.append(studyPlan(savedRole || roleBy("backend")));
     const library=E("section","","courseLibrary");
     campus.append(library);
-    mountCatalogue(library);
+    mountCatalogue(library,session ? undefined : careerView(savedRole || roleBy("backend")));
     return;
   }
   campus.append(

@@ -205,3 +205,42 @@ body:not(.portal) main .console #codebar button.selected {background:#254353;col
 #read .reasoning,#read .concept,#read .topicIntro {border-color:var(--accent-line)}
 #read .thinkAction:enabled,#read .thinkAction.correct {background:var(--tint);color:var(--accent-ink);border-color:#d6dcee}
 #read .thinkAction:enabled:hover,#read .topicLink:hover {background:#dfe5f6;color:#29395f}
+
+/* Career directory and programme */
+#campus .roleCard {background:white;border:1px solid var(--line);border-radius:18px;color:var(--ink);gap:14px}
+#campus .roleCard:hover {border-color:var(--accent-line);box-shadow:0 6px 20px #33437010}
+#campus .roleCard :is(h2,p) {margin:0}
+#campus .roleCard p,#campus .careerIntro p,#campus .programNote {color:#46576b;font-size:16px;line-height:1.65}
+#campus .roleCard>svg,.careerAction {color:var(--accent)}
+#campus .careerAction,#campus .careerResume .cta,#campus.program .back {display:inline-flex;align-items:center;gap:8px;font-weight:550}
+#campus .careerProgress {width:100%;margin-top:auto;display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+#campus .careerProgress b {color:var(--ink);font-weight:550}
+#campus .careerProgress progress {display:block;width:100%;height:6px;border:0;border-radius:10px}
+#campus.program {max-width:1040px}
+#campus .careerIntro {display:grid;grid-template-columns:minmax(0,1.8fr) minmax(260px,1fr);align-items:start;gap:30px;background:white;border:1px solid var(--line);border-radius:18px;padding:clamp(18px,3vw,32px)}
+#campus .careerIntro h2 {margin:0;font-size:21px}
+#campus .careerIntro p {margin:12px 0 0}
+#campus .careerResume {background:#f3f5fb;border-radius:14px;padding:20px;display:grid;gap:14px}
+#campus .careerResume small {margin-top:8px;color:var(--muted);font-size:14px}
+#campus .careerResume .cta {margin:0;padding:13px 15px;justify-content:space-between;white-space:normal;text-align:left;background:var(--accent);color:white}
+#campus .careerResume .cta:hover {background:var(--accent-ink)}
+#campus.program svg {flex:none}
+.programBar {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:32px 0 12px}
+#campus .programBar h2 {margin:0}
+.programBar label {display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:100%;font-size:14px;color:var(--muted)}
+.programBar select {width:min(270px,100%);padding:10px 12px;border:1px solid #cdd5e9;border-radius:9px;color:var(--ink);background:white;font:inherit}
+#campus.program .phase.focus {border-color:#9eacd2;box-shadow:0 3px 12px #33446609}
+#campus.program .phase:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+#campus.program .blockName {display:inline-block;font-size:19px;font-weight:600;letter-spacing:-.02em;color:var(--ink);margin-bottom:5px}
+#campus.program .blockName:hover {color:var(--accent);text-decoration:underline}
+#campus.program .phase em {font:500 13px var(--ui);font-variant-numeric:tabular-nums;color:#4a5b74;background:none;padding:0}
+#campus.program .lessonLink {padding:14px 10px;gap:10px}
+#campus.program .lessonLink.upNext,#campus.program .lessonLink:hover {background:var(--tint);color:var(--accent-ink);border-radius:9px}
+#campus.program .blockActions button {background:#f1f3fa;color:var(--accent-ink);border:1px solid #dfe4f1}
+#campus.program .blockActions button:hover {background:var(--accent);color:white}
+#campus.program .blockActions span {display:inline-flex;align-items:center;gap:6px;font-size:13px}
+@media(max-width:780px){
+  #campus .careerIntro {grid-template-columns:minmax(0,1fr);gap:20px}
+  #campus.program .phaseTitle {flex-direction:column;align-items:start}
+  #campus.program .phaseTitle em {display:block}
+}

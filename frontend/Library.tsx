@@ -1,3 +1,4 @@
+import {StudyPlan,type Career} from "./Careers"
 import {useState} from "react"
 import {createRoot,type Root} from "react-dom/client"
 import {flushSync} from "react-dom"
@@ -6,7 +7,7 @@ import {CodeXml,Cpu,Terminal,Database,Boxes,Workflow,Globe,Network,Table2,
 
 type Track={key:string;name:string;description:string;lessons:number;total:number;passed:number}
 type Hit={href:string;title:string;kind:"lessonLink"|"searchLesson"|"hit";track?:string;excerpt?:[string,string,string]}
-type Props={courses:Track[];reading:boolean;search:(query:string)=>Hit[];remember:(query:string)=>void}
+type Props={plan?:Career;courses:Track[];reading:boolean;search:(query:string)=>Hit[];remember:(query:string)=>void}
 const icons:Record<string,typeof CodeXml>={
   go:CodeXml,systems:Cpu,linux:Terminal,data:Database,containers:Boxes,algo:Workflow,
   web:Globe,design:Network,model:Table2,analytics:ChartColumn,reliability:Activity,
@@ -37,12 +38,13 @@ function Course({course:c,reading}:{course:Track;reading:boolean}){
   </a>
 }
 
-function Library({courses,reading,search,remember}:Props){
+function Library({plan,courses,reading,search,remember}:Props){
   const [query,setQuery]=useState("")
   const hits=query.trim()?search(query):null
   const extra=courses.filter(c=>!planned.has(c.key)).map(c=>c.key)
   const sections:[string,string[]][]=[...groups,["Другие направления",extra]]
   return <>
+    {plan && <StudyPlan role={plan}/>}
     <div className="sectionTitle">
       <h2>Направления</h2>
       <label className="librarySearch"><Search size={18} aria-hidden/>

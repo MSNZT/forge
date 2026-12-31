@@ -1,27 +1,5 @@
 "use strict";
 
-// Navigation uses the same canonical task objects as the workspace and exams.
-function studyPlan(role) {
-  const panel=E("section","","studyPlan");
-  const groups=role.blocks.map(block=>blockModules(block).flatMap(m=>m.items));
-  const pending=groups.findIndex(group=>!group.every(done));
-  const focus=Math.max(0,Math.min(pending<0?groups.length-3:pending,groups.length-3));
-  const header=E("div","","planHeader");
-  header.append(E("h2",role.name), B("Вся программа →",()=>showRole(role),"back"));
-  const line=E("ol");
-  role.blocks.slice(focus,focus+3).forEach((block,i)=>{
-    const n=focus+i, tasks=groups[n], count=tasks.filter(done).length;
-    const li=E("li"), link=B("",()=>showRole(role,n));
-    const label=n===pending?"Следующий блок":n===pending+1 && n===1 && role.key==="backend"?"Можно параллельно":"Блок "+(n+1);
-    link.append(E("small",count===tasks.length?"Практика пройдена":count?"В работе":label),
-      E("b",block[0]),E("span",count+" из "+tasks.length+" заданий"));
-    li.classList.toggle("onPath",n===pending);
-    li.append(link);line.append(li);
-  });
-  panel.append(header,line);
-  return panel;
-}
-
 function modelMap() {
   const map=E("section","","modelMap");
   map.append(E("h2","Прокат велосипедов"),E("p","Читай связи в обе стороны. У одного клиента может быть много выдач. Каждая выдача оформлена на одного клиента."));

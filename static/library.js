@@ -50,14 +50,14 @@ const lessonText = (() => {
 })();
 
 
-function mountCatalogue(host){
+function mountCatalogue(host,plan){
   const courses=tracks.map(t=>{
     const tasks=t.ids.flatMap(moduleByItems);
     return {key:t.key,name:t.name,description:t.description,lessons:t.ids.length,
       total:tasks.length,passed:tasks.filter(done).length};
   });
   ForgeTask.mountLibrary(host,{
-    courses,reading:!!state.reading,remember:value=>routing.rememberSearch(value),
+    plan,courses,reading:!!state.reading,remember:value=>routing.rememberSearch(value),
     search(value){
       const q=lessonText.fold(value);
       const results=tracks.filter(t=>lessonText.fold(t.name+" "+t.title).includes(q))
