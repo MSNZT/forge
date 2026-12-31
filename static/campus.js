@@ -407,7 +407,7 @@ function lessonBody(root, m) {
       }
       if(m.id==="01" && chapter.title==="Перезапись и добавление строк") root.append(lessonExperiment(m));
       if(m.id==="09" && i===2) root.append(indexExperiment());
-      if(m.id==="09" && i===4) dataExample(root,m.id,5);
+      explain(i+1);
     }
     root.append(E("h3",x.name),...example);
   } else {

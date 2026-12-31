@@ -1,0 +1,44 @@
+/* One palette for the classroom, catalogue and lesson examples. */
+:root{--ink:#13263a;--sea:#06665d;--foam:#e6f7f3;--line:#dce6ea}
+body.portal,body:not(.portal) main{background:#f3f7f8;color:var(--ink)}
+#bar button.current,#bar button:hover,#read .thinkAction:hover:enabled,
+#campus .trackCard:hover,body:not(.portal) .tabs button.selected{background:var(--foam);color:var(--sea)}
+#campus .trackCard,#campus .roleCard{border:1px solid var(--line);border-radius:16px;box-shadow:0 3px 8px #112c4010}
+#campus .trackCard:hover{border-color:#69b9ae}
+#campus .trackCard .badge,#campus .cardTitle .badge{color:var(--sea);background:#dcf4ee}
+#campus .resumeCard{background:linear-gradient(112deg,#eefaf7,#e6f2f8);border:1px solid #cfe7e3;color:var(--ink)}
+#campus .resumeCard :is(h1,h2,p,small),#campus .resumeCard .routeLink.back{color:var(--ink)}
+#campus :is(.cta,.primary),#read .cta,#check.primary:not(:disabled),#start.primary:not(:disabled){
+  background:#067368;color:white;border:1px solid #075f58;border-radius:10px;font-weight:650
+}
+#check.primary:not(:disabled):hover,#start.primary:not(:disabled):hover,#read .cta:hover,#campus .cta:hover{background:#07564f}
+#read{color:var(--ink);font-size:16px;line-height:1.7}
+#read h1{font-size:clamp(25px,2.1vw,36px);letter-spacing:-.035em;color:#10243a;text-wrap:balance}
+#read .eyebrow{color:var(--sea);font-weight:700}
+#read :is(h2.lessonSection,h3.exampleCaption){color:#15364b;letter-spacing:-.01em}
+#read h2.lessonSection{border-top:1px solid var(--line);padding-top:1em}
+#read :is(p,li,samp,summary,h3,dd) code{background:#ebf8f6;box-shadow:inset 0 0 0 1px #cfebe6;color:#045f58}
+#read .taskUsage{background:#f5f8fa;border:1px solid var(--line);border-left:3px solid #168477;border-radius:10px;padding:16px;margin:20px 0}
+#read .taskUsage figcaption,#read .taskHint{color:#165955}
+#read .dataExample table{border-top:3px solid #149c8d}
+#read .dataExample tbody tr:hover td{background:#e8faf6;color:#123e3c}
+#read .codeWindow{border-radius:12px;box-shadow:0 5px 14px #18394a16;overflow:hidden}
+#read .snippetBar{background:#182c3f;color:#e5eff9}
+#read .codeWindow pre.snippet{background:#0d1929}
+#read .clues{display:block;border-top:1px solid var(--line);padding-top:15px}
+#read .clues .thinkAction{background:white;border:1px solid #b5cfd0;color:#145850;padding:10px 15px}
+#read .clues .taskReason,#read .clues .taskHint{border-left:3px solid #28a193;padding:10px 16px;background:#f1faf8}
+lab-steps{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 0 20px}
+lab-steps>span{font-size:13px;font-weight:600;color:#51667a}
+lab-steps>div{display:flex;flex-wrap:wrap;gap:6px}
+#read lab-steps a{display:grid;place-items:center;min-width:32px;height:32px;border-radius:9px;border:1px solid #d5e0e6;text-decoration:none;background:#f4f7fa;color:#31485c;font:600 14px system-ui}
+#read lab-steps .passed{background:#dff5ec;color:#075c48;border-color:#aadbc9}
+#read lab-steps a:hover{border-color:#148578;background:#c9f3ec}
+#read lab-steps a[aria-current]{background:#086b61;color:white;border-color:#086b61;box-shadow:0 0 0 2px white,0 0 0 4px #aedfd7}
+#read lab-steps a:focus-visible{outline:3px solid #2463b1;outline-offset:3px}
+.console.attaching #welcome,.console.attaching #status{visibility:hidden}
+.console.attaching .bar:before{content:"";height:6px;width:62px;background:#567487;border-radius:6px}
+#result.failed{background:#fff4ea;color:#7a3115;border-left:4px solid #d67837;white-space:pre-wrap;overflow-wrap:anywhere}
+#result.ok{background:#e6f9ee;color:#075640}
+@media(min-width:1000px){body:not(.portal) #read{padding:28px clamp(28px,3vw,60px) 40px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}

@@ -193,6 +193,14 @@ function read(mode = "task") {
     element("h1", title),
   );
   if (mode === "task") {
+    if(!session){
+      const steps=document.createElement("lab-steps");
+      steps.steps=moduleNow.items.map(t=>({
+        title:t.title,current:t===item,done:done(t),
+        href:routing.taskPath(t,"task",careerBlock(moduleNow)?career:null)
+      }));
+      r.querySelector("h1").before(steps);
+    }
     const [instructions, usage] = item.goal.split("\nПример\n", 2);
     r.append(element("p", instructions, "goal"));
     if (usage) {
@@ -245,28 +253,9 @@ function read(mode = "task") {
       );
     const blind=item.assessmentOnly || session?.blind && (session.assessment || !session.passed[item.id]);
     if (!blind) {
-      const clue = element("section","","clues");
-      const note = element("p",item.note,"taskReason");
-      const hint = element("p",item.hint,"taskHint");
-      const body=item.answer;
-      const d=element("section","","workedAnswer");
-      const source=element("pre",body);
-      source.dataset.solution = item.file || "";
-      d.append(element("h3","Эталонное решение"),source);
-      const solved = session ? session.passed[item.id] : done(item);
-      if (solved) {
-        clue.append(d);
-      } else {
-        const help = button("Подсказка", () => {
-          help.replaceWith(note,hint);
-          colorExamples(clue,moduleNow);
-        }, "thinkAction");
-        const answer = button("Показать эталон", () => {
-          answer.replaceWith(d);
-          colorExamples(d,moduleNow);
-        }, "thinkAction");
-        clue.append(help,answer);
-      }
+      const clue=document.createElement("lab-guidance");
+      const solved=session ? session.passed[item.id] : done(item);
+      clue.render(item,solved,node=>colorExamples(node,moduleNow));
       r.append(clue);
     }
     const p = !session?.assessment && state.progress[item.id];
@@ -304,10 +293,12 @@ function result(msg, ok = false) {
 }
 function update() {
   const live = ws?.readyState === 1;
+  const attaching = !!run && !live && (busy || ws?.readyState===0);
+  $(".console").classList.toggle("attaching",attaching);
   $("#bar").inert = busy;
   $("#theory").hidden = !!(session?.blind && (session.assessment || !session.passed[item.id]));
   $(".console").classList.toggle("live", live);
-  $("#status").textContent = busy
+  $("#status").textContent = attaching ? "Рабочая среда" : busy
     ? "Выполняется…"
     : live
       ? "В работе"
@@ -323,7 +314,7 @@ function update() {
   $("#environment").textContent = draftReady ? item.file : "Bash";
   if (draftReady) $("#status").textContent = "Среда не запущена";
   $("#promptDemo").hidden = moduleNow.id !== "01" || busy || !!run;
-  $("#welcome").hidden = !!live || draftReady;
+  $("#welcome").hidden = !!live || draftReady || attaching;
   $("#welcome h2").textContent = busy
     ? "Подготовка…"
     : run
@@ -453,11 +444,12 @@ async function select(t, restore = false, mode = "task") {
   read(mode);
   window.scrollTo(0, 0);
   result("");
-  update();
+  const reconnect=routing.resume(t) || restore;
+  if(restore) run=state.run;
+  if(!reconnect) update();
   if (!$("#search").value)
     $("nav .active")?.scrollIntoView({ block: "nearest" });
-  if (routing.resume(t) || restore) {
-    if(restore) run=state.run;
+  if (reconnect) {
     await action("start");
   }
   return true;
@@ -604,7 +596,7 @@ async function action(op) {
     refreshSource(item.file || "");
     $("#saved").textContent = "Черновик";
   }
-  let polling = preparing,
+  let polling = preparing && !run,
     pending = false;
   const report = async () => {
     if (!polling || pending) return;
@@ -620,7 +612,7 @@ async function action(op) {
       pending = false;
     }
   };
-  const timer = preparing ? setInterval(report, 800) : null;
+  const timer = polling ? setInterval(report, 800) : null;
   let switched = false;
   busy = true;
   result("");
@@ -670,12 +662,12 @@ async function action(op) {
         if ($("#task").classList.contains("selected")) read();
       } else {
         result(
-          "Пока не получилось. " +
+          "Проверка не пройдена. " +
             (data.detail
               ? "\n" + data.detail
-              : "Проверь результат в /lab. " +
-                (session?.blind ? "" : item.hint)),
+              : "Сверь результат в /lab с условием задания."),
         );
+        $("#result").className="failed";
         if (data.detail && checkedFile && checkedText === $("#source").value)
           linkGoDiagnostics($("#result"), checkedFile);
       }

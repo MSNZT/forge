@@ -696,7 +696,10 @@ window.addEventListener("load", async () => {
           reveal.click();
           expect(!$("#read .taskHint"),"Эталон доступен отдельно "+m.id);
           help.click();
-          expect($("#read .taskReason") && $("#read .taskHint"),"Подсказка "+m.id);
+          expect($("#read .taskReason") && !$("#read .taskHint"),"Первый намёк "+m.id);
+          help.click();
+          expect($("#read .taskHint"),"Подход "+m.id);
+          expect($("#read lab-steps [aria-current=step]")?.title===item.title,"Шаг урока "+m.id);
           const answer=$("#read .workedAnswer");
           const code=answer.querySelector(".codeWindow > pre");
           expect(code && code.textContent===item.answer,"Исходный текст решения "+m.id);

@@ -72,6 +72,11 @@ curriculum.apply(modules, tasks)
 import primer
 
 primer.attach(modules)
+from scaffolds import examples as guided_examples
+for lesson in modules:
+    for exercise in lesson["items"]:
+        if exercise["id"] in guided_examples:
+            exercise["hintExample"] = guided_examples[exercise["id"]]
 if __name__ == "__main__":
     print(len(modules), len(tasks))
     for m in modules:

@@ -30,6 +30,20 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(not i or heading.strip(), m["id"])
                 self.assertTrue(body and all(line.strip() for line in body), m["id"])
 
+    def test_lab_feedback(self):
+        from track.properties import CASES
+        from scaffolds import examples
+        for uid in CASES:
+            self.assertIn("func TestAdditionalInputs(", tasks[uid]["check"])
+            self.assertIn("FORGE_SEED", tasks[uid]["check"])
+        self.assertIn("TestPrefixes", tasks["45-balance"]["check"])
+        ordinary = {t["id"]: t for lesson in modules for t in lesson["items"]}
+        for uid, text in examples.items():
+            self.assertEqual(ordinary[uid]["hintExample"], text)
+        for lesson in modules:
+            for exam in lesson.get("assessments", []):
+                self.assertNotIn("hintExample", exam)
+
     def test_section_order(self):
         from school import school
         by_id = {m["id"]: m for m in modules}
