@@ -137,10 +137,27 @@ window.addEventListener("load", async () => {
         expect(ids.length===count && ids.every(id=>byID(id).assessmentOnly===(exam?"exam":"entry") && !byID(id).answer),"Отдельные проверки "+block[0]);
       }
     }
+    for(const mode of ["Практика","Собеседование","Дежурство"]){
+      setup(mode);
+      const fields=document.querySelectorAll("#hub .roundSetup select");
+      expect(fields.length===(mode==="Дежурство"?2:4),"Настройки серии "+mode);
+      expect(!$("#hub .roundSetup .primary").disabled,"Доступные задания "+mode);
+      if(mode==="Дежурство"){
+        fields[0].value="145";
+        fields[1].value="12";
+        for(const field of fields){field.dispatchEvent(new Event("change",{bubbles:true}));await Promise.resolve()}
+        const available=moduleBy("145").items.filter(t=>t.id!=="145-load").length;
+        expect($("#hub .roundCount").textContent.includes(available<12?available+" из 12":"В серии — 12"),"Размер смены Checkout");
+      }
+    }
+    modal.close();
     const entryRole=roleBy("backend");
     for(const exam of [false,true]){
       const ids=assessmentIds(entryRole.blocks[0],exam);
       expect(ids.length===4 && ids.every(id=>byID(id).assessmentOnly===(exam?"exam":"entry")),"Отдельные задачи Go");
+      assessment(entryRole,entryRole.blocks[0],exam);
+      expect(document.querySelectorAll("#hub .assessmentList li").length===ids.length,"Состав проверки Go");
+      modal.close();
       const round={kind:"Проверка",ids,pos:0,start:Date.now(),attempts:0,passed:{},blind:true,
         assessment:{role:"backend",key:blockKey(entryRole,entryRole.blocks[0]),exam}};
       await transition(byID(ids[0]),round);

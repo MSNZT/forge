@@ -49,6 +49,7 @@ $("#back").onclick = () => $("#viewer").close();
 $("#atlas").onclick = () => watch(item?.visual);
 $("#closeMap").onclick = () => modal.close();
 function show(title, description) {
+  ForgeTask.clearRound();
   panel.replaceChildren(
     element("h1", title),
     element("p", description, "intro"),
@@ -293,61 +294,12 @@ function setup(kind) {
     panel.append(button("Открыть итоги текущей серии", summary, "primary"));
     return;
   }
-  let form = element("div", "", "settings");
-  let topic = picker([
-    ["go", "Все задачи на Go"],
-    ["live", "Сервисы и брокеры"],
-    ...(moduleNow && !document.body.classList.contains("portal")
-      ? [["here", "Текущий модуль"]]
-      : []),
-    ["alg", "Алгоритмы на Go"],
-    ["any", "Вся программа"],
-    ...tracks.filter(x=>x.key!=="algo").map((x) => ["topic:" + x.key, x.name]),
-    ...state.modules.map((m) => [m.id, m.title]),
-  ]);
-  if (interview) topic.value = "alg";
-  let pool = picker([
-      ["all", "Любые"],
-      ["todo", "Ещё не решал или не сдал"],
-      ["failed", "Есть ошибки"],
-      ["review", "Решённые"],
-    ]),
-    size = picker(
-      (duty ? [1, 3, 5, 8, 12] : [3, 5, 10, 15]).map((n) => [n, n + " задач"]),
-    ),
-    blind = picker([
-      ["yes", "Скрыть подсказки и ответы"],
-      ["no", "С подсказками"],
-    ]);
-  if (!interview && !duty) blind.value = "no";
-  function field(title, s) {
-    let l = element("label", title);
-    l.append(s);
-    form.append(l);
-  }
-  if (!duty) {
-    field("Направление", topic);
-    field("Отбор", pool);
-    field("Помощь", blind);
-  }
-  const dutyArea = picker([
-    ["both", "Все инциденты"],
-    ["61", "HTTP и Linux"],
-    ["100", "Витрина · PostgreSQL и Redis"],
-    ["74", "Kafka и RabbitMQ"],
-    ["145","Checkout · тревога 503"],
-  ]);
-  if (duty) field("Смена", dutyArea);
-  field("Размер серии", size);
-  let go = button("Начать", start, "primary"),
-    note = element("p", "");
-  panel.append(form, note, go);
-  function candidates() {
+  function candidates({topic,pool,area}) {
     return state.modules
       .filter((m) =>
         duty
           ? ["61", "74", "100", "145"].includes(m.id) &&
-            (dutyArea.value === "both" || dutyArea.value === m.id)
+            (area === "both" || area === m.id)
           : (!m.engine || state.engine) &&
             (!m.kind || state.kind) &&
             ({
@@ -356,48 +308,38 @@ function setup(kind) {
               here: m === moduleNow,
               alg: trackFor(m)?.key === "algo",
               any: true,
-            }[topic.value] ||
+            }[topic] ||
               tracks.some(
-                (g) => "topic:" + g.key === topic.value && g.ids.includes(m.id),
+                (g) => "topic:" + g.key === topic && g.ids.includes(m.id),
               ) ||
-              m.id === topic.value),
+              m.id === topic),
       )
       .flatMap((m) => m.items)
-      .filter(t=>(!duty || t.id!=="145-load") && (duty || topic.value!=="go" || t.id!=="142-rate"))
+      .filter(t=>(!duty || t.id!=="145-load") && (duty || topic!=="go" || t.id!=="142-rate"))
       .filter(
         (t) =>
-          pool.value === "all" ||
-          (pool.value === "review" && done(t)) ||
-          (pool.value === "todo" && !done(t)) ||
-          (pool.value === "failed" &&
+          pool === "all" ||
+          (pool === "review" && done(t)) ||
+          (pool === "todo" && !done(t)) ||
+          (pool === "failed" &&
             state.progress[t.id]?.[0] > (done(t) ? 1 : 0)),
-      );
+      ).map(t=>t.id);
   }
-  function refresh() {
-    let count = Math.min(+size.value, candidates().length);
-    go.disabled = !count;
-    note.textContent =
-      (count ? "В серии — " + count + ". " : "Подходящих задач нет. ") +
-      (duty || state.engine ? "" : "Вложенный Docker запускается на сайте. ") +
-      (duty || state.kind ? "" : "Для кластера нужен kind. ") +
-      (state.reading ? "Сейчас доступно только чтение." : "");
-  }
-  function start() {
-    let ids = shuffle(candidates())
-      .slice(0, +size.value)
-      .map((t) => t.id);
-    transition(byID(ids[0]), {
-      kind,
-      start: Date.now(),
-      pos: 0,
-      ids,
-      passed: {},
-      attempts: 0,
-      blind: blind.value === "yes",
-    });
-  }
-  form.onchange = refresh;
-  refresh();
+  ForgeTask.renderRound(panel,{
+    type:"practice",duty,interview,reading:!!state.reading,candidates,
+    topics:[
+      ["go","Все задачи на Go"],["live","Сервисы и брокеры"],
+      ...(moduleNow && !document.body.classList.contains("portal")?[["here","Текущий модуль"]]:[]),
+      ["alg","Алгоритмы на Go"],["any","Вся программа"]
+    ],
+    tracks:tracks.filter(t=>t.key!=="algo").map(t=>["topic:"+t.key,t.name]),
+    lessons:state.modules.map(m=>[m.id,m.title]),
+    unavailable:[!state.engine && "вложенный Docker",!state.kind && "kind"].filter(Boolean),
+    start(available,blind,count){
+      const ids=shuffle(available).slice(0,count);
+      transition(byID(ids[0]),{kind,start:Date.now(),pos:0,ids,passed:{},attempts:0,blind});
+    }
+  });
   if (interview) cases();
 }
 $("#practice").onclick = () => setup("Практика");

@@ -244,3 +244,18 @@ body:not(.portal) main .console #codebar button.selected {background:#254353;col
   #campus.program .phaseTitle {flex-direction:column;align-items:start}
   #campus.program .phaseTitle em {display:block}
 }
+
+#hub .roundSetup {padding:clamp(14px,3vw,24px);background:#f6f7fc;border:1px solid var(--line);border-radius:16px;margin:18px 0}
+#hub .roundSetup .settings {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));margin:0}
+#hub .roundSetup .topicPicker {grid-column:1/-1}
+#hub .roundSetup label {min-width:0;color:#455474;font:500 14px var(--ui)}
+#hub .roundSetup select {width:100%;max-width:100%;min-width:0;color:var(--ink);font:400 15px var(--ui)}
+#hub .roundSetup p {font:400 14px/1.6 var(--ui);color:#44536b}
+#hub .roundSetup .roundCount {font-weight:550;color:var(--accent-ink)}
+#hub .roundSetup button.primary {padding:13px 20px;background:var(--accent);color:white;border-radius:10px;font-weight:550}
+#hub .roundSetup button.primary:enabled:hover {background:var(--accent-ink)}
+#hub .roundSetup button.primary:disabled {background:#e2e6ee;color:#526078;opacity:1;cursor:default}
+#hub .assessmentList {margin:0;padding:0;list-style:none}
+#hub .assessmentList li {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid var(--line);color:var(--ink)}
+#hub .assessmentList small {color:var(--accent-ink);background:#e8ebf6;padding:5px 8px;border-radius:7px}
+#hub .assessmentList + button {margin-top:16px}
