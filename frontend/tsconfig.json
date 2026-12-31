@@ -4,8 +4,8 @@
     "lib": ["ES2022", "DOM"],
     "strict": true,
     "noEmit": true,
-    "types": [],
+    "jsx": "react-jsx", "module": "ESNext", "moduleResolution": "Bundler",
     "isolatedModules": true
   },
-  "include": ["*.ts"]
+  "include": ["*.tsx"]
 }

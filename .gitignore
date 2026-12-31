@@ -8,3 +8,4 @@ __pycache__/
 Course.html
 Atlas.html
 .forge-check.json
+node_modules/

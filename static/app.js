@@ -170,6 +170,7 @@ function read(mode = "task") {
   });
   r.dataset.lesson = moduleNow.id;
   if (mode !== "theory") document.body.classList.remove("reading");
+  ForgeTask.unmount();
   r.replaceChildren();
   r.dataset.mode = mode;
   $("#position").textContent = mode === "recap" ? "Итог урока" : taskPosition();
@@ -182,7 +183,7 @@ function read(mode = "task") {
         ? moduleNow.title
         : mode === "recap" ? "Итог урока" : "Мои заметки";
   routing.lesson(mode,title);
-  r.append(
+  if(mode !== 'task') r.append(
     element(
       "span",
       session
@@ -193,76 +194,25 @@ function read(mode = "task") {
     element("h1", title),
   );
   if (mode === "task") {
-    if(!session){
-      const steps=document.createElement("lab-steps");
-      steps.steps=moduleNow.items.map(t=>({
-        title:t.title,current:t===item,done:done(t),
-        href:routing.taskPath(t,"task",careerBlock(moduleNow)?career:null)
-      }));
-      r.querySelector("h1").before(steps);
-    }
-    const [instructions, usage] = item.goal.split("\nПример\n", 2);
-    r.append(element("p", instructions, "goal"));
-    if (usage) {
-      const sample = element("figure", "", "taskUsage");
-      sample.append(element("figcaption", "Пример входных данных и результата"));
-      for (const line of usage.split("\n")) sample.append(element("samp", line));
-      r.append(sample);
-    }
-    if (item.brief && item.contract) r.append(designProject(item));
-    if (state.reading) {
-      r.append(
-        element(
-          "p",
-          "Режим чтения. Для запуска кода и проверки решений открой сайт через bash start.sh.",
-          "firstTip",
-        ),
-      );
-      if (item.file && item.starter && item.file !== "solution.go")
-        r.append(box("Шаблон " + item.file, item.starter));
-    }
-    if (item.id === "60-final") {
-      const prev = session ? session.reserve :
-        draftStore.getItem("forge-passed-60-reserve") ||
-        draftStore.getItem("forge-code-60-reserve");
-      if (prev) {
-        const d = element("section", "", "previousWork");
-        const code = element("pre", prev);
-        code.dataset.solution = "solution.go";
-        d.append(element("h3", "Моё решение предыдущего шага"), code);
-        r.append(d);
-      }
-    }
-    if (!session && !state.reading && item.id === "76-add")
-      r.append(
-        element(
-          "p",
-          "Замени строку panic(...) на return и выражение с goods и fee. Запусти среду и нажми «Проверить».",
-          "firstTip",
-        ),
-      );
-    if (item.file && !state.reading && item.id !== "76-add")
-      r.append(
-        element(
-          "p",
-          "Файл " +
-            item.file +
-            " · В редакторе проверка автоматически записывает код. В терминале проверяется версия на диске.",
-          "filetip",
-        ),
-      );
-    const blind=item.assessmentOnly || session?.blind && (session.assessment || !session.passed[item.id]);
-    if (!blind) {
-      const clue=document.createElement("lab-guidance");
-      const solved=session ? session.passed[item.id] : done(item);
-      clue.render(item,solved,node=>colorExamples(node,moduleNow));
-      r.append(clue);
-    }
-    const p = !session?.assessment && state.progress[item.id];
-    if (p)
-      r.append(
-        element("small", (p[1] ? "✓ Выполнено · " : "") + "Проверок — " + p[0]),
-      );
+    const lesson=moduleNow, task=item;
+    const solved=!!(session ? session.passed[task.id] : done(task));
+    const blind=!!(task.assessmentOnly || session?.blind && (session.assessment || !solved));
+    ForgeTask.mount(r,{
+      task, lesson:lesson.id, label:session ? session.kind : lesson.title,
+      steps:session ? [] : lesson.items.map(t=>({
+        title:t.title,current:t===task,done:done(t),
+        href:routing.taskPath(t,"task",careerBlock(lesson)?career:null)
+      })),
+      session:!!session, reading:!!state.reading, solved, blind,
+      progress:session?.assessment ? undefined : state.progress[task.id],
+      schema:task.inputSchema ?? lesson.schema, capstone:!!lesson.capstone,
+      incident:blind && (session?.kind==="Дежурство" || !!session?.assessment),
+      watch:task.visual && !blind ? ()=>watch(task.visual) : undefined,
+      project:task.brief && task.contract ? ()=>designProject(task) : undefined,
+      previous:task.id!=="60-final" ? undefined : session ? session.reserve :
+        draftStore.getItem("forge-passed-60-reserve") || draftStore.getItem("forge-code-60-reserve"),
+      decorate:node=>colorExamples(node,lesson)
+    });
   } else if (mode === "theory") {
     lessonBody(r, moduleNow);
   } else if (mode === "recap") {
@@ -280,7 +230,7 @@ function read(mode = "task") {
       element("small", "Сохраняются в этом браузере для текущего задания."),
     );
   }
-  enrich(r, mode);
+  addSessionBar(r);
   colorExamples(r, moduleNow);
   if (!session) setNextLabel();
   r.scrollTop = mode === "theory" ? lessonOffsets.get(moduleNow.id)?.top || 0 : 0;

@@ -693,13 +693,13 @@ window.addEventListener("load", async () => {
         if (tab==="task") {
           const [help,reveal]=document.querySelectorAll("#read .clues button");
           expect(help && reveal && !$("#read .workedAnswer") && !$("#read .taskHint"),"Самостоятельная попытка "+m.id);
-          reveal.click();
+          reveal.click(); await Promise.resolve();
           expect(!$("#read .taskHint"),"Эталон доступен отдельно "+m.id);
-          help.click();
+          help.click(); await Promise.resolve();
           expect($("#read .taskReason") && !$("#read .taskHint"),"Первый намёк "+m.id);
-          help.click();
+          help.click(); await Promise.resolve();
           expect($("#read .taskHint"),"Подход "+m.id);
-          expect($("#read lab-steps [aria-current=step]")?.title===item.title,"Шаг урока "+m.id);
+          expect($("#read .labSteps [aria-current=step]")?.title===item.title,"Шаг урока "+m.id);
           const answer=$("#read .workedAnswer");
           const code=answer.querySelector(".codeWindow > pre");
           expect(code && code.textContent===item.answer,"Исходный текст решения "+m.id);

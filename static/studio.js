@@ -83,8 +83,7 @@ function clock() {
   }
 }
 setInterval(clock, 1000);
-function enrich(r, mode) {
-  const m = moduleNow;
+function addSessionBar(r) {
   if (session) {
     let bar = element("div", "", "round");
     bar.append(
@@ -97,74 +96,6 @@ function enrich(r, mode) {
     );
     r.prepend(bar);
     clock();
-  }
-  if (mode === "task") {
-    let goal = r.querySelector(".goal");
-    const schema = item.inputSchema ?? m.schema;
-    if (schema) goal.after(box(item.inputSchema ? "Исходные таблицы" : "Схема и данные стенда",schema));
-    if (item.visual && (!session?.blind || session.passed[item.id]))
-      goal.after(
-        button("▷　Посмотреть по шагам", () => watch(item.visual), "demo"),
-      );
-    if (session?.blind && (session.assessment || !session.passed[item.id])) {
-      if ((session.kind === "Дежурство" || session.assessment) && m.id === "61") {
-        goal.after(
-          element(
-            "p",
-            "Стартовая информация доступна в api.log и service.py. Штатный запуск через bash start-api. После исправления проверь оба адреса.",
-            "filetip",
-          ),
-        );
-      }
-    }
-    if (item.stack) {
-      const support = element("div", "", "labInfo");
-      support.append(
-        element("b", item.stack),
-        element(
-          "small",
-          m.capstone
-            ? "После запуска открой Grafana в панели терминала. Сводка в терминале — ./inspect"
-            : item.kind
-            ? "Отдельный кластер kind"
-            : item.services?.includes("k6")
-              ? "k6 и Go API внутри лаборатории"
-              : item.services
-                ? "Локальный стенд · свои сервисы на задачу"
-                : "Внутри контейнера Go",
-        ),
-      );
-      goal.before(support);
-    }
-    if (m.id === "74")
-      goal.after(
-        element(
-          "p",
-          "Начни с ./inspect и cat worker.json. Проверь worker.log. Меняй только worker.json, затем выполни ./run.",
-          "filetip",
-        ),
-      );
-    if (item.go || item.id==='142-observe') {
-      const signature = item.starter
-        .split("\n")
-        .filter((line) => line.startsWith("func "))
-        .at(-1);
-      if(state.reading) goal.after(box("Шаблон solution.go", item.starter));
-      if (signature && !item.id.endsWith("-final"))
-        goal.after(
-          element("pre", signature.replace(/\s*\{$/, ""), "signature"),
-        );
-    }
-    if (item.review && (session ? session.passed[item.id] : done(item)))
-      goal.after(
-        element(
-          "p",
-          "Разбор смены. " +
-            item.review +
-            " В заметках запиши влияние, причину и профилактику.",
-          "note",
-        ),
-      );
   }
 }
 async function transition(t, next, advance=false) {

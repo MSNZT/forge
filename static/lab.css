@@ -28,14 +28,14 @@ body.portal,body:not(.portal) main{background:#f3f7f8;color:var(--ink)}
 #read .clues{display:block;border-top:1px solid var(--line);padding-top:15px}
 #read .clues .thinkAction{background:white;border:1px solid #b5cfd0;color:#145850;padding:10px 15px}
 #read .clues .taskReason,#read .clues .taskHint{border-left:3px solid #28a193;padding:10px 16px;background:#f1faf8}
-lab-steps{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 0 20px}
-lab-steps>span{font-size:13px;font-weight:600;color:#51667a}
-lab-steps>div{display:flex;flex-wrap:wrap;gap:6px}
-#read lab-steps a{display:grid;place-items:center;min-width:32px;height:32px;border-radius:9px;border:1px solid #d5e0e6;text-decoration:none;background:#f4f7fa;color:#31485c;font:600 14px system-ui}
-#read lab-steps .passed{background:#dff5ec;color:#075c48;border-color:#aadbc9}
-#read lab-steps a:hover{border-color:#148578;background:#c9f3ec}
-#read lab-steps a[aria-current]{background:#086b61;color:white;border-color:#086b61;box-shadow:0 0 0 2px white,0 0 0 4px #aedfd7}
-#read lab-steps a:focus-visible{outline:3px solid #2463b1;outline-offset:3px}
+.labSteps{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 0 20px}
+.labSteps>span{font-size:13px;font-weight:600;color:#51667a}
+.labSteps>nav{display:flex;flex-wrap:wrap;gap:6px}
+#read .labSteps a{display:grid;place-items:center;min-width:32px;height:32px;border-radius:9px;border:1px solid #d5e0e6;text-decoration:none;background:#f4f7fa;color:#31485c;font:600 14px system-ui}
+#read .labSteps .passed{background:#dff5ec;color:#075c48;border-color:#aadbc9}
+#read .labSteps a:hover{border-color:#148578;background:#c9f3ec}
+#read .labSteps a[aria-current]{background:#086b61;color:white;border-color:#086b61;box-shadow:0 0 0 2px white,0 0 0 4px #aedfd7}
+#read .labSteps a:focus-visible{outline:3px solid #2463b1;outline-offset:3px}
 .console.attaching #welcome,.console.attaching #status{visibility:hidden}
 .console.attaching .bar:before{content:"";height:6px;width:62px;background:#567487;border-radius:6px}
 #result.failed{background:#fff4ea;color:#7a3115;border-left:4px solid #d67837;white-space:pre-wrap;overflow-wrap:anywhere}
