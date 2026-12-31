@@ -1093,6 +1093,9 @@ body:not(.portal) .tabs button,body:not(.portal) footer button { padding:8px 13p
   .program .phase .phaseTitle span {display:block}
   #campus .blockActions button {font-size:13px}
 }
+.accessDemo label { display:inline-block; margin-right:12px }
+.accessDemo output { margin-top:12px }
+.accessDemo select:disabled { opacity:.65 }
 .hostDemo { padding:16px; background:#f3f1fc; border-radius:14px; margin:16px 0 }
 .hostDemo b,.hostDemo output { display:block; line-height:1.55 }
 .hostDemo select { font:inherit; border:1px solid #d5d0e8; border-radius:8px; padding:8px; color:var(--ink); background:white; margin:10px 6px 0 0 }

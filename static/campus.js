@@ -351,6 +351,7 @@ function lessonBody(root, m) {
       if(m.algorithmReason) root.append(section(m.algorithmReason[0],E("p",m.algorithmReason[1])));
     }
     dataExample(root,m.id,position);
+    if(m.id==="75" && position===5) root.append(accessDemo());
     if(m.id==="42" && position===2) root.append(searchCostDemo());
     if(m.id==="91" && position===2) root.append(metricDemo());
     if(m.id==="92" && position===4) root.append(cohortDemo());

@@ -234,7 +234,7 @@ function assessmentIds(block,exam) {
 function hostDiagram() {
   const box=E("section","","hostDemo");
   const host=picker(["api.test","admin.test","127.0.0.1"].map(h=>[h,h]));
-  const path=picker(["/health","/orders","/missing"].map(p=>[p,p]));
+  const path=picker(["/health","/orders","/empty","/missing"].map(p=>[p,p]));
   host.setAttribute("aria-label","Имя сайта");
   path.setAttribute("aria-label","Путь запроса");
   const code=E("pre"), answer=E("output");
@@ -245,11 +245,58 @@ function hostDiagram() {
     answer.textContent={
       "api.test/health":"200 · ready — приложение готово.",
       "admin.test/health":"200 · admin-ready — ответила панель.",
+      "api.test/empty":"204 · Ответ без тела. Условие HTTP 200 не выполнено.",
       "api.test/orders":"503 · busy — маршрут найден, сервис занят."
     }[key] || "404 · missing — у этого сайта нет такого маршрута.";
   }
   host.onchange=path.onchange=paint;
   box.append(E("b","Прогноз для 127.0.0.1:8080"),host,path,code,answer);
+  paint();
+  return box;
+}
+
+function accessDemo() {
+  const box=E("section","","hostDemo accessDemo");
+  const client=picker([["reports","reports"],["billing","billing"],["audit","audit"],["none","Без токена"]]);
+  const active=picker([["yes","Активен"],["no","Неактивен"]]);
+  const label=(title,field)=>{
+    const node=E("label",title+" ");
+    node.append(field);
+    return node;
+  };
+  const wrap=E("div","","dataScroll wideData"), table=E("table"), result=E("output");
+  result.setAttribute("aria-live","polite");
+  table.createCaption().textContent="Запросы к /orders";
+  const head=table.createTHead().insertRow();
+  for(const name of ["Метод","HTTP","Причина"]){
+    const th=E("th",name);
+    th.scope="col";
+    head.append(th);
+  }
+  const body=table.createTBody();
+  function paint(){
+    const id=client.value;
+    active.disabled=id==="none";
+    const failure=id==="none"?"Токен отсутствует":active.value==="no"?"active = false":
+      id==="audit"?"Токен выдан для другого API":"";
+    body.replaceChildren();
+    const codes=[];
+    for(const method of ["GET","POST","DELETE"]){
+      const allowed=method==="GET" || (method==="POST" && id==="billing");
+      const code=failure?401:allowed?204:403;
+      const row=body.insertRow();
+      const th=E("th",method);
+      th.scope="row";
+      row.append(th);
+      row.insertCell().textContent=code;
+      row.insertCell().textContent=failure || (allowed?"Разрешено":"Нет права на метод");
+      codes.push(method+" "+code);
+    }
+    result.textContent=(failure?"Проверка прав не выполняется. ":"Клиент распознан. ")+codes.join(", ")+".";
+  }
+  client.onchange=active.onchange=paint;
+  wrap.append(table);
+  box.append(E("b","Модель доступа к заказам"),label("Клиент",client),label("Токен",active),wrap,result);
   paint();
   return box;
 }

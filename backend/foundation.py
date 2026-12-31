@@ -45,9 +45,9 @@ test "$(git show HEAD:app.conf)" = 'workers=4 log=on'""",conflict)
 
 module(81, "Сети", "Куда попал запрос",
        "Различай адрес, порт, имя сайта и ответ приложения.",
-       """Один клиент видит страницу готовности, второй на том же IP и порту получает missing. Сравни, что каждый написал в адресной строке. На стенде один процесс на 127.0.0.1:8080 обслуживает два имени. После установки соединения он читает заголовок Host и путь запроса. Для адреса http://api.test:8080/health имя сайта — api.test, а путь — /health. Тот же путь на admin.test обслуживает другой раздел.
+       """Доменное имя позволяет обращаться к сервису по стабильному имени, даже когда его адрес меняется. Чтобы открыть соединение, клиенту нужен IP. Система разрешения имён находит один или несколько адресов, затем клиент выбирает адрес для подключения. Несколько имён могут указывать на один и тот же IP.
 
-Обычно адрес для имени ищет система. Для эксперимента можно указать curl точную тройку имя:порт:адрес через --resolve. Подмена действует только в этом запуске и для этого порта. При этом имя остаётся в URL, поэтому curl сам сформирует нужный Host. Ключ -H позволяет задать заголовок вручную, но сам по себе не помогает найти IP для неизвестного имени в URL.
+После подключения к общему порту серверу нужно определить, какой сайт запросили. В HTTP/1.1 для этого служит заголовок Host. В лаборатории один процесс на 127.0.0.1:8080 выбирает обработчик по паре из имени и пути. Через --resolve имя:порт:адрес можно указать curl адрес подключения и оставить имя сайта в URL. Изменение только заголовка через -H не решает проблему неизвестного имени в URL.
 
 Выполни tail -n 5 http.log. У сервера каждая учебная запись содержит имя сайта, путь и статус. Если видишь 404, проверь оба первых поля. При 503 сервер получил запрос и сообщает о временной недоступности. При закрытом порте у этого процесса вообще не появится новая строка. Запись от проверки готовности могла остаться при запуске, сравнивай именно последние запросы.
 
@@ -62,6 +62,7 @@ class Handler(BaseHTTPRequestHandler):
         site = self.headers.get("Host", "").split(":")[0]
         code, body = {
           ("api.test","/health"):(200,"ready"),
+          ("api.test","/empty"):(204,""),
           ("api.test","/orders"):(503,"busy"),
           ("admin.test","/health"):(200,"admin-ready"),
         }.get((site,self.path),(404,"missing"))
@@ -69,7 +70,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("X-Site", site)
         self.end_headers()
-        self.wfile.write((body+"\\n").encode())
+        if code != 204: self.wfile.write((body+"\\n").encode())
 HTTPServer(("127.0.0.1",8080), Handler).serve_forever()''')+"""
 nohup python3 sites.py </dev/null >http.log 2>&1 &
 for n in {1..40}; do curl -sS http://127.0.0.1:8080/startup >/dev/null && break; sleep .1; done
@@ -78,18 +79,21 @@ for slug,title,site,path,target,opts,expected in [
     ("api","Проверка API","api","health","api.txt","-sS","ready"),
     ("admin","Соседний сайт","admin","health","admin.txt","-sS","admin-ready"),
     ("status","Отказ приложения","api","orders","code","-sS -o /dev/null -w '%{http_code}'","503")]:
-    goal="только код HTTP" if slug=="status" else "только тело ответа"
-    task(slug,title,f"Запроси http://{site}.test:8080/{path}. Запиши {goal} в {target}. Адрес стенда — 127.0.0.1.",
+    task(slug,title,{
+        "api": "Выполни GET http://api.test:8080/health через 127.0.0.1. Сохрани имя сайта в запросе. Запиши только тело ответа в /lab/api.txt.\nПример\nHost: api.test:8080 → ready",
+        "admin": "Выполни GET http://admin.test:8080/health через 127.0.0.1. Сохрани только тело в /lab/admin.txt. На этом же порту есть второй сайт, проверь имя в журнале http.log.\nПример\nHost: admin.test:8080 → admin-ready",
+        "status": "Выполни GET http://api.test:8080/orders через 127.0.0.1 с именем сайта api.test. В /lab/code сохрани только три цифры статуса HTTP, даже если сервер сообщил об ошибке.\nПример\nHTTP 503 с телом busy → 503",
+    }[slug],
          "Имя сайта нужно передать в Host.","Используй --resolve. Код ответа доступен через -w '%{http_code}'.",
          f"curl {opts} --resolve {site}.test:8080:127.0.0.1 http://{site}.test:8080/{path} > {target}",
          f"""test "$(cat {target})" = '{expected}' && grep -Fxq '{site}.test /{path} {200 if path=="health" else 503}' http.log""")
-task("probe","Проверка перед выпуском","Создай probe.sh для запуска bash probe.sh URL. Возвращай 0 только при HTTP 200, включая проверку обоих сайтов. При 404, 503 и невозможности подключения верни ненулевой код. Имена разрешай локально в 127.0.0.1.",
+task("probe","Проверка перед выпуском","Создай /lab/probe.sh. Вызов bash probe.sh URL должен обращаться к URL из первого аргумента. Для api.test и admin.test на порту 8080 используй адрес 127.0.0.1. Заверши скрипт с кодом 0 только при полной передаче с HTTP 200. Другие статусы и недоступный порт означают ненулевой код.\nПример\nhttp://admin.test:8080/health → 200 → успех\nhttp://api.test:8080/empty → 204 → отказ\nhttp://api.test:8080/orders → 503 → отказ",
      "Скрипт будет вызван с разными адресами.","curl принимает несколько --resolve. Сравни код из -w с 200.",
      write("probe.sh", '''status=$(curl -sS --max-time 2 --resolve api.test:8080:127.0.0.1 --resolve admin.test:8080:127.0.0.1 -o /dev/null -w '%{http_code}' "$1") || exit 1
 test "$status" = 200'''),
      """test -s probe.sh && bash probe.sh http://api.test:8080/health &&
 bash probe.sh http://admin.test:8080/health && ! bash probe.sh http://api.test:8080/orders &&
-! bash probe.sh http://admin.test:8080/missing && ! bash probe.sh http://127.0.0.1:8081/health""")
+! bash probe.sh http://api.test:8080/empty && ! bash probe.sh http://admin.test:8080/missing && ! bash probe.sh http://127.0.0.1:8081/health""")
 
 task("entry", "Один путь на двух сайтах",
      "На 127.0.0.1:8080 запроси GET /orders для api.test и admin.test. В orders.codes запиши по одному HTTP-коду на строку. Сначала API, затем административный сайт. Тело не сохраняй.",
