@@ -5,7 +5,6 @@ const panel = $("#hub"),
   moduleBy = (id) => state.modules.find((m) => m.id === id),
   byID = (id) => all.find((t) => t.id === id),
   sessionKey = "forge-round-3";
-const routes = () => [...new Set(state.modules.map((m) => m.route))];
 function storeRound() {
   if (session) roundStore.setItem(sessionKey, JSON.stringify(session));
   else roundStore.removeItem(sessionKey);
@@ -198,81 +197,19 @@ function roadmap() {
     "Карта обучения",
     "Выбери урок, чтобы открыть его. Связи подсказывают, какие темы пригодятся.",
   );
-  let filters = element("div", "", "chips"),
-    grid = element("div", "", "roads");
-  panel.append(filters, grid);
-  function render(filter) {
-    grid.replaceChildren();
-    for (const b of filters.children)
-      b.classList.toggle("picked", b.textContent === filter);
-    for (let route of routes()) {
-      let list = state.modules.filter(
-        (m) =>
-          m.route === route &&
-          (filter === "Все ветки" ||
-            route === filter ||
-            (filter === "С нуля" && !m.requires.length) ||
-            (filter === "База пройдена" &&
-              m.requires.every((id) => moduleBy(id).items.every(done)) &&
-              !m.items.every(done))),
-      );
-      if (!list.length) continue;
-      let col = element("div", "", "road"),
-        a = list.flatMap((m) => m.items);
-      col.append(
-        element("small", a.filter(done).length + " / " + a.length + " задач"),
-        element("h2", route),
-        element("p", list[0].routeGoal),
-      );
-      for (let m of list) {
-        let entry = element("div", "", "node");
-        entry.id = "node" + m.id;
-        entry.append(
-          button(
-            m.title,
-            () => {
-              modal.close();
-              scope = trackFor(m).key;
-              learn(m, 0);
-            },
-            "nodeTitle",
-          ),
-          element(
-            "small",
-            m.items.filter(done).length +
-              "/" +
-              m.items.length +
-              (m.engine ? " · вложенный Docker" : m.kind ? " · kind" : ""),
-          ),
-        );
-        let deps = element("div", "", "deps");
-        deps.append(
-          element("span", m.requires.length ? "После" : "Можно отдельно"),
-        );
-        for (let id of m.requires)
-          deps.append(
-            button(
-              moduleBy(id).title,
-              () => {
-                render("Все ветки");
-                let n = $("#node" + id);
-                n.scrollIntoView({ block: "center" });
-                n.classList.add("flash");
-              },
-              moduleBy(id).items.every(done) ? "ready" : "",
-            ),
-          );
-        entry.append(deps);
-        col.append(entry);
-      }
-      grid.append(col);
+  ForgeTask.renderRound(panel,{
+    type:"map",
+    lessons:state.modules.map(m=>({
+      id:m.id,title:m.title,route:m.route,goal:m.routeGoal,requires:m.requires,
+      solved:m.items.filter(done).length,total:m.items.length,
+      environment:m.engine?"вложенный Docker":m.kind?"kind":""
+    })),
+    open:id=>{
+      modal.close();
+      scope=trackFor(moduleBy(id)).key;
+      learn(moduleBy(id));
     }
-    if (!grid.children.length)
-      grid.append(element("p", "В этой выборке нет незавершённых модулей."));
-  }
-  for (let name of ["Все ветки", "С нуля", "База пройдена", ...routes()])
-    filters.append(button(name, () => render(name)));
-  render("Все ветки");
+  });
 }
 $("#path").onclick = roadmap;
 function shuffle(list) {

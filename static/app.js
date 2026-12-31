@@ -206,20 +206,10 @@ function read(mode = "task") {
     });
   } else if (mode === "theory") {
     lessonBody(r, moduleNow);
-  } else if (mode === "recap") {
-    recap(r, moduleNow, moduleNow.items, trackFor(moduleNow));
   } else {
-    const area = element("textarea", ""),
-      key = "forge-note-" + item.id;
-    area.placeholder =
-      "Что сработало? Как проверить результат в следующий раз?";
-    area.value = draftStore.getItem(key) || "";
-    area.oninput = () => draftStore.setItem(key, area.value);
-    r.append(
-      element("p", item.title),
-      area,
-      element("small", "Сохраняются в этом браузере для текущего задания."),
-    );
+    const writing=element("section","","writingPanel");
+    r.append(writing);
+    ForgeTask.mountWriting(writing,writingProps(mode,moduleNow));
   }
   addSessionBar(r);
   colorExamples(r, moduleNow);

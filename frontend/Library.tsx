@@ -1,3 +1,4 @@
+import {Course as Syllabus,type TrackProps} from "./Course"
 import {StudyPlan,type Career} from "./Careers"
 import {useState} from "react"
 import {createRoot,type Root} from "react-dom/client"
@@ -73,4 +74,9 @@ export function mountLibrary(host:HTMLElement,props:Props){
   const next=createRoot(host)
   root=next
   flushSync(()=>next.render(<Library {...props}/>))
+}
+
+export function mountCourse(host:HTMLElement,props:TrackProps){
+  const next=root=createRoot(host)
+  flushSync(()=>next.render(<Syllabus {...props}/>))
 }

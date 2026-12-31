@@ -1,3 +1,4 @@
+import {Roadmap,type MapProps} from "./Roadmap"
 import {useState} from "react"
 import {createRoot,type Root} from "react-dom/client"
 import {flushSync} from "react-dom"
@@ -21,7 +22,7 @@ type Summary={
   review:{title:string;open:()=>void}[]
   finishLabel:string;finish:()=>void
 }
-type Props=Practice|Assessment|Summary
+type Props=Practice|Assessment|Summary|MapProps
 
 const areas:Option[]=[
   ["both","Все инциденты"],["61","HTTP и Linux"],["100","Витрина · PostgreSQL и Redis"],
@@ -119,5 +120,5 @@ export function renderRound(panel:HTMLElement,props:Props){
   const host=document.createElement("div")
   panel.append(host)
   const view=root=createRoot(host)
-  flushSync(()=>view.render(props.type==="summary"?<RoundSummary {...props}/>:props.type==="practice"?<PracticeSetup {...props}/>:<AssessmentSetup {...props}/>))
+  flushSync(()=>view.render(props.type==="map"?<Roadmap {...props}/>:props.type==="summary"?<RoundSummary {...props}/>:props.type==="practice"?<PracticeSetup {...props}/>:<AssessmentSetup {...props}/>))
 }

@@ -1,8 +1,9 @@
+import {WritingPanel,type Writing} from "./Course"
 export {clearRound,renderRound} from "./Rounds"
 export {clearCareers,renderCareers} from "./Careers"
 export {clearCheck,displayCheck,markEdited} from "./CheckResult"
 export {renderOutline} from "./Outline"
-export {mountLibrary,unmountLibrary} from "./Library"
+export {mountCourse,mountLibrary,unmountLibrary} from "./Library"
 import {useLayoutEffect, useRef, useState} from "react"
 import {createRoot, type Root} from "react-dom/client"
 import {flushSync} from "react-dom"
@@ -110,4 +111,9 @@ export function mount(host:HTMLElement,props:Props){
   root=next
   // The host updates the lesson toolbar and formats code after this call.
   flushSync(()=>next.render(<TaskPage {...props}/>))
+}
+
+export function mountWriting(host:HTMLElement,props:Writing){
+  const next=root=createRoot(host)
+  flushSync(()=>next.render(<WritingPanel {...props}/>))
 }

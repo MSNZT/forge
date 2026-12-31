@@ -1,20 +1,5 @@
 "use strict";
 
-function modelMap() {
-  const map=E("section","","modelMap");
-  map.append(E("h2","Прокат велосипедов"),E("p","Читай связи в обе стороны. У одного клиента может быть много выдач. Каждая выдача оформлена на одного клиента."));
-  const list=E("ol");
-  for(const [name,key,description] of [
-    ["Клиент","client","Один человек"],["Выдача","rental","Один договор"],
-    ["Позиция","rental + bike","Одна рама в договоре"],["Велосипед","bike","Один экземпляр"]]){
-    const li=E("li");
-    li.append(E("strong",name),E("code",key),E("span",description));
-    list.append(li);
-  }
-  map.append(list,E("p","Велосипед 8 можно сдавать много раз. В договоре 51 он встречается только один раз. Поэтому для позиции нужны оба номера. В занятиях про магазин и кинотеатр проверь, где встречается та же связь."));
-  return map;
-}
-
 function rentalDemo(id) {
   const demo=E("section","","rentalDemo");
   demo.dataset.lab=id;

@@ -95,15 +95,6 @@ function bootCampus(data) {
   };
   return routing.init(data);
 }
-function lessonLink(m, key, ok, active = false) {
-  const b = routing.link("",routing.lessonPath(m),"lessonLink");
-  b.append(
-    E("span", ok ? "✓" : "○"),
-    E("b", m.title),
-    E("em", active ? "Начать →" : "→"),
-  );
-  return b;
-}
 const moduleByItems = id => moduleBy(id).items;
 function catalog(key) {
   career=null;
@@ -157,56 +148,25 @@ function catalog(key) {
     mountCatalogue(library,session ? undefined : careerView(savedRole || roleBy("backend")));
     return;
   }
-  campus.append(
-    B("← Все направления", () => catalog(), "back"),
-    heading(g.title, g.name, g.description),trackGuide(g),
-  );
-  if(g.key==="model") campus.append(modelMap());
-  const [last, step, tid] = saved(g.key),
-    prev = g.ids.includes(last) && moduleBy(last);
-  const next =
-    (prev && !prev.items.every(done) && prev) ||
-    g.ids.map(moduleBy).find((m) => !m.items.every(done));
-  if (next)
-    campus.append(
-      B(
-        (prev ? "Продолжить" : "Начать") + " · " + next.title + " →",
-        () => {
-          scope = g.key;
-          if (prev === next && step === 2 && next.items.includes(byID(tid)))
-            return launch(
-              done(byID(tid)) ? next.items.find((t) => !done(t)) : byID(tid),
-            );
-          learn(next, prev === next && [1, 3].includes(step) ? step : 0);
-        },
-        "cta",
-      ),
-    );
-  const syllabus = E("div","","syllabus");
-  for (const id of g.ids) {
-    const m=moduleBy(id), count=m.items.filter(done).length;
-    const card=E("article","",m===next?"syllabusLesson currentUnit":"syllabusLesson");
-    const header=routing.link("",routing.lessonPath(m),"unitHead");
-    const label=E("div");
-    label.append(E("h2",m.title),E("p",m.summary));
-    const stat=E("span",count+" / "+m.items.length,"unitStat");
-    stat.setAttribute("aria-label","Решено "+count+" из "+m.items.length);
-    header.append(label,stat);
-    const list=E("ul","","unitTasks");
-    for (const task of m.items) {
-      const row=E("li"), link=routing.link("",routing.taskPath(task),"unitTask");
-      const status=E("span",done(task)?"✓":"","unitMark");
-      status.setAttribute("aria-label",done(task)?"Решено":"Не решено");
-      link.append(status,E("span",task.title));
-      row.append(link);
-      list.append(row);
-    }
-    const bar=E("div","","unitActions");
-    bar.append(routing.link("Теория →",routing.lessonPath(m),"unitTheory"),E("span","Практика"));
-    card.append(header,bar,list);
-    syllabus.append(card);
+  const [last,step,tid]=saved(g.key);
+  const lessons=g.ids.map(moduleBy);
+  const prev=lessons.find(m=>m.id===last);
+  const next=prev && !prev.items.every(done) ? prev : lessons.find(m=>!m.items.every(done));
+  let resume;
+  if(next){
+    const task=next===prev && step===2 && next.items.find(t=>t.id===tid && !done(t));
+    const mode=next!==prev?"theory":step===3?"recap":step===2?"task":"theory";
+    resume={id:next.id,label:(prev?"Продолжить":"Начать")+" · "+next.title,
+      path:routing.taskPath(task||next.items.find(t=>!done(t)),mode)};
   }
-  campus.append(syllabus);
+  ForgeTask.mountCourse(campus,{
+    title:g.title,name:g.name,description:g.description,model:g.key==="model",
+    intro:introductions[g.key]||[g.title,g.description],resume,
+    lessons:lessons.map(m=>({
+      id:m.id,title:m.title,summary:m.summary,path:routing.lessonPath(m),
+      tasks:m.items.map(t=>({id:t.id,title:t.title,done:done(t),path:routing.taskPath(t)}))
+    }))
+  });
 }
 function useBank(t) {
   scope = trackFor(locate(t)).key;
@@ -268,61 +228,22 @@ async function learn(m, step=0) {
   await launch(target);
   if (!session && item === target) read(mode);
 }
-function recap(page, m, a, g) {
-  const todo = a.filter((t) => !done(t)),
-    x = state.school.coaching[m.id] || m.example;
+function writingProps(mode,m){
+  const key=mode==="notes"?"forge-note-"+item.id:"recall:"+m.id;
+  const shared={draft:draftStore.getItem(key)||"",save:value=>draftStore.setItem(key,value)};
+  if(mode==="notes")return {...shared,type:mode,title:item.title};
+  const x=state.school.coaching[m.id]||m.example;
   const block=careerBlock(m);
-  const sequence=block ? blockModules(block).map(x=>x.id) : g.ids;
-  const next=sequence[sequence.indexOf(m.id)+1];
-  page.append(
-    E(
-      "h2",
-      state.reading
-        ? "Задания урока"
-        : todo.length
-          ? "Осталось закрепить"
-          : "Практика пройдена",
-    ),
-    E(
-      "p",
-      state.reading
-        ? "Автоматическая проверка доступна на сайте с Docker."
-        : "Зачтено " + (a.length - todo.length) + " из " + a.length + ".",
-    ),
-  );
-  for (const t of a)
-    page.append(
-      B((done(t) ? "✓  " : "○  ") + t.title, () => launch(t), "bankTask"),
-    );
-  page.append(E("h2", "Объясни своими словами"), E("p", x.question));
-  const own = E("textarea");
-  own.placeholder =
-    "Сначала запиши свой ответ. По какому примеру ты бы его проверил?";
-  own.setAttribute("aria-label", "Мой ответ");
-  own.value = draftStore.getItem("recall:" + m.id) || "";
-  own.oninput = () => draftStore.setItem("recall:" + m.id, own.value);
-  page.append(own, E("small", "Заметка остаётся в этом браузере"));
-  const compare=B("Сравнить с разбором",()=>{
-    compare.replaceWith(E("h3","Разбор"),formatLessonText(E("p",x.answer)));
-  },"thinkAction");
-  const sync=()=>{compare.disabled=!own.value.trim();};
-  own.addEventListener("input",sync);
-  sync();
-  page.append(compare);
-  if (todo.length && !state.reading)
-    page.append(B("Продолжить практику →", () => launch(todo[0]), "cta"));
+  const sequence=block?blockModules(block):trackFor(m).ids.map(moduleBy);
+  const next=sequence[sequence.indexOf(m)+1];
   const following=block && career.blocks[career.blocks.indexOf(block)+1];
-  const destination = next ? moduleBy(next) : following ? blockModules(following)[0] : null;
-  if(block && !next && following) page.append(B("Программа и экзамен блока",returnToOutline,"back"));
-  if (destination)
-    page.append(E("p", "Дальше · " + destination.summary, "upNext"));
-  page.append(
-    B(
-      destination ? "Дальше · " + destination.title + " →" : block ? "К экзамену блока" : "К направлению",
-      () => destination ? enterLesson(destination) : returnToOutline(),
-      todo.length && !state.reading ? "back" : "cta",
-    ),
-  );
+  const destination=next || (following && blockModules(following)[0]);
+  return {...shared,type:"recap",title:m.title,reading:!!state.reading,
+    tasks:m.items.map(t=>({id:t.id,title:t.title,done:done(t),path:routing.taskPath(t)})),
+    question:x.question,answer:x.answer,format:formatLessonText,
+    open:id=>launch(byID(id)),block:!!block,endBlock:!!block&&!next,back:returnToOutline,
+    next:destination && {title:destination.title,summary:destination.summary,go:()=>enterLesson(destination)}
+  };
 }
 
 // Both the reading edition and the live classroom use the same lesson.
@@ -527,9 +448,3 @@ const introductions = {
   ops:["Эксплуатация и выпуск","DevOps объединяет разработку и эксплуатацию вокруг общего процесса выпуска. Команда делает сборки воспроизводимыми, проверяет изменения до публикации и наблюдает за работой сервиса после неё. Для диагностики понадобятся Linux, HTTP и контейнеры."],
   git:["История изменений и совместная работа","Git сохраняет версии проекта и отношения между ними. Сначала научись видеть разницу между сохранённым файлом и подготовленным коммитом. Затем разбери независимую работу в ветках, объединение изменений и обмен с удалённым репозиторием."],
 };
-function trackGuide(track,inline=false) {
-  const [title,why]=introductions[track.key] || [track.title,track.description];
-  const box=E("section","",inline?"topicIntro":"guide");
-  box.append(E("h2",title),E("p",why));
-  return box;
-}
