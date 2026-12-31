@@ -9,7 +9,7 @@ forge-trail a {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:elli
 forge-trail a:hover {background:#f0edff}
 forge-trail span {color:#b4afc8}
 forge-trail b {font-weight:500;margin-left:6px}
-forge-library {display:block}
+.courseLibrary {display:block}
 #campus .courseGroups>section {margin:24px 0 34px}
 #campus .courseGroups>section>h3 {font-size:14px;letter-spacing:.04em;text-transform:uppercase;color:#68647b;display:flex;align-items:center;gap:16px}
 #campus .courseGroups>section>h3:after {content:"";flex:1;background:#e3e1ec;height:1px}

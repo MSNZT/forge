@@ -1,3 +1,4 @@
+export {mountLibrary,unmountLibrary} from "./Library"
 import {useLayoutEffect, useRef, useState} from "react"
 import {createRoot, type Root} from "react-dom/client"
 import {flushSync} from "react-dom"
@@ -20,12 +21,12 @@ function Steps({steps}:{steps:Step[]}) {
   if(index<0) return null
   return <div className="labSteps">
     <span>Задание {index+1} из {steps.length}</span>
-    <nav aria-label="Задания урока">
+    <div role="navigation" aria-label="Задания урока">
       {steps.map((step,i)=><a key={step.href} data-forge={step.href}
         href={(location.protocol==="file:"?"#":"")+step.href}
         className={step.done?"passed":undefined} aria-current={step.current?"step":undefined}
         title={step.title} aria-label={`${i+1}. ${step.title}${step.done?" · выполнено":""}`}>{i+1}</a>)}
-    </nav>
+    </div>
   </div>
 }
 

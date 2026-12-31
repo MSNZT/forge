@@ -72,7 +72,7 @@ async def guard(req, handler):
         {
             "Cache-Control": "no-store",
             "X-Frame-Options": "SAMEORIGIN" if atlas else "DENY",
-            "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws://"
+            "Content-Security-Policy": "default-src 'self'; font-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws://"
             + HOST
             + ("; frame-ancestors 'self'" if atlas else "; frame-ancestors 'none'")
             + "; base-uri 'none'",

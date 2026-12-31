@@ -32,11 +32,8 @@ const lessonText = (() => {
   }
   function snippet(match,q){
     const start=match.folded.indexOf(fold(q)),end=start+fold(q).length;
-    const excerpt=E("span","","passage");
-    excerpt.append((start>55?"…":"")+match.raw.slice(Math.max(start-55,0),start),
-      E("mark",match.raw.slice(start,end)),
-      match.raw.slice(end,end+88)+(end+88<match.raw.length?"…":""));
-    return excerpt;
+    return [(start>55?"…":"")+match.raw.slice(Math.max(start-55,0),start),
+      match.raw.slice(start,end),match.raw.slice(end,end+88)+(end+88<match.raw.length?"…":"")];
   }
   function focus(query){
     const q=fold(query);
@@ -53,63 +50,18 @@ const lessonText = (() => {
 })();
 
 
-customElements.define("forge-library",class extends HTMLElement {
-  connectedCallback(){
-    if(this.childElementCount)return;
-    const input = E("input");
-    input.placeholder = "Урок, термин или задача";
-    input.type = "search";
-    input.setAttribute("aria-label", input.placeholder);
-    const groups = E("div","","courseGroups"),
-      results = E("div", "", "results");
-    const categories=[
-      ["Основы разработки",["go","systems","linux","git","algo"]],
-      ["Данные",["data","model","analytics"]],
-      ["Сервисы и инфраструктура",["web","containers","ops","reliability"]],
-      ["Архитектура и очереди",["design","events"]]
-    ];
-    const planned=new Set(categories.flatMap(([,keys])=>keys));
-    const remaining=tracks.filter(t=>!planned.has(t.key)).map(t=>t.key);
-    if(remaining.length)categories.push(["Остальные направления",remaining]);
-    for(const [name,keys] of categories) {
-      const group=E("section"), grid=E("div","","trackGrid");
-      group.append(E("h3",name),grid);
-      groups.append(group);
-      for(const key of keys){
-      const t=tracks.find(track=>track.key===key);
-      if(!t)continue;
-      const tasks = t.ids.flatMap(moduleByItems);
-      const n = tasks.filter(done).length;
-      const card = routing.link("", "/tracks/"+t.key, "trackCard");
-      const badge = E("b", {
-        go:"Go",systems:"CPU",linux:">_",data:"SQL",containers:"◫",algo:"[ ]",web:"//",
-        design:"↳",model:"ER",analytics:"%",reliability:"↻",events:"⇄",ops:"↗",git:"±"
-      }[t.key], "badge " + t.key);
-      const title = E("div","","cardTitle");
-      title.append(badge,E("h2", t.name),E("i","→"));
-      const counts = E("div","","counts");
-      counts.append(E("span", "Уроки · " + t.ids.length));
-      if (!state.reading) counts.append(E("span", n + " / " + tasks.length + " заданий"));
-      else counts.append(E("span", "Задания · " + tasks.length));
-      card.append(title,E("p",t.description),counts);
-      if (!state.reading) {
-        const meter = E("progress");
-        meter.max = tasks.length;
-        meter.value = n;
-        meter.setAttribute("aria-label",t.name);
-        card.append(meter);
-      }
-      grid.append(card);
-      }
-    }
-    input.oninput = () => {
-      routing.rememberSearch(input.value);
-      const q = lessonText.fold(input.value);
-      groups.hidden = !!q;
-      results.replaceChildren();
-      if (!q) return;
-      for(const t of tracks)if(lessonText.fold(t.name+" "+t.title).includes(q))
-        results.append(routing.link("Направление · "+t.name,"/tracks/"+t.key,"lessonLink"));
+function mountCatalogue(host){
+  const courses=tracks.map(t=>{
+    const tasks=t.ids.flatMap(moduleByItems);
+    return {key:t.key,name:t.name,description:t.description,lessons:t.ids.length,
+      total:tasks.length,passed:tasks.filter(done).length};
+  });
+  ForgeTask.mountLibrary(host,{
+    courses,reading:!!state.reading,remember:value=>routing.rememberSearch(value),
+    search(value){
+      const q=lessonText.fold(value);
+      const results=tracks.filter(t=>lessonText.fold(t.name+" "+t.title).includes(q))
+        .map(t=>({title:"Направление · "+t.name,href:"/tracks/"+t.key,kind:"lessonLink"}));
       const ranked=[];
       for(const m of state.modules){
         const hits=m.items.filter(t=>lessonText.fold(t.title).includes(q));
@@ -121,18 +73,11 @@ customElements.define("forge-library",class extends HTMLElement {
       }
       for(const {m,hits,match} of ranked.sort((a,b)=>a.rank-b.rank)){
         const url=match ? lessonText.path(m,null,q) : routing.lessonPath(m);
-        const line=routing.link("",url,"searchLesson");
-        line.append(E("small",trackFor(m).name),E("b",m.title));
-        if(match) line.append(lessonText.snippet(match,q));
-        results.append(line);
-        for(const t of hits)results.append(routing.link(t.title,routing.taskPath(t),"hit"));
+        results.push({title:m.title,track:trackFor(m).name,href:url,kind:"searchLesson",
+          excerpt:match ? lessonText.snippet(match,q) : undefined});
+        for(const t of hits)results.push({title:t.title,href:routing.taskPath(t),kind:"hit"});
       }
-      if (!results.children.length)
-        results.append(E("p", "Совпадений нет. Попробуй другое название."));
-    };
-    const header=E("div","","sectionTitle");
-    header.append(E("h2","Направления"),input);
-    results.setAttribute("aria-live","polite");
-    this.append(header,results,groups);
-  }
-});
+      return results;
+    }
+  });
+}

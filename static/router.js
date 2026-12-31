@@ -86,7 +86,7 @@ const routing = (() => {
       catalog();
       if(params.has("q")){
         const field=campus.querySelector('input[type="search"]');
-        field.value=params.get("q");field.oninput();
+        field.value=params.get("q");field.dispatchEvent(new Event("input",{bubbles:true}));
       }
     } else if(page==="/careers") showProfessions();
     else if(kind==="tracks" && nodes.length===2 && tracks.some(g=>g.key===slug))catalog(slug);

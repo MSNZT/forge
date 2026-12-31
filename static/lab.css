@@ -30,7 +30,7 @@ body.portal,body:not(.portal) main{background:#f3f7f8;color:var(--ink)}
 #read .clues .taskReason,#read .clues .taskHint{border-left:3px solid #28a193;padding:10px 16px;background:#f1faf8}
 .labSteps{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 0 20px}
 .labSteps>span{font-size:13px;font-weight:600;color:#51667a}
-.labSteps>nav{display:flex;flex-wrap:wrap;gap:6px}
+.labSteps>div{display:flex;flex-wrap:wrap;gap:6px}
 #read .labSteps a{display:grid;place-items:center;min-width:32px;height:32px;border-radius:9px;border:1px solid #d5e0e6;text-decoration:none;background:#f4f7fa;color:#31485c;font:600 14px system-ui}
 #read .labSteps .passed{background:#dff5ec;color:#075c48;border-color:#aadbc9}
 #read .labSteps a:hover{border-color:#148578;background:#c9f3ec}
@@ -42,3 +42,69 @@ body.portal,body:not(.portal) main{background:#f3f7f8;color:var(--ink)}
 #result.ok{background:#e6f9ee;color:#075640}
 @media(min-width:1000px){body:not(.portal) #read{padding:28px clamp(28px,3vw,60px) 40px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+
+/* Shared typography and navigation */
+:root {
+  --ui:"Rubik Variable",system-ui,sans-serif;
+  --mono:"JetBrains Mono Variable",ui-monospace,Menlo,monospace;
+  --blue:#076c63; --wash:#e6f7f3; --muted:#516579;
+}
+body,#bar button,#campus :is(button,input,select),#read :is(button,h1,h2,h3,.eyebrow),.labSteps>span,#read .labSteps a {
+  font-family:var(--ui);
+}
+#read :is(code,samp,pre),#read pre.snippet,#editor .codeSurface :is(textarea,pre,samp),#editor .codeSurface #source,#result,#promptDemo {
+  font-family:var(--mono); font-variant-ligatures:none;
+}
+#bar #brand svg {fill:var(--sea)}
+#bar #brand {letter-spacing:-.05em;color:#142838}
+#bar {box-shadow:0 2px 6px #163c4905}
+#bar button,body:not(.portal) .tabs button {border-radius:9px}
+#bar forge-trail a,#campus .routeLink.back {color:var(--sea)}
+#bar forge-trail a:hover,#campus .routeLink:is(.back,.hit,.lessonLink,.bankTask,.openLesson):hover {background:var(--foam);color:#064d46}
+#bar :focus-visible,#campus .routeLink:focus-visible,#read button:focus-visible {outline:3px solid #148477;outline-offset:3px}
+#campus progress,#bar progress {accent-color:#078577}
+#campus progress::-webkit-progress-bar,#bar progress::-webkit-progress-bar {background:#e5efee;border-radius:8px}
+#campus progress::-webkit-progress-value,#bar progress::-webkit-progress-value {background:#0b8d7e;border-radius:8px}
+
+/* Catalogue */
+#campus .resumeCard {border-radius:22px;background:radial-gradient(ellipse at 86% 20%,#cff1e9,transparent 58%),linear-gradient(112deg,#fff,#edf9f7)}
+#campus .resumeCard h1,#campus .heading h1 {letter-spacing:-.035em;font-weight:720;line-height:1.13}
+#campus .resumeCard small {color:var(--sea);font-weight:600}
+#campus .resumeCard p {color:#40566a;line-height:1.65}
+#campus .librarySearch {position:relative;display:flex;align-items:center;width:min(100%,340px);color:var(--muted)}
+#campus .librarySearch svg {position:absolute;left:15px;pointer-events:none}
+#campus .librarySearch input {width:100%;padding:13px 15px 13px 43px;border:1px solid #cbd9df;background:white;color:var(--ink)}
+#campus .librarySearch input:focus {outline:3px solid #bde8df;border-color:var(--sea)}
+#campus .courseGroups>section>h3 {font-size:17px;font-weight:550;letter-spacing:-.01em;color:#3b5366;text-transform:none}
+#campus .courseGroups>section>h3:after {background:var(--line)}
+#campus .courseGroups .trackGrid {grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px}
+#campus .courseGroups .trackCard {display:flex;flex-direction:column;align-items:stretch;background:white;padding:21px;transition:border-color .16s,box-shadow .16s}
+#campus .courseGroups .trackCard:hover {border-color:#5bb7ac;box-shadow:0 6px 20px #154e4710}
+#campus .courseGroups .trackCard h2 {font-size:18px;letter-spacing:-.02em;color:var(--ink);font-weight:620}
+#campus .courseGroups .trackCard p {font-size:15px;color:#465b6d;line-height:1.55}
+#campus .courseGroups .counts span {color:var(--muted);font-variant-numeric:tabular-nums}
+#campus .courseGroups .openArrow {margin-left:auto;color:#527282;flex:none}
+#campus .courseGroups .trackCard:hover .openArrow {color:var(--sea)}
+#campus .courseGroups>section:nth-child(2) .badge {background:#e7f2ff;color:#185789}
+#campus .courseGroups>section:nth-child(3) .badge {background:#fff1df;color:#8f4c10}
+#campus .courseGroups>section:nth-child(4) .badge {background:#eeebff;color:#544389}
+
+/* Reading and practice */
+#read {font-weight:400;line-height:1.72}
+#read .eyebrow {display:inline-flex;align-items:center;letter-spacing:.015em;text-transform:none;font-size:13px;font-weight:550;background:#edf9f6;padding:6px 11px;border-radius:7px}
+#read h1 {line-height:1.15;font-weight:720;margin:18px 0 22px}
+#read h2.lessonSection {letter-spacing:-.025em;line-height:1.3;font-weight:650}
+#read .goal {font-size:1.05em;line-height:1.65;font-weight:430;color:#152e43}
+#read :is(p,li,samp,summary,h3,dd) code {font-size:.91em;font-weight:550;padding:.09em .26em;border-radius:5px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+#read .taskUsage {background:#f5faf9;border-color:#d6e8e5;border-left-color:#148477}
+#read .taskUsage samp {font-size:14px;line-height:1.75;color:#17364a;overflow-wrap:anywhere}
+#read .clues .thinkAction {margin:0 8px 8px 0;border-radius:10px;font-weight:550}
+#read .labSteps a {font-weight:550;font-variant-numeric:tabular-nums}
+#read .labSteps a[aria-current] {font-weight:650}
+#read .labSteps .passed:not([aria-current]) {background:#d6f4e7;color:#055540}
+@media(min-width:1200px){#read {font-size:17px}}
+@media(max-width:640px){
+  #campus .librarySearch,#campus .librarySearch input {width:100%;max-width:none}
+  #campus .courseGroups .trackCard {padding:17px}
+  #read h1 {font-size:25px}
+}

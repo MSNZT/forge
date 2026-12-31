@@ -23,6 +23,7 @@ function openPage(kind) {
   document.body.classList.remove("full", "show", "reading");
   document.body.classList.add("portal");
   campus.className = "wrap " + kind;
+  ForgeTask.unmountLibrary();
   campus.replaceChildren();
   window.scrollTo(0, 0);
   $("#professions").classList.remove("current");
@@ -151,7 +152,9 @@ function catalog(key) {
       campus.append(banner);
     }
     if(!session) campus.append(studyPlan(savedRole || roleBy("backend")));
-    campus.append(E("forge-library"));
+    const library=E("section","","courseLibrary");
+    campus.append(library);
+    mountCatalogue(library);
     return;
   }
   campus.append(

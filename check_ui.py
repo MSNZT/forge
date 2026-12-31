@@ -78,10 +78,10 @@ window.addEventListener("load", async () => {
       history.go(delta);
       await finish; await idle();
     };
-    const search=$("forge-library input");
+    const search=$(".courseLibrary input");
     search.value="compareandswap";
-    search.oninput();
-    const jumpToTheory=$('forge-library .searchLesson[href*="/learn/37-"]');
+    search.dispatchEvent(new Event("input",{bubbles:true})); await Promise.resolve();
+    const jumpToTheory=$('.courseLibrary .searchLesson[href*="/learn/37-"]');
     expect(jumpToTheory?.querySelector("mark"),"Поиск по тексту Go");
     jumpToTheory.click();
     await idle();
