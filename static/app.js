@@ -111,6 +111,14 @@ function nav() {
   $("#progress").max = subset.length;
   $("#progress").value = total;
   const lessons=[];
+  const pane=$("#read");
+  const reading=!session && !q && pane.dataset.mode==="theory" && pane.dataset.lesson===moduleNow.id ? {
+    pane,
+    headings:Array.from(pane.querySelectorAll(
+      ":scope > h1, :scope > .lessonOpening > h3, :scope > h2, :scope > .caseStudy > h2, :scope > .lessonSectionBlock > h3"
+    )),
+    closeDrawer:()=>document.body.classList.remove("show")
+  } : undefined;
   const completed=t=>session ? !!session.passed[t.id] : done(t);
   for(const m of groupModules){
     const available=session ? subset.filter(t=>locate(t)===m) : m.items;
@@ -122,6 +130,7 @@ function nav() {
     const open=q ? !collapsedMatches.has(m.id) : expanded===m.id;
     lessons.push({
       id:m.id,title:m.title,section:m.section,open,current:m===moduleNow,match,
+      reading:m===moduleNow && open ? reading : undefined,
       count:available.length,passed:available.filter(completed).length,
       path:session ? undefined : match ? lessonText.path(m,career,q) :
         m===moduleNow ? routing.taskPath(item,"theory",career) : routing.lessonPath(m,career),
@@ -214,6 +223,7 @@ function read(mode = "task") {
   }
   addSessionBar(r);
   colorExamples(r, moduleNow);
+  nav();
   if (!session) setNextLabel();
   r.scrollTop = mode === "theory" ? lessonOffsets.get(moduleNow.id)?.top || 0 : 0;
 }
@@ -372,7 +382,6 @@ async function select(t, restore = false, mode = "task") {
   draftStore.setItem("forge-last", item.id);
 
   $("#position").textContent = taskPosition();
-  nav();
   read(mode);
   window.scrollTo(0, 0);
   result("");
@@ -380,7 +389,7 @@ async function select(t, restore = false, mode = "task") {
   if(restore) run=state.run;
   if(!reconnect) update();
   if (!$("#search").value)
-    $("nav .active")?.scrollIntoView({ block: "nearest" });
+    $("nav [aria-current=location], nav .active")?.scrollIntoView({ block: "nearest" });
   if (reconnect) {
     await action("start");
   }
@@ -655,7 +664,7 @@ $("#menu").onclick=()=>{
     draftStore.setItem("forge:outline",hidden?"hidden":"visible");
   }else document.body.classList.toggle("show");
   syncOutline();
-  if($("#menu").getAttribute("aria-expanded")==="true") $("nav .active")?.scrollIntoView({block:"nearest"});
+  if($("#menu").getAttribute("aria-expanded")==="true") $("nav [aria-current=location], nav .active")?.scrollIntoView({block:"nearest"});
 };
 wideOutline.addEventListener("change",()=>{
   document.body.classList.remove("show");

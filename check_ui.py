@@ -172,6 +172,16 @@ window.addEventListener("load", async () => {
     for (const m of lessons) {
       await learn(m);
       expect($("#read").dataset.mode === "theory" && moduleNow === m, m.id);
+      const indexLinks=$("#outline .unitTitle.current")?.nextElementSibling.querySelectorAll(".readingIndex button");
+      expect(indexLinks?.length && indexLinks[0].textContent==="Начало урока","Оглавление "+m.id);
+      if(indexLinks.length>1){
+        const originalItem=item;
+        indexLinks[1].click();
+        expect($("#read").contains(document.activeElement) && document.activeElement.textContent===indexLinks[1].textContent,
+          "Переход к разделу "+m.id);
+        indexLinks[0].click();
+        expect($("#read").scrollTop===0 && item===originalItem && $(".console")===consoleNode,"Возврат к началу "+m.id);
+      }
       if (m.opening) {
         const opening=$("#read .lessonOpening");
         expect(opening && !$("#read .readingOutline") && (opening.compareDocumentPosition($("#read .primer")) & Node.DOCUMENT_POSITION_FOLLOWING),"Введение до первого вопроса "+m.id);

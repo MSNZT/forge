@@ -1,3 +1,4 @@
+import {ReadingIndex,type Reading} from "./ReadingIndex"
 import {createRoot} from "react-dom/client"
 import {flushSync} from "react-dom"
 import {BookOpen,ChevronDown,Check} from "lucide-react"
@@ -5,7 +6,7 @@ import {BookOpen,ChevronDown,Check} from "lucide-react"
 type Entry={id:string;title:string;current:boolean;done:boolean;path?:string;select?:()=>void}
 type Lesson={
   id:string;section:string;title:string;open:boolean;current:boolean;match:boolean
-  count:number;passed:number;path?:string;entries:Entry[]
+  reading?:Reading;count:number;passed:number;path?:string;entries:Entry[]
 }
 type OutlineProps={lessons:Lesson[];toggle:(id:string)=>void}
 const href=(path:string)=>location.protocol==="file:"?"#"+path:path
@@ -28,7 +29,8 @@ function Outline({lessons,toggle}:OutlineProps){
       <ChevronDown size={15} aria-hidden/>
     </button>
     <div id={"unit-"+lesson.id} hidden={!lesson.open}>
-      {lesson.path && <a className="routeLink sub lessonReading" data-forge={lesson.path} href={href(lesson.path)}>
+      {lesson.reading && <ReadingIndex {...lesson.reading}/> }
+      {lesson.path && !lesson.reading && <a className="routeLink sub lessonReading" data-forge={lesson.path} href={href(lesson.path)}>
         <BookOpen size={15} aria-hidden/>{lesson.match?"К совпадению в теории":"Читать урок"}
       </a>}
       {lesson.entries.map(entry=><TaskLink key={entry.id} entry={entry}/>)}

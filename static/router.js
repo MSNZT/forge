@@ -117,7 +117,7 @@ const routing = (() => {
       career=role?.blocks.some(b=>b[2].includes(Number(locate(t).id)))?role:null;
       const tab=session?.blind && (session.assessment||!session.passed[t.id]) ? "task" : mode;
       if(t===item && !document.body.classList.contains("portal")){
-        document.body.classList.remove("show");nav();read(tab);
+        document.body.classList.remove("show");read(tab);
       } else {
         // Browser history and links from the catalogue must never discard files.
         const advance = direct && !session && tab==="task" && run && passedRun===run &&

@@ -154,3 +154,24 @@ body:not(.portal) main .console #codebar button.selected {background:#254353;col
     border:1px solid var(--line);border-radius:15px;box-shadow:none;z-index:auto;
   }
 }
+
+/* The article and its outline scroll independently of the lab. */
+#outline .readingIndex {margin:8px 0 12px 12px;border-left:1px solid #d5e4e6;padding-right:3px}
+#outline .readingIndex button {
+  margin:2px 0 2px -1px;padding:8px 10px 8px 13px;border-left:3px solid transparent;
+  font:400 13px/1.48 var(--ui);border-radius:0 8px 8px 0;white-space:normal;
+  overflow-wrap:anywhere;color:#40576a;background:transparent;
+}
+#outline .readingIndex button:hover {background:#f1f6f7;color:#084f49}
+#outline .readingIndex button[aria-current] {background:#e2f5ee;color:#075c50;border-left-color:#087768;font-weight:550}
+#read[data-mode=theory] > h2,#read .lessonOpening > h3 {
+  font:640 clamp(19px,1.42vw,24px)/1.32 var(--ui);letter-spacing:-.02em;color:#122b40;
+  margin:1.55em 0 .58em;text-wrap:pretty;
+}
+#read .lessonOpening > h3:first-child {margin-top:.7em}
+#read[data-mode=theory] > p,#read .lessonOpening > p {line-height:1.73;margin:0 0 1.05em}
+#read[data-mode=theory] :is(h1,h2,h3)[tabindex="-1"]:focus-visible {outline:2px solid #168578;outline-offset:4px;border-radius:4px}
+#read[data-mode=theory] .lessonSectionBlock {padding-block:14px;border-top:1px solid var(--line);margin:18px 0}
+#read[data-mode=theory] .lessonSectionBlock > h3 {margin:0 0 12px;color:var(--ink);font-weight:620;line-height:1.35}
+#read[data-mode=theory] .reference {display:inline-flex;max-width:100%;margin:3px 6px 3px 0;padding:8px 12px;color:#075e56;background:var(--foam);border-radius:9px;overflow-wrap:anywhere}
+#read[data-mode=theory] .reference:hover {background:#d0f0e9;text-decoration:underline}
