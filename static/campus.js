@@ -351,6 +351,7 @@ function lessonBody(root, m) {
       if(m.algorithmReason) root.append(section(m.algorithmReason[0],E("p",m.algorithmReason[1])));
     }
     dataExample(root,m.id,position);
+    if(m.id==="146" && position===8) root.append(gitIntegrationDemo());
     if(m.id==="58" && position===2) root.append(percentileDemo());
     if(m.id==="145" && position===3) root.append(checkoutAlertDemo());
     if(["85","86"].includes(m.id) && position===1) root.append(loadExperiment(m.id));
@@ -406,6 +407,7 @@ function lessonBody(root, m) {
       }
       if(m.id==="01" && chapter.title==="Перезапись и добавление строк") root.append(lessonExperiment(m));
       if(m.id==="09" && i===2) root.append(indexExperiment());
+      if(m.id==="09" && i===4) dataExample(root,m.id,5);
     }
     root.append(E("h3",x.name),...example);
   } else {

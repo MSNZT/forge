@@ -11,8 +11,8 @@ module(
 
 Проверяй ошибки каждого этапа подготовки. При включённом pipefail ошибка чтения не потеряется из-за успешной сортировки. Обрамляй переменные путей двойными кавычками и используй -- перед именами, которые могут начинаться с дефиса. Передавай значения в printf отдельными аргументами при постоянной строке формата. Очищай временные ресурсы через trap. После ошибки должны сохраниться и статус неуспеха, и прежняя рабочая версия.""",
     (
-        "set -e\npending=$(mktemp ./pending.XXXXXX)\ntrap 'rm -f -- \"$pending\"' EXIT\ncp -- next \"$pending\"\njq -e '(.port | type) == \"number\" and .port >= 1 and .port <= 65535 and (.port | floor) == .port' \"$pending\" >/dev/null\nmv -T -- \"$pending\" active.json",
-        "Это пример для более строгого правила, где port — целое от 1 до 65535. В задании достаточно положительного числа, а файл назначения называется live. Проверяй именно временную копию. С jq -e ложный результат даёт ненулевой код, set -e останавливает сценарий до замены, а trap убирает временный файл. Для параллельных публикаций всё равно нужна координация.",
+        "set -e\npending=$(mktemp ./pending.XXXXXX)\ntrap 'rm -f -- \"$pending\"' EXIT\ncp -- next \"$pending\"\njq -es 'length == 1 and (.[0] | (.port | type) == \"number\" and .port >= 1 and .port <= 65535 and (.port | floor) == .port)' \"$pending\" >/dev/null\nmv -T -- \"$pending\" active.json",
+        "Это пример для более строгого правила, где port — целое от 1 до 65535. В задании достаточно положительного числа, а файл назначения называется live. Проверяй именно временную копию. С jq -es вход собирается в массив документов, ложный результат даёт ненулевой код, set -e останавливает сценарий до замены, а trap убирает временный файл. Для параллельных публикаций всё равно нужна координация.",
     ),
     "Гарантирует ли rename сохранность после отключения питания?",
     "Атомарная видимость и устойчивость к сбою различаются. Для требований к записи на диск учитывай fsync файла и каталога.",
@@ -24,7 +24,7 @@ def script(slug, name, goal, note, hint, answer, check, seed=":"):
     task(
         slug,
         name,
-        goal + " Создай job.sh для запуска через bash job.sh из /lab.",
+        "В /lab создай job.sh для запуска через bash job.sh. " + goal,
         note,
         hint,
         write("job.sh", answer),
@@ -36,33 +36,37 @@ def script(slug, name, goal, note, hint, answer, check, seed=":"):
 script(
     "publish",
     "Неудачный выпуск",
-    "При валидном JSON с ненулевым положительным числовым port скопируй next в новый файл и атомарно замени live. Иначе верни ненулевой статус и сохрани live.",
+    "Файл next должен содержать ровно один JSON-объект с числовым полем port больше нуля. При успехе опубликуй точную копию next через атомарную замену пути live. При ошибке верни ненулевой код и сохрани live. Жёсткая ссылка previous должна по-прежнему открывать старый файл.\nПример\n{\"port\":80} → новый live\n{\"port\":\"80\"}, пустой ввод или два объекта подряд → ошибка",
     "Запись поверх файла изменит его и через жёсткую ссылку.",
     "jq -e и временная копия рядом.",
     """set -e
-jq -e '(.port|type)=="number" and .port>0' next >/dev/null
-cp next pending
-mv -T pending live""",
+tmp=$(mktemp ./pending.XXXXXX)
+trap 'rm -f -- "$tmp"' EXIT
+cp -- next "$tmp"
+jq -es 'length == 1 and (.[0] | type == "object" and (.port | type == "number") and .port > 0)' "$tmp" >/dev/null
+mv -T -- "$tmp" live""",
     """set -e
 echo old > live; rm -f previous; ln live previous
-echo '{"port":0}' >next
-if bash job.sh; then exit 1;fi
-grep -qx old live
+for invalid in '' '{' '{"port":0}' '{"port":"80"}' '{"port":80} {"port":90}' '[]'; do
+  echo "$invalid" > next
+  if bash job.sh; then exit 1; fi
+  grep -qx old live && grep -qx old previous || exit 1
+done
 echo '{"port":80}' >next; bash job.sh; cmp next live; grep -qx old previous""",
 )
 script(
     "umask",
     "Закрытый файл",
-    "Создай новый credentials с правами 600 и содержимым переменной TOKEN. Не выводи значение на экран.",
+    "Создай новый файл credentials с правами 600. Запиши значение переменной TOKEN без перевода строки. Сохрани пробелы и специальные символы. Ничего не выводи в stdout и stderr.\nПример\nTOKEN содержит a b → в credentials ровно три байта, права rw-------",
     "umask действует при создании.",
     "Используй umask 077 и printf.",
     'umask 077\nprintf "%s" "$TOKEN" > credentials',
-    """rm -f credentials; TOKEN="a b" bash job.sh > screen 2>&1 && test ! -s screen && test "$(cat credentials)" = "a b" && test "$(stat -c %a credentials)" = 600""",
+    """rm -f credentials; TOKEN="a b" bash job.sh > screen 2>&1 && test ! -s screen && printf '%s' 'a b' | cmp - credentials && test "$(stat -c %a credentials)" = 600""",
 )
 script(
     "pipe",
     "Ложный успех",
-    "Отсортируй строки из имени файла в первом аргументе через cat и sort. При отсутствии файла заверши с ошибкой.",
+    "Прочитай файл из первого аргумента через cat и передай строки в sort. Выведи отсортированные строки в stdout. Имя может содержать пробелы. При ошибке чтения верни ненулевой код.\nПример\nbash job.sh \"sample data\" для строк b и a → строки a и b\nbash job.sh missing → ошибка",
     "Проверка охватывает как результат, так и статус конвейера.",
     "set -o pipefail",
     'set -o pipefail\ncat -- "$1" | sort',
@@ -71,26 +75,26 @@ script(
 script(
     "lock",
     "Один импорт",
-    "Добавляй строку run в events только при свободной блокировке guard. Если блокировка занята, немедленно выйди с кодом 9.",
+    "При свободной блокировке файла guard добавь ровно одну строку run в конец events и верни 0. Если другой процесс удерживает блокировку, немедленно верни код 9, не меняя events.\nПример\nДва последовательных успешных запуска → две строки run\nЗапуск во время блокировки → код 9, строки не добавились",
     "Блокировка удерживается открытым дескриптором.",
     "flock -n -E 9 guard команда",
     """flock -n -E 9 guard sh -c 'echo run >> events' """,
-    """rm -f events; rc=0; flock guard bash job.sh || rc=$?; test $rc = 9 && test ! -s events && bash job.sh && grep -qx run events""",
+    """rm -f events; rc=0; flock guard bash job.sh || rc=$?; test $rc = 9 && test ! -s events && bash job.sh && bash job.sh && printf 'run\\nrun\\n' | cmp - events""",
 )
 script(
     "names",
     "Необычные имена",
-    "Скопируй все обычные файлы *.log из in в out без подкаталогов. Сохрани имена, в том числе скрытые.",
+    "Скопируй в существующий out обычные файлы верхнего уровня in с окончанием .log. Сохрани исходные имена и содержимое, включая скрытые имена и имена с пробелами. Не заходи в подкаталоги.\nПример\nin/a b.log и in/.x.log → out/a b.log и out/.x.log\nin/tmp и in/sub/c.log не копируются",
     "Разделение по пробелам ломает имена.",
     "find с -exec и cp -t.",
     """find in -maxdepth 1 -type f -name '*.log' -exec cp -t out -- {} +""",
-    """rm -rf out; mkdir out; bash job.sh && cmp "in/a b.log" "out/a b.log" && cmp in/.x.log out/.x.log && test ! -e out/c.log && test ! -e out/tmp""",
+    """rm -rf out; mkdir out; echo hidden > in/.x.log; echo sample > "in/a b.log"; bash job.sh && cmp "in/a b.log" "out/a b.log" && cmp in/.x.log out/.x.log && test ! -e out/c.log && test ! -e out/sub && test ! -e out/tmp""",
     'mkdir -p in/sub out; touch "in/a b.log" in/.x.log in/sub/c.log in/tmp',
 )
 script(
     "trap",
     "Уборка после сбоя",
-    "Создай work.tmp, вызови bash worker.sh, сохрани его код выхода и удали work.tmp при завершении.",
+    "Перед вызовом bash worker.sh создай work.tmp. После завершения worker.sh удали временный файл и верни тот же код выхода, включая ненулевой. Проверка подставляет worker.sh сама.\nПример\nРабочий процесс вернул 7 → job.sh вернул 7, work.tmp удалён\nПри коде 0 файл тоже удалён",
     "Сигнал SIGKILL обработать невозможно.",
     "trap на EXIT.",
     """trap 'rm -f work.tmp' EXIT
@@ -102,16 +106,16 @@ for n in 0 7;do rc=0; RC=$n bash job.sh || rc=$?; test $rc = "$n" && test ! -e w
 script(
     "hash",
     "Целостность артефакта",
-    "Проверь manifest формата sha256sum. Только при успехе скопируй build в release, иначе выйди с ошибкой.",
+    "Сверь build с готовым manifest в формате sha256sum. Только после успешной проверки скопируй build в release. При ошибке верни ненулевой код, не создавай и не перезаписывай release.\nПример\nПосле составления manifest файл build изменился → выпуск отклонён\nИсходный build восстановлен → release совпадает с build",
     "Сам manifest должен поступать из доверенного источника.",
     "sha256sum -c manifest.",
     "sha256sum -c manifest && cp build release",
-    """rm -f release; echo v3 >build; sha256sum build >manifest; echo failed >build; ! bash job.sh && test ! -e release && echo v3 >build && bash job.sh && cmp build release""",
+    """rm -f release; echo v3 >build; sha256sum build >manifest; echo failed >build; ! bash job.sh && test ! -e release && echo old > release && ! bash job.sh && grep -qx old release && echo v3 >build && bash job.sh && cmp build release""",
 )
 script(
     "env",
     "Обязательный параметр",
-    "Если переменная REGION отсутствует или пустая, верни ненулевой статус. Иначе напечатай значение одной строкой, сохраняя пробелы.",
+    "Проверь переменную окружения REGION. Если она отсутствует или пуста, заверши сценарий с ошибкой. Иначе выведи её значение одной строкой без пояснений, сохраняя все пробелы.\nПример\nREGION=\"west  zone\" → west  zone\nREGION=\"\" → ненулевой код",
     "Дефолт для региона может направить данные в неверную среду.",
     "Проверь длину строки через test -n.",
     'test -n "$REGION" || exit 1\nprintf "%s\\n" "$REGION"',

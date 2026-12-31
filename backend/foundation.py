@@ -25,18 +25,18 @@ git switch -q main
 echo 'workers=4 log=off' > app.conf && git commit -qam capacity
 git tag before""")
 conflict = "git merge --no-edit feature || test -f .git/MERGE_HEAD"
-task("base","Общий предок","Запиши полный хеш общего предка main и feature в файл base.id.",
+task("base","Общий предок","Не переключаясь с main, найди ближайшего общего предка main и feature. Запиши в base.id только полный идентификатор этого коммита одной строкой. Историю и app.conf оставь без изменений.\nПример\nОбщая история A, затем независимые B и C → в base.id полный хеш A",
      "Здесь две ветки расходятся после одного коммита.","Посмотри git merge-base.",
-     "git merge-base main feature > base.id",'test "$(cat base.id)" = "$(git merge-base before feature)"')
-task("review","Изменения коллеги","Запиши в incoming только содержимое app.conf из feature. Останься в main и не меняй рабочий файл.",
+     "git merge-base main feature > base.id",'test "$(git branch --show-current)" = main && test "$(git rev-parse HEAD)" = "$(git rev-parse before)" && git diff --quiet HEAD -- app.conf && git diff --cached --quiet && test "$(cat base.id)" = "$(git merge-base before feature)"')
+task("review","Изменения коллеги","Сохрани точную копию app.conf из вершины feature в новый файл incoming. Останься на main. Не меняй её app.conf и индекс, не начинай слияние.\nПример\nincoming → workers=1 log=on\napp.conf → workers=4 log=off",
      "Git умеет читать файл в другой ревизии без переключения веток.","Укажи ветку и путь через двоеточие.",
      "git show feature:app.conf > incoming",
-     'test "$(git branch --show-current)" = main && git diff --quiet before -- app.conf && git show feature:app.conf | cmp - incoming')
-task("abort","Отмена незавершённого слияния","В репозитории конфликт. Отмени слияние и верни чистую main без нового коммита.",
+     'test "$(git branch --show-current)" = main && test "$(git rev-parse HEAD)" = "$(git rev-parse before)" && git diff --cached --quiet && git diff --quiet before -- app.conf && git show feature:app.conf | cmp - incoming')
+task("abort","Отмена незавершённого слияния","Слияние feature в main остановлено из-за конфликта. Отмени начатое слияние целиком. Верни main к коммиту с меткой before, без новых коммитов и локальных изменений.\nПример\napp.conf → workers=4 log=off\ngit status → чистая main, слияние не выполняется",
      "Не удаляй каталог .git, в нём хранится история.","У merge есть параметр --abort.",
      "git merge --abort",
      'test "$(git branch --show-current)" = main && test ! -f .git/MERGE_HEAD && test "$(git rev-parse HEAD)" = "$(git rev-parse before)" && test -z "$(git status --porcelain)"',conflict)
-task("merge","Сохранить обе правки","Заверши начатое слияние feature в main. В app.conf должна остаться одна строка workers=4 log=on. Создай коммит слияния и оставь чистое дерево.",
+task("merge","Сохранить обе правки","Заверши уже начатое слияние feature в main. В app.conf объедини число обработчиков из main и включённый журнал из feature в одну строку. Создай коммит слияния и оставь дерево чистым.\nПример\napp.conf → workers=4 log=on\nРодители коммита по порядку → before, feature",
      "У коммита слияния здесь два родителя.","Исправь файл, добавь в индекс, затем создай коммит.",
      "echo 'workers=4 log=on' > app.conf\ngit add app.conf\ngit commit -m combine",
      """test "$(git branch --show-current)" = main && test -z "$(git status --porcelain)" &&

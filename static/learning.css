@@ -48,10 +48,10 @@
   .modelMap ol {grid-template-columns:repeat(2,minmax(0,1fr))}
   #campus .studyPlan li button {padding:12px;gap:4px}
 }
-#read .gitDemo button {background:white;color:#314764;padding:9px 13px;font-size:14px;line-height:1.4;border:1px solid #d5deeb;border-radius:10px;white-space:normal}
-#read .gitDemo button:hover {background:#e2edfa}
-#read .gitDemo button[aria-pressed=true] {background:#22595a;color:#fff}
-#read .gitDemo button:disabled {background:#eceef6;color:#555972;border-color:#d4d7e5}
+#read :is(.gitDemo,.integrationGraph) button {background:white;color:#314764;padding:9px 13px;font-size:14px;line-height:1.4;border:1px solid #d5deeb;border-radius:10px;white-space:normal}
+#read :is(.gitDemo,.integrationGraph) button:hover {background:#e2edfa}
+#read :is(.gitDemo,.integrationGraph) button[aria-pressed=true] {background:#22595a;color:#fff}
+#read :is(.gitDemo,.integrationGraph) button:disabled {background:#eceef6;color:#555972;border-color:#d4d7e5}
 .gitLane {display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:13px/1.35 ui-monospace,monospace;margin:8px 0}
 .gitLane strong {min-width:66px}
 .gitLane span {padding:7px;background:#dfe9f8;color:#28476a;border-radius:6px}

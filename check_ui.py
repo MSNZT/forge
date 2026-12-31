@@ -372,7 +372,7 @@ window.addEventListener("load", async () => {
           expect([...rows].map(r=>r.cells[3].textContent+"/"+r.cells[4].textContent).join(",")===ranks,"Равенства рейтинга "+i);
         }
       }
-      const expectedTables = {104:1,61:1,100:1,57:1,67:1,71:1,68:1,74:1,141:2,142:1,144:1,53:1,54:2,55:1,66:2,85:1,86:1,95:1,96:2,117:1,101:2,93:1,32:1,56:1,"03":1,"04":1,"08":1,115:1,116:1,122:1,123:1,124:1,128:1,129:1,38:1,73:1,39:1,40:1,41:1,70:1,60:1,83:1,84:1,35:1,36:1,37:1,69:1,78:2,79:1,34:1,21:5,22:2,52:2,94:2,98:3,99:2,134:2,135:2,136:2,137:2,138:2,139:2,140:3,11:4,89:5,90:3,91:4,92:3,102:4,103:5,105:4,106:2,107:5,108:3,109:4,110:6,111:3};
+      const expectedTables = {"09":1,80:1,146:1,112:1,113:1,114:1,31:1,62:1,104:1,61:1,100:1,57:1,67:1,71:1,68:1,74:1,141:2,142:1,144:1,53:1,54:2,55:1,66:2,85:1,86:1,95:1,96:2,117:1,101:2,93:1,32:1,56:1,"03":1,"04":1,"08":1,115:1,116:1,122:1,123:1,124:1,128:1,129:1,38:1,73:1,39:1,40:1,41:1,70:1,60:1,83:1,84:1,35:1,36:1,37:1,69:1,78:2,79:1,34:1,21:5,22:2,52:2,94:2,98:3,99:2,134:2,135:2,136:2,137:2,138:2,139:2,140:3,11:4,89:5,90:3,91:4,92:3,102:4,103:5,105:4,106:2,107:5,108:3,109:4,110:6,111:3};
       if (expectedTables[m.id]) {
         const tables=document.querySelectorAll("#read .dataExample table");
         expect(tables.length===expectedTables[m.id],"Таблицы урока "+m.id);
@@ -396,6 +396,13 @@ window.addEventListener("load", async () => {
         }
       }
       if (m.id === "146") {
+        const graph=$("#read .integrationGraph");
+        const actions=graph.querySelectorAll("button");
+        actions[1].click();
+        expect(graph.querySelectorAll("svg line").length===2 && graph.querySelector("svg").textContent.includes("B′"),"Перенос поверх коммита коллеги");
+        actions[2].click();
+        expect(graph.querySelectorAll("svg line").length===4 && graph.querySelector("svg").textContent.includes("M"),"Два родителя слияния");
+        actions[0].click();
         const steps=document.querySelectorAll("#read .gitDemo button");
         const file=()=>$("#read .gitLane:last-child span").textContent;
         steps[2].click();

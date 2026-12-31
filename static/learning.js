@@ -523,3 +523,55 @@ function saleRace() {
   paint();
   return panel;
 }
+// Independent outcomes from the same diverged main, before publication.
+function gitIntegrationDemo(){
+  const panel=E("section","","rentalDemo integrationGraph"), controls=E("div","","demoControls");
+  const ns="http://www.w3.org/2000/svg";
+  function shape(parent,tag,attrs,content){
+    const node=document.createElementNS(ns,tag);
+    for(const [key,val] of Object.entries(attrs))node.setAttribute(key,val);
+    if(content!==undefined)node.textContent=content;
+    parent.append(node);
+    return node;
+  }
+  panel.append(E("h3","Как изменится история main"),E("p","A — общий предок. Ты добавил валюту в B, коллега изменил тариф в C. Каждый вариант начинается с одного расхождения. Линия соединяет коммит с родителем слева."),controls);
+  const svg=shape(panel,"svg",{viewBox:"0 0 450 182",role:"img",width:"100%"});
+  const result=E("output");
+  result.setAttribute("aria-live","polite");
+  panel.append(result);
+  const scenarios=[
+    ["До объединения","main указывает на B. В origin/main уже есть C. Обычный push отклонят, потому что B не содержит C в своей истории."],
+    ["rebase","Локальная main теперь на B′. Правка валюты применена заново поверх C. В истории main больше нет исходного B. Такой вариант подходит для неопубликованной работы."],
+    ["merge","Локальная main теперь на M. Его первый родитель B, второй C. Оба исходных коммита остаются в истории вместе с их идентификаторами."]
+  ];
+  const buttons=scenarios.map(([title],i)=>B(title,()=>render(i)));
+  controls.append(...buttons);
+  function render(i){
+    buttons.forEach((b,j)=>b.setAttribute("aria-pressed",String(i===j)));
+    svg.replaceChildren();
+    svg.setAttribute("aria-label",scenarios[i][1]);
+    const points={A:[48,95],C:[206,132]};
+    if(i!==1)points.B=[206,48];
+    if(i===1)points["B′"]=[373,132];
+    if(i===2)points.M=[373,48];
+    const edge=(a,b)=>{
+      const [x1,y1]=points[a],[x2,y2]=points[b];
+      shape(svg,"line",{x1,y1,x2,y2,stroke:"#918bb3","stroke-width":3});
+    };
+    edge("A","C");
+    if(i!==1)edge("A","B");
+    if(i===1)edge("C","B′");
+    if(i===2){edge("B","M");edge("C","M");}
+    const head=["B","B′","M"][i];
+    for(const [name,[x,y]] of Object.entries(points)){
+      const active=head===name;
+      shape(svg,"circle",{cx:x,cy:y,r:19,fill:active?"#5842c6":"#edeaff",stroke:"#7665c9"});
+      const style={x,"text-anchor":"middle","font-size":15,"font-weight":650};
+      shape(svg,"text",{...style,y:y+5,fill:active?"white":"#28204f"},name);
+      if(active||name==="C")shape(svg,"text",{...style,y:name==="C"?y+40:y-28,fill:"currentColor"},active?"main":"origin/main");
+    }
+    result.textContent=scenarios[i][1]+" Ссылка origin/main до отправки остаётся на C.";
+  }
+  render(0);
+  return panel;
+}
