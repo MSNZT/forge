@@ -55,6 +55,23 @@ window.addEventListener("load", async () => {
     catalog();
     expect(!document.querySelector("#myCourse"), "Лишняя вкладка");
     expect(document.querySelectorAll(".trackCard").length === tracks.length, "Каталог");
+    expect(!tracks.some(t=>t.key==="python") && !state.modules.some(m=>[19,20,23,24,25,26,27,28,29,30,33].includes(+m.id)), "Состав каталога");
+    for(const expression of [
+      "total = total + 150", "80 × 3 = 240", "price * count + fee", "total := 850",
+      "total >= 1000", "n - 1", "x!=0 && x<=42", "make([]int, 0, len(src))",
+      "items[i+1]", "git diff --cached -- version", "go test -count=1 -v ./...",
+      "SELECT id, amount FROM orders WHERE amount >= 100", "echo hello > greeting.txt",
+      "cat 'a b.log' | grep -c error", "echo $?", "docker compose up -d",
+      "3.5 * (2 + 4)", "fee", "1000", "стоимость = 80 × 3"
+    ]){
+      const line=document.createElement("p");
+      const original="Пример. "+expression+". Следующий шаг.";
+      line.textContent=original;
+      formatLessonText(line);
+      formatLessonText(line);
+      expect(line.textContent===original && line.querySelectorAll("code").length===1 &&
+        line.querySelector("code").textContent===expression, "Подсветка выражения "+expression);
+    }
     const idle = () => new Promise(resolve=>setTimeout(resolve,30));
     const jump = async delta => {
       const finish = new Promise(resolve=>window.addEventListener("popstate",resolve,{once:true}));
@@ -564,9 +581,12 @@ window.addEventListener("load", async () => {
           "Код для самопроверки "+m.id);
       }
       if (m.id === "77") {
+        const expressions=[...document.querySelectorAll("#read .lessonOpening p code")].map(n=>n.textContent);
+        for(const value of ["total := 850","total = total + 150","total >= 1000"])
+          expect(expressions.includes(value),"Целое выражение во введении "+value);
         for (const selector of ["p code","pre .tok-operator"]) {
           const tokens=document.querySelectorAll("#read .lessonOpening "+selector);
-          expect([...tokens].some(n=>n.textContent===">="),"Составной оператор "+selector);
+          expect([...tokens].some(n=>n.textContent.includes(">=")),"Составной оператор "+selector);
         }
       }
       if (m.id === "76") {

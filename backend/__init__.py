@@ -7,13 +7,9 @@ from .spec import modules, tasks
 __all__ = ["modules", "tasks"]
 for section in (
     "ops",
-    "python_core",
     "database",
-    "web",
-    "distributed",
     "delivery",
     "proxy",
-    "project",
     "shift",
     "platform",
     "observe",

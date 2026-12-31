@@ -300,7 +300,7 @@ function recap(page, m, a, g) {
   own.oninput = () => draftStore.setItem("recall:" + m.id, own.value);
   page.append(own, E("small", "Заметка остаётся в этом браузере"));
   const compare=B("Сравнить с разбором",()=>{
-    compare.replaceWith(E("h3","Разбор"),E("p",x.answer));
+    compare.replaceWith(E("h3","Разбор"),formatLessonText(E("p",x.answer)));
   },"thinkAction");
   const sync=()=>{compare.disabled=!own.value.trim();};
   own.addEventListener("input",sync);
@@ -377,7 +377,7 @@ function lessonBody(root, m) {
   if(m.id==="94") root.append(snapshotDemo());
   const parts = m.theory.split("\n\n");
   const example = [E("pre",x.code), E("p",x.why)];
-  if (Number(m.id) <= 16 || ["18","33","61","63","67","72","74","115","117","118","119","120","98","99","100","101","104"].includes(m.id)) example[0].dataset.commands = "true";
+  if (Number(m.id) <= 16 || ["18","31","61","63","67","72","74","115","117","118","119","120","98","99","100","101","104"].includes(m.id)) example[0].dataset.commands = "true";
   if (m.algorithmSections) {
     m.algorithmSections.forEach(([heading,body],index)=>{
       root.append(E("h2",heading),E("p",body));
@@ -417,8 +417,7 @@ function lessonBody(root, m) {
       root.append(E("p",parts[i]));
       if(terms[i])root.append(terms[i]);
       const exampleAt = m.exampleAfter || {
-        91:2, 92:3, 21:5, 22:5, 52:4, 102:4, 103:3, 10:2, 12:2, 13:2, 14:2, 15:2, 16:2, 18:3, 19:3, 23:2, 24:2, 25:3, 26:2, 27:2, 28:4,
-        29:2, 33:7, 35:8, 36:8, 37:3, 83:8, 84:3, 69:7, 38:12, 73:5, 39:4, 40:5, 41:6, 70:5, 60:5, 55:2, 56:2,
+        91:2, 92:3, 21:5, 22:5, 52:4, 102:4, 103:3, 10:2, 12:2, 13:2, 14:2, 15:2, 16:2, 18:3, 35:8, 36:8, 37:3, 83:8, 84:3, 69:7, 38:12, 73:5, 39:4, 40:5, 41:6, 70:5, 60:5, 55:2, 56:2,
         57:2, 58:3, 59:2, 63:3, 65:4, 66:2, 67:2, 68:2, 71:3, 72:2, 74:2, 77:3, 78:7, 79:5, 88:6, 34:4, 81:2, 82:2,
         85:4, 86:2, 87:2, 93:3, 95:3, 96:3, 97:2, 98:8, 99:2, 104:5
       }[m.id] || 1;
@@ -445,20 +444,20 @@ function lessonBody(root, m) {
     const c=m.reasonCheck;
     root.append(section("Проверка рассуждения",E("p",c.question),
       E("small","Назови правило, пройди пример по шагам и укажи, когда правило перестаёт работать."),
-      B("Сверить объяснение",ev=>ev.currentTarget.replaceWith(E("p",c.answer)),"thinkAction")));
+      B("Сверить объяснение",ev=>ev.currentTarget.replaceWith(formatLessonText(E("p",c.answer))),"thinkAction")));
   }
   if(m.caseStudy) {
     const c=m.caseStudy;
     const story=E("section","","caseStudy");
     story.append(E("small","СИТУАЦИЯ ИЗ ПРАКТИКИ"),E("h2",c.title),
       E("p",c.prompt),B("Сверить рассуждение",ev=>{
-        ev.currentTarget.replaceWith(E("p",c.explanation,"explanation"));
+        ev.currentTarget.replaceWith(formatLessonText(E("p",c.explanation,"explanation")));
       },"thinkAction"));
     root.append(story);
   }
   const coach = state.school.coaching[m.id];
   if(coach && x.question!==coach.question)root.append(section(x.question,
-    B("Сверить ответ",ev=>ev.currentTarget.replaceWith(E("p",x.answer)),"thinkAction")));
+    B("Сверить ответ",ev=>ev.currentTarget.replaceWith(formatLessonText(E("p",x.answer))),"thinkAction")));
   if(coach) root.append(section(coach.title, E("p",coach.intro), E("pre",coach.code), E("p",coach.why)));
   if(deps.length) root.append(section("Связанные темы",...deps.map(pre =>
     B(trackFor(pre).name+" / "+pre.title+" →",()=>learn(pre),"topicLink"))));
@@ -522,7 +521,6 @@ const introductions = {
   events:["Асинхронный обмен","Брокер сообщений позволяет отправителю передать работу получателю, который обработает её позднее. Успешная публикация ещё не подтверждает выполнение операции. При изучении Kafka и RabbitMQ следи за моментом подтверждения, порядком доставки и последствиями повтора."],
   ops:["Эксплуатация и выпуск","DevOps объединяет разработку и эксплуатацию вокруг общего процесса выпуска. Команда делает сборки воспроизводимыми, проверяет изменения до публикации и наблюдает за работой сервиса после неё. Для диагностики понадобятся Linux, HTTP и контейнеры."],
   git:["История изменений и совместная работа","Git сохраняет версии проекта и отношения между ними. Сначала научись видеть разницу между сохранённым файлом и подготовленным коммитом. Затем разбери независимую работу в ветках, объединение изменений и обмен с удалённым репозиторием."],
-  python:["Python и FastAPI","FastAPI связывает HTTP-маршруты с функциями Python и использует описания типов для проверки входных данных. До первого обработчика изучи функции, коллекции и исключения. Для основного маршрута Go этот раздел необязателен."]
 };
 function trackGuide(track,inline=false) {
   const [title,why]=introductions[track.key] || [track.title,track.description];

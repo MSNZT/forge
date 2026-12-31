@@ -1,7 +1,6 @@
 from school import tracks
 from track.guide import notes, answers
 from backend.spec import SCHEMA
-from backend.project import schema
 from track import TRAFFIC
 
 urls = [
@@ -57,21 +56,21 @@ requirements = [
     "7 10",
     "7 4",
     "13 14",
-    "",
-    "19",
+    "",  # retired 19
+    "",  # retired 20
     "11",
     "21",
-    "19 22",
-    "19 10",
-    "24",
-    "19",
-    "19",
-    "19",
-    "23",
-    "24",
-    "26 09",
+    "",  # retired 23
+    "",  # retired 24
+    "",  # retired 25
+    "",  # retired 26
+    "",  # retired 27
+    "",  # retired 28
+    "",  # retired 29
+    "",  # retired 30
+    "08 09",
     "10",
-    "23 25 28 29",
+    "",  # retired 33
     "",
     "34",
     "35",
@@ -273,9 +272,6 @@ def apply(modules, tasks):
                         73: [30, 1],
                         74: [28, 3, 21],
                         22: [2, 20],
-                        23: [19, 27],
-                        29: [24],
-                        30: [11],
                     }.get(i, []),
                 )
             ]
@@ -297,9 +293,6 @@ def apply(modules, tasks):
                 m["schema"] = SCHEMA + (
                     {
                         52: "\n" + TRAFFIC,
-                        33: "\n" + schema,
-                        23: "\n-- Проверка сбрасывает stock и оставляет заказы 1 и 2 с current_date.",
-                        29: "\n-- Перед проверкой набор данных восстанавливается.",
                     }.get(i, "")
                 )
     modules[:] = [by[i] for _, ids, _ in routes for i in ids]

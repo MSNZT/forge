@@ -336,9 +336,9 @@ function update() {
     : "Debian 12 · Bash · /lab. Команды будут выполняться в отдельном контейнере.";
   if (item.backend) {
     const stack = {
-      pg: "Python + PostgreSQL",
-      redis: "Python + Redis",
-      both: "Python + PostgreSQL + Redis",
+      pg: "PostgreSQL",
+      redis: "Redis",
+      both: "PostgreSQL + Redis",
     };
     $("#desc").textContent =
       ({
@@ -354,7 +354,7 @@ function update() {
         101:"HTTP · curl, PostgreSQL и Redis",
         102:"PostgreSQL · /lab/answer.sql",
         103:"PostgreSQL · /lab/answer.sql"
-      }[moduleNow.id] || (moduleNow.pgLab && "PostgreSQL 15 · /lab/"+item.file) || (item.file==="migration.sql" && "PostgreSQL · /lab/migration.sql") || stack[moduleNow.env] || "Python · FastAPI · pytest") +
+      }[moduleNow.id] || (moduleNow.pgLab && "PostgreSQL 15 · /lab/"+item.file) || (item.file==="migration.sql" && "PostgreSQL · /lab/migration.sql") || stack[moduleNow.env] || "Debian · Bash · /lab") +
       " · Первый запуск собирает образ и может занять несколько минут.";
   }
   if (item.go)
@@ -374,7 +374,7 @@ function update() {
     $("#desc").textContent = "Пример сеанса Bash. Запусти лабораторию, чтобы ввести свою команду.";
   if (busy && item.backend && !item.go && !run)
     $("#desc").textContent =
-      "Готовим контейнер. При первой сборке загружаются Python, PostgreSQL, Redis и Nginx. Это может занять несколько минут.";
+      "Готовим контейнер. При первой сборке загружаются PostgreSQL, Redis и Nginx. Это может занять несколько минут.";
   if (item.go && busy && !run)
     $("#desc").textContent =
       "Собираем среду Go. При первом запуске загрузка SDK и модулей может занять несколько минут.";

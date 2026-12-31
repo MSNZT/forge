@@ -66,7 +66,7 @@ customElements.define("forge-library",class extends HTMLElement {
       ["Основы разработки",["go","systems","linux","git","algo"]],
       ["Данные",["data","model","analytics"]],
       ["Сервисы и инфраструктура",["web","containers","ops","reliability"]],
-      ["Архитектура и другие технологии",["design","events","python"]]
+      ["Архитектура и очереди",["design","events"]]
     ];
     const planned=new Set(categories.flatMap(([,keys])=>keys));
     const remaining=tracks.filter(t=>!planned.has(t.key)).map(t=>t.key);
@@ -83,7 +83,7 @@ customElements.define("forge-library",class extends HTMLElement {
       const card = routing.link("", "/tracks/"+t.key, "trackCard");
       const badge = E("b", {
         go:"Go",systems:"CPU",linux:">_",data:"SQL",containers:"◫",algo:"[ ]",web:"//",
-        design:"↳",model:"ER",analytics:"%",reliability:"↻",events:"⇄",ops:"↗",git:"±",python:"Py"
+        design:"↳",model:"ER",analytics:"%",reliability:"↻",events:"⇄",ops:"↗",git:"±"
       }[t.key], "badge " + t.key);
       const title = E("div","","cardTitle");
       title.append(badge,E("h2", t.name),E("i","→"));

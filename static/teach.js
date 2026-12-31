@@ -44,6 +44,7 @@ function prediction(x) {
     choice.onclick=()=>{
       options.forEach((b,j)=>{b.disabled=true; b.classList.toggle("correct",j===x.correct);});
       feedback.textContent=(i===x.correct?"Верно. ":"Правильный ответ — "+x.options[x.correct]+". ")+x.why;
+      formatLessonText(feedback);
     };
     return choice;
   });
@@ -97,9 +98,9 @@ function codeWindow(pre, payload, commands) {
 // Tokenize text nodes only. Never interpret lesson contents as HTML.
 function colorExamples(root, m) {
   const commands = /^(?:cmp|flock|rmdir|trap|read|exit|nginx|pwd|cd|ls|stat|ln|umask|exec|gzip|truncate|sha256sum|du|df|timeout|mktemp|tr|cut|cat|echo|printf|mkdir|touch|cp|mv|rm|diff|git|curl|docker|kubectl|go|psql|pg_dump|pg_restore|createdb|sqlite3|redis-cli|chmod|chown|ps|tar|find|grep|awk|sed|sort|uniq|sleep|kill|wait|nano|whoami|head|tail|readlink|set|export|bash|sh|id|wc|jq|true|false|test|ss|ip|env|python3?|pip|make|k6)$/;
-  const operator = /\d+>&\d+|\d+>>?(?![=>])|>>=|<<=|&\^=|\.\.\.|>=|<=|!=|==|:=|\+=|-=|\*=|\/=|%=|\+\+|--|<-|=>|>>|<<|&&|\|\||&\^|[>|<=!;+*%&]/;
+  const operator = /\d+>&\d+|\d+>>?(?![=>])|>>=|<<=|&\^=|\.\.\.|>=|<=|!=|==|:=|\+=|-=|\*=|\/=|%=|\+\+|--|<-|=>|>>|<<|&&|\|\||&\^|[>|<=!;+*%&\/×÷−≤≥≠-]/;
   const tokens = new RegExp([
-    /\.\/(?:release|inspect|incident|run)\b|"[^"\n]*"|'[^'\n]*'|https?:\/\/[^\s;]+|\/\/.*|\$[?!\w]+|--?\w[\w-]*/.source,
+    /\.\/(?:release|inspect|incident|run)\b|"[^"\n]*"|'[^'\n]*'|https?:\/\/[^\s;]+|\/\/.*|\$[?!\w]+|(?<!\w)--?[A-Za-z][\w-]*|\b\d+(?:\.\d+)?\b/.source,
     operator.source, /[\w.]+|\s+|./.source
   ].join("|"), "gu");
   function paint(node,line) {
@@ -108,7 +109,7 @@ function colorExamples(root, m) {
         /^['"]/.test(word) ? "literal" : /^--?\w/.test(word) ? "flag" :
         (word.startsWith("$") || (!/^[a-zA-Z_.]/.test(word) && operator.test(word) && !word.startsWith("//"))) ? "operator" :
         /^(rate|increase|histogram_quantile|thresholds|readinessProbe|httpGet|periodSeconds|failureThreshold|export|default|function|const|workdir|entrypoint|copy|cmd|run|env|services|image|command|environment|spec|selector|ports|targetPort|replicas|strategy|rollingUpdate|maxSurge|maxUnavailable|location|proxy_set_header|client_max_body_size|default_type|root|always|proxy_pass|proxy_next_upstream|proxy_next_upstream_tries|add_header|func|bool|switch|fallthrough|const|append|len|cap|copy|rpc|message|service|returns|return|package|import|var|int|string|if|else|for|range|defer|case|continue|break|chan|interface|map|nil|type|struct|select|from|where|left|right|inner|outer|join|on|and|or|in|is|asc|desc|coalesce|values|order|by|group|as|limit|with|distinct|explain|analyze|buffers|format|index|include|begin|commit|rollback|savepoint|vacuum|release|returning|update|delete|create|table|primary|key|references|update|insert|into|null|not|check|unique|having|count|avg|sum|filter|def|class|async|await|assert|except|try|finally|raise|yield|None|True|False|lambda)$/i.test(word) ? "keyword" :
-        /^\d+$/.test(word) ? "number" : word.startsWith("//") ? "comment" : "";
+        /^\d+(?:\.\d+)?$/.test(word) ? "number" : word.startsWith("//") ? "comment" : "";
       node.append(cls ? element("span",word,"tok-"+cls) : document.createTextNode(word));
     }
   }
@@ -132,21 +133,20 @@ function colorExamples(root, m) {
     const observability=!primer && !sql && !shell &&
       (m.capstone || /^(sum(?:\s+by\s*\(|\()|histogram_quantile\()/.test(raw));
     const k6=!primer && /^(?:import http from |const cart = |thresholds:)/.test(raw);
-    const pythonSample = !primer && !shell && !sql && !solution &&
-      ["19","20","23","24","25","26","27","28","29","30","33"].includes(m.id) &&
-      /^(?:from |import |(?:async )?def |for |try:|conn\.execute\(|r\.set\(|\w+\s*=)/m.test(raw);
+    const formula = !language && !shell && !sql && !config && !nginx &&
+      /^[\w()[\]. ,]+(?:[+*/×=<>≤≥÷−]| - )/.test(raw);
     const goSample=m.go && !transcript && !primer && /:=|\.WithLabelValues\(|\b(?:func|var|interface|map|struct)\b/.test(raw);
-    if(!language && !pythonSample && !k6 && !config && !goSample && !observability && !nginx && !shell && !sql && !((m.trace || m.algorithmSections) && !primer) && !/\b(func|return|SELECT|def|package|select|defer|type)\b/.test(raw)) continue;
+    if(!language && !formula && !k6 && !config && !goSample && !observability && !nginx && !shell && !sql && !((m.trace || m.algorithmSections) && !primer) && !/\b(func|return|SELECT|def|package|select|defer|type)\b/.test(raw)) continue;
     pre.classList.add("snippet");
     if(language) pre.dataset.lang=language;
     else if(config) pre.dataset.lang=config;
-    else if(pythonSample) pre.dataset.lang="Python";
     else if(k6) pre.dataset.lang="JavaScript";
     else if(observability) pre.dataset.lang=m.id==="144"?"LogQL":"PromQL";
     else if(nginx) pre.dataset.lang="Nginx";
     else if(sql) pre.dataset.lang="SQL";
     else if(goSample) pre.dataset.lang="Go";
     else if(shell) pre.dataset.lang="Bash";
+    else if(formula && !m.go) pre.dataset.lang="Выражение";
     else if((m.go || m.id==="88") && !pre.closest(".primer") && !/^SELECT/i.test(raw)) pre.dataset.lang="Go";
     const inputs = [];
     pre.replaceChildren();
@@ -170,31 +170,92 @@ function colorExamples(root, m) {
     const payload = solution ? raw : transcript ? inputs.join("\n") : plainShell ? raw : "";
     if (payload) codeWindow(pre, payload, solution ? !file : true);
   }
-  // Longer expressions must precede their one-character prefixes.
-  const inline = new RegExp("(" + [
-    /\b(?:go (?:test|build|run|mod|list|tool)\b(?: (?:-[\w-]+|\.\/cmd\/\w+|\.\/\.\.\.|\w+\.go|\.\w+|[0-9]+))*)/.source,
-    /\b(?:runtime\/metrics|sync\/atomic|context|errors|fmt|sync|atomic|runtime|pprof|metrics|bufio|io|strconv|time|strings|slices|json|grpc|status|http|httptest|sql|redis|ctx|rows|db|tx|srv|res|r|t|w)\.[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*(?:\([\w, .&]*\))?/.source,
-    /\b(?:[a-zA-Z_]\w*\.(?:go|mod|proto|sql)|nil|any|comparable|GOMAXPROCS|WaitGroup|CompareAndSwap|ReadFull|Scan|RowsAffected|QueryContext|QueryRowContext|ExecContext|BeginTx|Close|Commit|Rollback|Scan|WriteHeader|Shutdown|ServeHTTP|GOGC|alloc_space|inuse_space|allocs\/op|int64|uint64|Timeout|DeadlineExceeded|NOT_SERVING|SERVING)\b/.source,
-    /\b(?:make\(\[\]\w+, (?:len\(\w+\)|\d+)(?:, \d+)?\)|make\(map\[\w+\]\w+\)|\w+\[[\w:]+\](?!\w)|map\[\w+\](?:\[\])?\w+|(?:len|cap|close|delete|append|copy|make)\([\w, .]*\))/.source,
-    /student \/lab \$|\$\{[A-Za-z_]\w*(?::[-?][^}]+)?\}|\$[!?#@1-9]|\$|\/lab(?:\/[\w-]+(?:\.\w+)*)*|\[\d*\]\w+/.source,
-    /\b(?:docker compose (?:config|restart|exec|up|stop|start|down|ps|logs)|docker (?:network (?:create|connect|disconnect|inspect)|volume (?:create|inspect)|inspect|exec|logs|ps|run|stop|start|build|tag|rm)|kubectl (?:rollout (?:history|status|undo)|get|describe|scale|expose))\b/.source,
-    /\b(?:mkdir|rmdir|cp|mv|rm|chmod|touch|umask|ln|find|grep|cut|sort|uniq|awk|sed|tar|gzip|sha256sum|diff|cmp|stat|du|df|ps|kill|wait|trap|flock|timeout|exec|stdin|stderr|stdout|pipefail|PIPESTATUS|HEAD|COPY|FROM|RUN|USER|WORKDIR|ENTRYPOINT|CMD|HEALTHCHECK|ENV|ClusterIP|EndpointSlice|Ready|readinessProbe|livenessProbe|maxSurge|maxUnavailable)\b/.source,
-    /\*\.\w+|(?:\/lab|\/proc|\/tmp)(?:\/[\w.-]+)+|\B\.dockerignore\b/.source,
-    /\bgit (?:cherry-pick|bisect|merge-base|reflog|rev-parse|ls-remote|stash|diff --cached|status --short|add|commit|diff|status|log|init|show|restore|switch|merge|rebase|fetch|push|pull|reset|revert|branch|clone)\b/.source,
-    /\b(?:O\([^()]+\)|BFS|DFS|LRU|BST|FIFO|LIFO|DSU|sort\.SearchInts|sort\.Search|list\.New|MoveToFront|PushFront|lowbit|pivot|trie|int64|rune|map|make|break|continue)(?!\w)/.source,
-    /\b(?:runtime\/metrics|runtime\/pprof|sync\/atomic|CompareAndSwap|Unlock|Lock|WithCancelCause|WithTimeout|KindUint64|KindBad|netpoll|STW|GOMAXPROCS|GOMEMLIMIT|GOGC|RSS|CPU|GC|runtime|runnable|running|waiting|happens-before|pprof\.Do|pprof\.Labels|pprof|alloc_space|inuse_space|flat|cum|unsafe\.Sizeof|io\.Reader|io\.ReadFull|io\.EOF|bytes\.Reader|strconv\.AppendInt|errors\.As|errors\.Is|PostgreSQL|MEMORY USAGE|CONFIG GET|TTL|INCRBY|HGET|HSET|EXISTS|GET|SET|DEL|NX|EX|KEEPTTL|WRONGTYPE|RDB|AOF|MVCC|LSN|WAL|VACUUM|SAVEPOINT|ROLLBACK TO|SKIP LOCKED|NOWAIT|FOR UPDATE|HEAD|GC|GOGC|GOMEMLIMIT|GOMAXPROCS|pprof|gRPC|JWT|HTTP|SQL|SELECT|WHERE|JOIN|GROUP BY|ORDER BY|LIMIT|NULL|FROM|INSERT|UPDATE|DELETE|BEGIN|COMMIT|ROLLBACK|EXPLAIN ANALYZE|EXPLAIN|ANALYZE|Dockerfile|Pod|Deployment|Service|ReplicaSet|git|docker|kubectl|curl|jq|readlink|mktemp|pg_restore|pg_dump|pg_basebackup|psql|redis-cli|pwd|ls|cat|cd|echo|whoami|printf|go test|go vet|gofmt|return|int(?:32|64)?|func|panic|if|else if|else|true|false|bool|var|const|string|byte|rune|for|range|break|continue|switch|case|defer|chan|select|go|map|struct|interface|type|package|import|nil|error|make|append|copy|len|cap|solution\.go|where\.txt|greeting\.txt|Ctrl\+C|Tab|Enter)\b/.source,
-    /(?<![\wа-яА-Я])--?[a-zA-Z][\w-]*(?=\s|$|[,.])/.source, operator.source.replace("!;",""), /(?<=\s)[\/-](?=\s)/.source
-  ].join("|") + ")", "gu");
-  for(const p of root.querySelectorAll("p,summary")) {
-    if(p.children.length) continue;
-    const value=p.textContent;
-    const term = p.matches(".lessonOpening > p:first-child") && value.match(/^([^.,—]{2,36}) — /u);
-    const pieces = value.slice(term ? term[1].length : 0).split(inline);
-    if(term || pieces.length>1) {
-      p.replaceChildren(...pieces.map((v,i)=> i%2 ? element("code",v) : v));
-      if(term)p.prepend(element("strong",term[1]));
-    }
+  root.querySelectorAll("p,summary,.primer h3,.reasoning h3,.taskUsage samp,li,dd").forEach(formatLessonText);
+}
+
+// Only group adjacent source text. Never reconstruct expressions from tokens:
+// this keeps copy, selection, spacing and the original punctuation intact.
+function lessonCodeRanges(text) {
+  const ranges=[];
+  const quoted=/^(?:"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|\x60[^\x60\n]+\x60)/;
+  const close={"(":")","[":"]","{":"}"};
+  const math=/^[а-яё]+(?=\s*(?:[+×*/÷≥≤=]|-(?=\s))\s*[\wа-яё(])/i;
+  const ident=/^[а-яё]+/i;
+  const sql=/^(?:SELECT|INSERT|CREATE|UPDATE|ORDER BY|GROUP BY|WITH|RETURNING|EXPLAIN)\b/i;
+  let start=-1,end=0,stack=[],query=false;
+  function flush() {
+    if(start<0)return;
+    const value=text.slice(start,end);
+    // Standalone punctuation in prose isn't an expression.
+    if(!/^[.,:;!?…-]$/.test(value) && !/^[()[\]{}]+$/.test(value))
+      ranges.push([start,end]);
+    start=-1;stack=[];query=false;
   }
+  for(let i=0;i<text.length;){
+    const c=text[i];
+    if(c===" "||c==="\t"){i++;continue;}
+    const rest=text.slice(i);
+    let size=1;
+    const literal=(c==='"'||c==="'"||c==="\x60") && rest.match(quoted);
+    if(literal)size=literal[0].length;
+    else if(rest.startsWith("..."))size=3;
+    else if(c==="?" && text[i-1]==="$")size=1;
+    else if(/[а-яё]/i.test(c)){
+      // Russian operands occur in arithmetic explanations, too.
+      const lhs=!/^(?:оператор[аы]?|знак[аи]?|символ[аы]?|команда|и|или|через|это|при|флаг|параметр)(?![а-яё])/i.test(rest) && rest.match(math);
+      const rhs=start>=0 && /[+×*/÷≥≤=−-]$/.test(text.slice(start,end)) && /[\wа-яё]/i.test(text.slice(start,end-1));
+      if(lhs||rhs)size=(lhs||rest.match(ident))[0].length;
+      else {flush();i+=rest.match(ident)[0].length;continue;}
+    } else if(close[c]) {
+      if(/[а-яё]/i.test(text[i+1]||"") && !stack.length){flush();i++;continue;}
+      stack.push(close[c]);
+    } else if(c===stack.at(-1))stack.pop();
+    else if(")]}".includes(c)){flush();i++;continue;}
+    else if(c===","){
+      if(!stack.length && !(query && /^\s*[\w*]/.test(rest.slice(1))) &&
+        !(/\d/.test(text[i-1]||"") && /\d/.test(text[i+1]||""))){flush();i++;continue;}
+    } else if(c==="."||c===":"||c==="?"||c===";"){
+      if(!(stack.length || (c===":" && text[i+1]==="=") ||
+           (c==="." && rest.startsWith("...")) ||
+           /[\w./?~@#-]/.test(text[i+1]||"") ||
+           (c===";" && /^\s*(?:[a-z]\w*|[0-9]+)\b/i.test(rest.slice(1))))){
+        flush();i++;continue;
+      }
+    } else if(!/[\w$@#%|\\+*=!~&<>/^×÷−≤≥≠-]/.test(c)){
+      flush();i++;continue;
+    }
+    if(start<0){start=i;query=sql.test(rest);}
+    i+=size;
+    end=i;
+  }
+  flush();
+  return ranges;
+}
+
+function formatLessonText(p){
+  if(p.closest("pre,code,button,svg,textarea") || p.querySelector("code,button,input,svg"))return p;
+  const walker=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);
+  const nodes=[];
+  while(walker.nextNode())nodes.push(walker.currentNode);
+  for(const node of nodes){
+    if(node.parentElement.closest("a,strong,kbd,pre,code"))continue;
+    const value=node.data;
+    const term = node===p.firstChild && p.matches(".lessonOpening > p:first-child") &&
+      value.match(/^([А-ЯЁа-яё][^.,—=+*/]{1,35}) — /u);
+    const prefix=term?term[1]:"", body=value.slice(prefix.length);
+    const parts=lessonCodeRanges(body);
+    if(!prefix&&!parts.length)continue;
+    const result=document.createDocumentFragment();
+    if(prefix)result.append(element("strong",prefix));
+    let offset=0;
+    for(const [a,b] of parts){
+      result.append(body.slice(offset,a),element("code",body.slice(a,b)));
+      offset=b;
+    }
+    result.append(body.slice(offset));
+    node.replaceWith(result);
+  }
+  return p;
 }
 
 // A single tracked file. Branch switching, conflicts and untracked paths are outside this model.

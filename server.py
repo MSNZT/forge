@@ -97,7 +97,7 @@ async def data(req):
             "kind": True,
             "current": lab.uid,
             "run": lab.name if lab.uid else None,
-            "progress": {k: [n, b] for k, n, b in db.execute("SELECT * FROM progress")},
+            "progress": {k: [n, b] for k, n, b in db.execute("SELECT * FROM progress") if k in tasks},
         }
     )
 

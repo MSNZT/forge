@@ -1,7 +1,6 @@
 """Definitions shared by the backend labs. Only the container executes shell text."""
 
 import hashlib
-import textwrap
 
 modules = []
 tasks = {}
@@ -33,7 +32,7 @@ def module(
     example,
     question,
     answer,
-    env="python",
+    env="backend",
     setup=":",
 ):
     program, explanation = example
@@ -107,36 +106,6 @@ def task(slug, title, goal, note, hint, answer, check, setup="", file="", starte
     }
 
 
-def py(slug, title, goal, note, hint, starter, answer, tests, setup="", before=""):
-    check = (
-        "python3 - <<'PY_CHECK'\n"
-        + before
-        + "\nfrom solution import *\n"
-        + tests.strip()
-        + "\nPY_CHECK"
-    )
-    task(slug, title, goal, note, hint, answer, check, setup, "solution.py", starter)
-
-
-def fn(slug, title, goal, note, hint, sig, body, tests, imports="", **kwargs):
-    top = (
-        (imports + "\n\n" if imports else "")
-        + ("async def " + sig[6:] if sig.startswith("async ") else "def " + sig)
-        + ":\n"
-    )
-    py(
-        slug,
-        title,
-        goal,
-        note,
-        hint,
-        top + "    raise NotImplementedError\n",
-        top + textwrap.indent(body.strip("\n"), "    "),
-        tests,
-        **kwargs,
-    )
-
-
 def sql(slug, title, goal, note, hint, query, *, snapshots=()):
     lesson = modules[-1]["id"]
     variants = 5 if lesson in ("21", "91", "92", "102", "103") else 2
@@ -178,29 +147,6 @@ with psycopg.connect() as c:
         "python3 - <<'SQL_CHECK'\n" + tests + "\nSQL_CHECK",
         file="answer.sql",
         starter="-- Напиши один запрос SELECT\n",
-    )
-
-
-def api(slug, title, goal, note, hint, code, tests, base=None, **kwargs):
-    start = (
-        base
-        or """from fastapi import FastAPI, HTTPException, Response, Query, Header
-from pydantic import BaseModel, Field
-
-app = FastAPI()
-orders = {1: {"id": 1, "amount": 500}, 2: {"id": 2, "amount": 300}}
-"""
-    )
-    py(
-        slug,
-        title,
-        goal,
-        note,
-        hint,
-        start + "\n# Добавь обработчик\n",
-        start + "\n" + code,
-        "from fastapi.testclient import TestClient\nclient = TestClient(app)\n" + tests,
-        **kwargs,
     )
 
 
