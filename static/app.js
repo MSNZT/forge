@@ -654,7 +654,7 @@ function syncOutline(){
   $("#menu").setAttribute("aria-expanded",String(visible));
   $("#menu").title=visible?"Скрыть содержание":"Показать содержание";
 }
-if(draftStore.getItem("forge:outline")==="hidden") document.body.classList.add("hideOutline");
+if(draftStore.getItem("forge:outline")!=="visible") document.body.classList.add("hideOutline");
 $("#menu").onclick=()=>{
   if(docked()){
     const hidden=document.body.classList.toggle("hideOutline");
@@ -662,6 +662,10 @@ $("#menu").onclick=()=>{
   }else document.body.classList.toggle("show");
   syncOutline();
   if($("#menu").getAttribute("aria-expanded")==="true") $("nav [aria-current=location], nav .active")?.scrollIntoView({block:"nearest"});
+};
+$("#collapseOutline").onclick=()=>{
+  $("#menu").click();
+  $("#menu").focus({preventScroll:true});
 };
 wideOutline.addEventListener("change",()=>{
   document.body.classList.remove("show");

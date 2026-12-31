@@ -52,7 +52,7 @@
         <button id="professions">Профессии</button>
         <button id="topics">Направления</button>
         <header>
-          <button id="menu" aria-controls="outline" aria-label="Задания направления" aria-expanded="false">Содержание</button>
+          <button id="menu" aria-controls="outline" aria-label="Содержание" aria-expanded="false">Содержание</button>
           <forge-trail class="crumb" id="crumb" role="navigation"></forge-trail>
           <span class="space"></span>
           <span id="total"></span><progress id="progress" aria-label="Прогресс"></progress>
@@ -72,7 +72,14 @@
     <div id="campus" class="wrap"><p>Загружаем курс…</p></div>
     <main>
       <aside id="outline" aria-label="Содержание">
-        <strong class="outlineTitle">Содержание</strong>
+        <div class="outlineTitle">
+          <strong>Содержание</strong>
+          <button type="button" id="collapseOutline" aria-controls="outline" aria-label="Свернуть содержание">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 5v14M18 6l-6 6 6 6"/>
+            </svg>Свернуть
+          </button>
+        </div>
         <div class="modes">
           <button id="path">Все связи тем <span>↗</span></button>
           <button id="atlas">Алгоритмы <span>▷</span></button>

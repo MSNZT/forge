@@ -64,7 +64,8 @@ window.addEventListener("load", async () => {
     const menuButton=$("#menu"), wasOpen=menuButton.getAttribute("aria-expanded");
     menuButton.click();
     expect(menuButton.getAttribute("aria-expanded")!==wasOpen,"Переключение содержания");
-    menuButton.click();
+    if(wasOpen==="false") $("#collapseOutline").click();
+    else menuButton.click();
     expect(menuButton.getAttribute("aria-expanded")===wasOpen,"Восстановление содержания");
     catalog();
     expect(!document.querySelector("#myCourse"), "Лишняя вкладка");
