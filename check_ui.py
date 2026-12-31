@@ -162,8 +162,17 @@ window.addEventListener("load", async () => {
         assessment:{role:"backend",key:blockKey(entryRole,entryRole.blocks[0]),exam}};
       await transition(byID(ids[0]),round);
       expect($("#theory").hidden && !$("#read .clues") && !byID(ids[0]).answer,"Нет решения на экране");
+      markCheck(false);
+      summary();
+      expect($("#hub .roundSummary [data-state=retry]") && document.querySelectorAll("#hub .roundSummary [data-state=pending]").length===ids.length-1,"Ошибки и задачи без попыток");
+      $("#hub .roundSummary .primary").click();
+      expect(!modal.open && item.id===ids[0],"Возврат к нерешённой задаче");
       await openRoundTask(byID(ids[1]));
       expect(session?.pos===1 && item.id===ids[1] && session.assessment.exam===exam,"Переход без выхода из серии");
+      markCheck(true);
+      summary();
+      expect(session.checks[ids[0]]===1 && session.checks[ids[1]]===1 && $("#hub .roundSummary [data-state=done]"),"Счётчики проверок по задачам");
+      modal.close();
       await transition(moduleBy("76").items[0],null);
     }
     catalog();

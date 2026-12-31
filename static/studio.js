@@ -23,7 +23,10 @@ function restoreSession(current) {
       Number.isFinite(s.start) &&
       (!current || current === s.ids[s.pos])
     )
-      session = s;
+      {
+        if(!s.checks && s.attempts>0)s.legacyCounts=true;
+        session = s;
+      }
   } catch {}
 }
 function codeKey() {
@@ -70,6 +73,8 @@ function box(title, txt) {
 function markCheck(ok, solution) {
   if (!session) return;
   session.attempts++;
+  session.checks ??= {};
+  session.checks[item.id]=(session.checks[item.id]||0)+1;
   if (ok) session.passed[item.id] = true;
   if (ok && item.id === "60-reserve" && solution) session.reserve = solution;
   if (session.assessment?.exam && session.ids.every(id=>session.passed[id]))
@@ -158,37 +163,34 @@ function move(delta) {
 }
 function summary() {
   if (!session || busy) return;
-  show(
-    session.kind + " · итоги",
-    Object.keys(session.passed).length +
-      " из " +
-      session.ids.length +
-      " решено в этой серии. Проверок — " +
-      session.attempts +
-      ". Время — " +
-      Math.floor((Date.now() - session.start) / 1000) +
-      " с. Выбери задачу, чтобы вернуться к ней.",
-  );
-  if(session.assessment) blockReport();
-  for (let [pos, id] of session.ids.entries())
-    panel.append(
-      button(
-        (session.passed[id] ? "✓  " : "○  ") + byID(id).title,
-        () =>
-          pos === session.pos
-            ? modal.close()
-            : transition(byID(id), { ...session, pos }),
-        "line",
-      ),
-    );
-  if (session.assessment) return;
-  panel.append(
-    button(
-      "Завершить и удалить черновики серии",
-      () => transition(item, null),
-      "primary",
-    ),
-  );
+  const round=session;
+  const tasks=round.ids.map((id,pos)=>({
+    id,title:byID(id).title,passed:!!round.passed[id],current:pos===round.pos,
+    checks:round.checks?.[id] ?? (round.legacyCounts ? undefined : 0),
+    open:()=>pos===round.pos ? modal.close() : openRoundTask(byID(id))
+  }));
+  const complete=tasks.every(t=>t.passed);
+  const assessment=round.assessment;
+  const role=assessment && roleBy(assessment.role);
+  const index=role?.blocks.findIndex(b=>blockKey(role,b)===assessment.key);
+  const advance=complete && assessment?.exam && index>=0 && index+1<role.blocks.length;
+  const gaps=assessment ? [...new Set(tasks.filter(t=>!t.passed && t.checks).map(t=>locate(byID(t.id))))] : [];
+  show(round.kind+" · итоги","Нажми на задачу, чтобы вернуться к ней. Черновики редактора сохраняются до завершения серии.");
+  ForgeTask.renderRound(panel,{
+    type:"summary",tasks,start:round.start,attempts:round.attempts,
+    title:complete ? (assessment ? assessment.exam ? "Блок сдан" : "Можно переходить к экзамену" : "Все задачи решены") : "Остались нерешённые задачи",
+    review:gaps.map(m=>({title:m.title,open:async()=>{
+      if(!confirm("Завершить серию и перейти к уроку? Черновики серии удалятся."))return;
+      await transition(item,null);
+      if(!session){career=role;await learn(m)}
+    }})),
+    finishLabel:advance?"Завершить и открыть следующий блок":role?"Завершить и вернуться к блоку":"Завершить серию",
+    finish:async()=>{
+      if(!confirm("Завершить серию? Черновики серии удалятся. Прогресс и зачёты сохранятся."))return;
+      await transition(item,null);
+      if(!session && role)showRole(role,advance?index+1:index);
+    }
+  });
 }
 function roadmap() {
   if (!state || busy) return;
@@ -337,7 +339,7 @@ function setup(kind) {
     unavailable:[!state.engine && "вложенный Docker",!state.kind && "kind"].filter(Boolean),
     start(available,blind,count){
       const ids=shuffle(available).slice(0,count);
-      transition(byID(ids[0]),{kind,start:Date.now(),pos:0,ids,passed:{},attempts:0,blind});
+      transition(byID(ids[0]),{kind,start:Date.now(),pos:0,ids,passed:{},checks:{},attempts:0,blind});
     }
   });
   if (interview) cases();

@@ -131,32 +131,10 @@ function assessment(role,block,exam) {
     type:"assessment",exam,reading:!!state.reading,
     tasks:ids.map(id=>({id,title:byID(id).title,independent:!!byID(id).assessmentOnly})),
     start:()=>transition(byID(ids[0]),{
-      kind,ids,pos:0,start:Date.now(),attempts:0,passed:{},blind:true,
+      kind,ids,pos:0,start:Date.now(),attempts:0,passed:{},checks:{},blind:true,
       assessment:{role:role.key,key:blockKey(role,block),exam}
     })
   });
-}
-
-function blockReport() {
-  const a=session.assessment;
-  const role=roleBy(a.role);
-  const i=role.blocks.findIndex(b=>blockKey(role,b)===a.key);
-  const gaps=[...new Set(session.ids.filter(id=>!session.passed[id]).map(id=>locate(byID(id))))];
-  panel.append(E("h2",gaps.length?"Повтори перед следующей попыткой":a.exam?"Блок сдан":"Можно переходить к экзамену"));
-  for(const m of gaps) panel.append(B(m.title+" · открыть урок →",async()=>{
-    if(!confirm("Завершить серию и перейти к уроку? Черновики серии удалятся.")) return;
-    await transition(item,null);
-    if(!session) {
-      career=role;
-      await learn(m);
-    }
-  },"line"));
-  const advance=!gaps.length && a.exam && i+1<role.blocks.length;
-  panel.append(B(advance?"Закончить серию и открыть следующий блок":"Закончить серию и вернуться в блок",async()=>{
-    if(!confirm("Завершить серию? Её черновики удалятся. Зачёты сохранятся.")) return;
-    await transition(item,null);
-    if(!session) showRole(role,advance?i+1:i);
-  },"primary"));
 }
 
 // Entry probes and exit tasks are intentionally different. Never pick by list order.

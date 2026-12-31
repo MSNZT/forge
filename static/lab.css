@@ -259,3 +259,19 @@ body:not(.portal) main .console #codebar button.selected {background:#254353;col
 #hub .assessmentList li {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid var(--line);color:var(--ink)}
 #hub .assessmentList small {color:var(--accent-ink);background:#e8ebf6;padding:5px 8px;border-radius:7px}
 #hub .assessmentList + button {margin-top:16px}
+#hub .roundSummary dl {display:flex;flex-wrap:wrap;gap:12px 26px;margin:0 0 20px}
+#hub .roundSummary dt {color:var(--muted);font-size:13px}
+#hub .roundSummary dd {margin:4px 0 0;color:var(--ink);font-size:20px;font-weight:580;font-variant-numeric:tabular-nums}
+#hub .roundSummary h2 {font-size:19px;margin:12px 0}
+#hub .roundSummary ol {list-style:none;padding:0;display:grid;gap:6px;margin:18px 0}
+#hub .roundSummary button {white-space:normal;overflow-wrap:anywhere;line-height:1.45}
+#hub .roundSummary li button {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;width:100%;padding:12px 14px;background:white;color:var(--ink);border:1px solid var(--line);border-radius:11px}
+#hub .roundSummary li button[aria-current] {border-color:var(--accent-line)}
+#hub .roundSummary li button:hover,#hub .roundSummary .reviewTopic:hover {background:var(--tint)}
+#hub .roundSummary small {font-weight:450;color:#526078}
+#hub .roundSummary small[data-state=retry] {color:#924910}
+#hub .roundSummary small[data-state=done] {color:var(--accent-ink);font-weight:600}
+#hub .roundSummary h3 {margin:16px 0 8px;font-size:16px}
+#hub .roundSummary .reviewTopic {display:block;background:transparent;color:var(--accent-ink);padding:10px}
+#hub .roundSummary .endRound {margin-top:12px;background:white;border:1px solid #bdc7dd;padding:12px 16px;color:var(--accent-ink)}
+#hub .roundSummary .endRound:hover {background:#e5e9f5}

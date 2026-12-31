@@ -15,7 +15,13 @@ type Assessment={
   type:"assessment";tasks:{id:string;title:string;independent:boolean}[]
   exam:boolean;reading:boolean;start:()=>void
 }
-type Props=Practice|Assessment
+type Summary={
+  type:"summary";start:number;attempts:number;title:string
+  tasks:{id:string;title:string;passed:boolean;checks?:number;current:boolean;open:()=>void}[]
+  review:{title:string;open:()=>void}[]
+  finishLabel:string;finish:()=>void
+}
+type Props=Practice|Assessment|Summary
 
 const areas:Option[]=[
   ["both","Все инциденты"],["61","HTTP и Linux"],["100","Витрина · PostgreSQL и Redis"],
@@ -76,6 +82,36 @@ function AssessmentSetup(p:Assessment){
     </button>
   </section>
 }
+function RoundSummary(p:Summary){
+  const count=p.tasks.filter(t=>t.passed).length
+  const seconds=Math.max(0,Math.floor((Date.now()-p.start)/1000))
+  const duration=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60]
+    .map(n=>String(n).padStart(2,"0")).join(":")
+  const next=p.tasks.find(t=>!t.passed && t.checks)||p.tasks.find(t=>!t.passed)
+  return <section className="roundSetup roundSummary">
+    <dl>
+      <div><dt>Решено</dt><dd>{count} / {p.tasks.length}</dd></div>
+      <div><dt>Проверок</dt><dd>{p.attempts}</dd></div>
+      <div><dt>Время серии</dt><dd>{duration}</dd></div>
+    </dl>
+    <h2>{p.title}</h2>
+    {next&&<button className="primary" onClick={next.open}>Продолжить · {next.title}</button>}
+    <ol>{p.tasks.map(t=>{
+      const status=t.passed?"Решено":t.checks===undefined?"Не сдано":t.checks?"Есть ошибки":"Без проверки"
+      return <li key={t.id}><button onClick={t.open} aria-current={t.current?"step":undefined}>
+        <span>{t.title}</span><small data-state={t.passed?"done":t.checks?"retry":"pending"}>
+          {status}{t.checks!==undefined && t.checks>0 && " · проверок "+t.checks}
+        </small>
+      </button></li>
+    })}</ol>
+    {p.review.length>0&&<>
+      <h3>Темы для разбора после завершения серии</h3>
+      {p.review.map(r=><button className="reviewTopic" key={r.title} onClick={r.open}>{r.title} →</button>)}
+    </>}
+    <button className="endRound" onClick={p.finish}>{p.finishLabel}</button>
+  </section>
+}
+
 let root:Root|undefined
 export function clearRound(){root?.unmount();root=undefined}
 export function renderRound(panel:HTMLElement,props:Props){
@@ -83,5 +119,5 @@ export function renderRound(panel:HTMLElement,props:Props){
   const host=document.createElement("div")
   panel.append(host)
   const view=root=createRoot(host)
-  flushSync(()=>view.render(props.type==="practice"?<PracticeSetup {...props}/>:<AssessmentSetup {...props}/>))
+  flushSync(()=>view.render(props.type==="summary"?<RoundSummary {...props}/>:props.type==="practice"?<PracticeSetup {...props}/>:<AssessmentSetup {...props}/>))
 }
