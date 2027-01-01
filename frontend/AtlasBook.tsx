@@ -1,3 +1,4 @@
+import {Snippet,CodeLesson} from "./Snippet"
 import {useLayoutEffect,useRef,useState} from "react"
 import {flushSync} from "react-dom"
 import {createRoot} from "react-dom/client"
@@ -26,10 +27,10 @@ function Exercise({task:t,book,m,number,total}:{task:Task;book:Book;m:Chapter;nu
   return <article>
     <small>ЗАДАЧА {number} / {total}</small><h3>{t.title}</h3><p>{t.goal}</p>
     {visual&&book.visuals[visual]&&<button onClick={()=>book.open(visual)}>▷ {book.visuals[visual][0]}</button>}
-    <pre data-lang="Go">{t.starter}</pre>
+    <Snippet data-lang="Go">{t.starter}</Snippet>
     {level>=1&&<p>{t.note}</p>}
     {level>=2&&<p>{t.hint}</p>}
-    {level===3?<div ref={solution}><pre data-solution="solution.go">{t.answer}</pre></div>:
+    {level===3?<div ref={solution}><Snippet data-solution="solution.go">{t.answer}</Snippet></div>:
       <button className="bookHint" onClick={()=>setLevel(level+1)}>{["Получить ориентир","Подсказка","Сравнить с решением"][level]}</button>}
     <label><input type="checkbox" checked={checked} onChange={e=>{
       const value=e.target.checked
@@ -57,7 +58,7 @@ function AtlasBook(book:Book){
     <select aria-label="Раздел курса" value={index} onChange={e=>select(e.currentTarget.selectedIndex)}>
       {chapters.map((c,i)=><option key={c.id} value={i}>{i+1} / {chapters.length} · {c.title}</option>)}
     </select>
-    <div key={m.id} ref={chapter}>
+    <CodeLesson.Provider value={m} key={m.id}><div ref={chapter}>
       <h2>{m.title}</h2><strong>{m.summary}</strong>
       <Theory lesson={m} deps={[]} format={format}/>
       {m.items.map((t,i)=><Exercise key={t.id} task={t} book={book} m={m} number={offset+i+1} total={total}/>)}
@@ -65,7 +66,7 @@ function AtlasBook(book:Book){
         select(index+1)
         document.getElementById("book")?.scrollIntoView()
       }}>Следующая глава →</button>}
-    </div>
+    </div></CodeLesson.Provider>
   </>
 }
 

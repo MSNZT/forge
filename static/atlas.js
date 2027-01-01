@@ -1,11 +1,4 @@
 "use strict";
-const $ = (s) => document.querySelector(s),
-  el = (tag, txt, c) => {
-    const a = document.createElement(tag);
-    a.textContent = txt;
-    a.className = c || "";
-    return a;
-  };
 const config = {
   brackets: [
     "Скобки · стек",
@@ -47,7 +40,7 @@ const config = {
     "4 -7 3 5 -2 1",
     "O(n)",
     "Сравни продление и новый старт. Отдельно запоминай лучший итог на всём пути.",
-    "Попробуй массив только из отрицательных чисел.",
+    "Какой непустой отрезок даст максимальную сумму для −5, −2, −7?",
   ],
   hash: [
     "Множество · первый повтор",
@@ -130,7 +123,7 @@ const config = {
     "Бинарный поиск · первый ≥ 4",
     "2 4 4 9 10",
     "O(log n)",
-    "Синий диапазон [l,r) ещё не разобран. Зелёная позиция — текущая середина.",
+    "В диапазоне [l, r) остаются кандидаты. Светлым цветом выделена середина.",
     "Что вернётся, если все значения меньше четырёх?",
   ],
   insert: [
@@ -151,7 +144,7 @@ const config = {
     "Разбиение · опора 4",
     "4 2 1 4 3 7",
     "O(n)",
-    "Зелёный префикс содержит только числа меньше 4. Сортировать весь массив не нужно.",
+    "Выделенный префикс содержит только числа меньше 4. Сортировать весь массив не нужно.",
     "Где окажутся числа, равные опоре?",
   ],
   inorder: [
@@ -215,7 +208,7 @@ const config = {
     "1 3 4",
     "O(6 × m)",
     "Для каждой суммы проверяем все возможные последние монеты. Знак ∞ обозначает недостижимое состояние.",
-    "Сравни с жадным выбором монет 4,1,1.",
+    "Можно ли набрать 6 меньшим числом монет, чем 4, 1, 1?",
   ],
   bag: [
     "Рюкзак · каждый предмет один раз",
@@ -257,12 +250,33 @@ function trace(k, input) {
     };
   const a = input.trim() ? input.trim().split(/\s+/).map(Number) : [],
     n = a.length;
-  if (["brackets", "balance"].includes(k)) {
-    const st = [],
-      close = { "(": ")", "[": "]", "{": "}" },
-      s = [...input],
-      simple = k === "balance";
-    if (s.length > 20 || s.some((x) => !(simple ? "()" : "()[]{}").includes(x)))
+  if (k === "balance") {
+    const chars = [...input];
+    if (chars.length > 20 || chars.some(c => c !== "(" && c !== ")"))
+      err("Введи до 20 круглых скобок.");
+    let balance = 0;
+    function snapshot(i, message, invalid = false) {
+      add(message,
+        row("Вход", chars, i >= 0 && !invalid ? [i] : [], range(0,i), invalid ? [i] : []),
+        row("Баланс", [balance], [], [], invalid ? [0] : []));
+    }
+    snapshot(-1,"Перед первым символом баланс равен нулю.");
+    for (const [i,c] of chars.entries()) {
+      const before = balance;
+      balance += c === "(" ? 1 : -1;
+      const change = before + (c === "(" ? " + 1" : " − 1") + " = " + balance + ". ";
+      if (balance < 0) {
+        snapshot(i, change + "Закрывающей скобке не хватает открывающей слева. Продолжение строки этого не исправит. Результат false.", true);
+        return frames;
+      }
+      snapshot(i, change + (balance ? "Столько скобок ещё нужно закрыть." : "Все открытые скобки в этом префиксе закрыты."));
+    }
+    snapshot(chars.length, balance ? "В конце остались незакрытые скобки. Результат false." : "Ни один префикс не дал отрицательный баланс. В конце ноль, результат true.", balance !== 0);
+    return frames;
+  }
+  if (k === "brackets") {
+    const st = [], close = { "(": ")", "[": "]", "{": "}" }, s = [...input];
+    if (s.length > 20 || s.some(c => !"()[]{}".includes(c)))
       err("Нужны только скобки, до 20 символов.");
     const step = (i, msg, bad = false) =>
       add(
@@ -275,8 +289,8 @@ function trace(k, input) {
           bad ? [i] : [],
         ),
         row(
-          simple ? "Баланс" : "Стек ожиданий · вершина справа",
-          simple ? [st.length] : st,
+          "Стек ожиданий · вершина справа",
+          st,
           [],
           [],
           bad && st.length ? [st.length - 1] : [],
@@ -295,9 +309,7 @@ function trace(k, input) {
           "Открыли " +
             c +
             ". " +
-            (simple
-              ? "Баланс увеличился на один."
-              : "Добавляем ожидаемую " + close[c] + " справа."),
+            "Добавляем ожидаемую " + close[c] + " справа.",
         );
       } else if (!st.length) {
         step(
@@ -532,10 +544,10 @@ function trace(k, input) {
         let x = a.slice(i, i + size),
           y = a.slice(i + size, i + 2 * size),
           z = [];
-        while (x.length || y.length)
-          z.push(
-            !y.length || (x.length && x[0] <= y[0]) ? x.shift() : y.shift(),
-          );
+        let left = 0, right = 0;
+        while (left < x.length || right < y.length)
+          z.push(right === y.length || (left < x.length && x[left] <= y[right])
+            ? x[left++] : y[right++]);
         a.splice(i, z.length, ...z);
         add(
           "Слили два соседних блока длиной до " + size + ".",
@@ -677,10 +689,11 @@ function trace(k, input) {
         );
     }
     if (k === "fifo") {
+      const empty = !q.length;
       if (v) q.push(v);
-      else if (q.length) res.push(q.shift());
+      else if (!empty) res.push(q.shift());
       add(
-        v ? "В очередь пришёл " + v + "." : "Команда обслуживания.",
+        v ? "В очередь пришёл " + v + "." : empty ? "Очередь пуста. Извлекать нечего." : "Обслужен первый в очереди — " + res.at(-1) + ".",
         f,
         row("Очередь", q, [0]),
         row("Обслужены", res),
@@ -1029,231 +1042,4 @@ function graphs(k) {
   }
   return frames;
 }
-function diagram(g) {
-  const ns = "http://www.w3.org/2000/svg",
-    node = (name, attrs, txt) => {
-      const s = document.createElementNS(ns, name);
-      for (const [k, v] of Object.entries(attrs)) s.setAttribute(k, v);
-      if (txt != null) s.textContent = txt;
-      return s;
-    };
-  const svg = node("svg", {
-    viewBox: "0 0 560 245",
-    "aria-label": "Состояние структуры данных",
-  });
-  for (let [a, b, w] of g.edges) {
-    let [x, y] = g.xy[a],
-      [u, v] = g.xy[b],
-      d = Math.hypot(u - x, v - y),
-      dx = (u - x) / d,
-      dy = (v - y) / d,
-      X = u - 21 * dx,
-      Y = v - 21 * dy;
-    const stroke = g.active === a ? "#305be4" : "#91a7c7";
-    svg.append(
-      node("line", { x1: x, y1: y, x2: X, y2: Y, stroke, "stroke-width": 2.3 }),
-    );
-    if (g.directed)
-      svg.append(
-        node("polygon", {
-          fill: stroke,
-          points: [
-            X,
-            Y,
-            X - 10 * dx + 5 * dy,
-            Y - 10 * dy - 5 * dx,
-            X - 10 * dx - 5 * dy,
-            Y - 10 * dy + 5 * dx,
-          ].join(" "),
-        }),
-      );
-    if (w != null)
-      svg.append(
-        node(
-          "text",
-          {
-            x: (x + u) / 2 + 12 * dy,
-            y: (y + v) / 2 - 12 * dx,
-            fill: "#42516a",
-          },
-          w,
-        ),
-      );
-  }
-  g.xy.forEach(([x, y], i) => {
-    let active = g.active === i;
-    svg.append(
-      node("circle", {
-        cx: x,
-        cy: y,
-        r: 20,
-        fill: active ? "#295ae4" : g.done.includes(i) ? "#a6efd4" : "#e6edf7",
-      }),
-      node("text", { x, y, fill: active ? "white" : "#152842" }, g.labels[i]),
-    );
-    if (g.sub)
-      svg.append(
-        node(
-          "text",
-          { x: x - 21, y: y + 30, fill: "#143897" },
-          g.sub[i] === Infinity ? "∞" : g.sub[i],
-        ),
-      );
-  });
-  return svg;
-}
-if (typeof document !== "undefined") {
-  let frames = [],
-    pos = 0,
-    timer;
-  const algo = $("#algo"),
-    data = $("#data"),
-    fig = $("#figure");
-  for (let [k, c] of Object.entries(config)) {
-    const o = el("option", c[0]);
-    o.value = k;
-    algo.append(o);
-  }
-  function stop() {
-    clearInterval(timer);
-    timer = null;
-    $("#play").textContent = "▶ Пуск";
-  }
-  function render(i) {
-    pos = Math.max(0, Math.min(frames.length - 1, i));
-    if (pos === frames.length - 1) stop();
-    const f = frames[pos];
-    if (!f) return;
-    $("#comment").textContent = f.comment;
-    $("#count").textContent = pos + 1 + " / " + frames.length;
-    $("#slider").value = pos;
-    $("#prev").disabled = !pos;
-    $("#next").disabled = pos >= frames.length - 1;
-    const blocks = f.rows.map((r) => {
-      if (r.xy) return diagram(r);
-      const box = el("div", ""),
-        strip = el("div", "", r.label.startsWith("Стек") ? "row stack" : "row");
-      if (r.label) box.append(el("div", r.label, "label"));
-      box.append(strip);
-      r.items.forEach((v, j) =>
-        strip.append(
-          el(
-            "span",
-            v,
-            "cell " +
-              (r.bad.includes(j)
-                ? "bad"
-                : r.good.includes(j)
-                  ? "matched"
-                  : r.hot.includes(j)
-                    ? "active"
-                    : ""),
-          ),
-        ),
-      );
-      return box;
-    });
-    fig.replaceChildren(...blocks);
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
-      for (const e of fig.querySelectorAll('.active,circle[fill="#295ae4"]'))
-        e.animate(
-          [
-            { opacity: 0.55, transform: "translateY(4px)" },
-            { opacity: 1, transform: "translateY(0px)" },
-          ],
-          { duration: 250 },
-        );
-  }
-  function run() {
-    stop();
-    try {
-      frames = trace(algo.value, data.value);
-      $("#slider").max = frames.length - 1;
-      render(0);
-      $("#play").disabled = frames.length < 2;
-    } catch (e) {
-      frames = [];
-      fig.replaceChildren(el("p", e.message));
-      $("#comment").textContent = "Исправь входные данные и нажми «Показать».";
-      $("#count").textContent = "";
-      for (const id of ["play", "next", "prev"]) $("#" + id).disabled = true;
-    }
-  }
-  function change() {
-    const k = algo.value,
-      c = config[k];
-    $("#concept").textContent = c[3];
-    $("#question").textContent = c[4];
-    $("#complexity").textContent = c[2];
-    data.value = c[1];
-    $("form").hidden = !c[1];
-    $("#prompt").textContent = ["balance", "brackets"].includes(k)
-      ? "Своя последовательность"
-      : k === "edit"
-        ? "Два слова"
-        : k === "stairs"
-          ? "Число ступеней"
-          : "Числа через пробел";
-    $("#presets").replaceChildren();
-    if (k === "brackets" || k === "balance")
-      for (const s of [
-        "(())",
-        "())",
-        "()(",
-        ...(k === "brackets" ? ["([)]", "([])"] : []),
-      ]) {
-        let b = el("button", s);
-        b.onclick = () => {
-          data.value = s;
-          run();
-        };
-        $("#presets").append(b);
-      }
-    run();
-  }
-  algo.value = Object.hasOwn(config, location.hash.slice(1))
-    ? location.hash.slice(1)
-    : "brackets";
-  algo.onchange = () => {
-    change();
-    if(parent!==window)parent.postMessage({forgeAlgorithm:algo.value},"*");
-    else history.replaceState(null,"","#"+algo.value);
-  };
-  $("#reset").onclick = change;
-  $("form").onsubmit = (e) => {
-    e.preventDefault();
-    run();
-  };
-  $("#prev").onclick = () => {
-    stop();
-    render(pos - 1);
-  };
-  $("#next").onclick = () => {
-    stop();
-    render(pos + 1);
-  };
-  $("#slider").oninput = (e) => {
-    stop();
-    render(Number(e.target.value));
-  };
-  $("#play").onclick = () => {
-    if (timer) return stop();
-    if (pos >= frames.length - 1) render(0);
-    $("#play").textContent = "Ⅱ Пауза";
-    timer = setInterval(() => render(pos + 1), Number($("#speed").value));
-  };
-  $("#speed").onchange = () => {
-    if (timer) {
-      stop();
-      $("#play").click();
-    }
-  };
-  document.onkeydown = (e) => {
-    if (e.defaultPrevented || e.target.closest?.("#book")) return;
-    if (["INPUT", "SELECT"].includes(e.target.tagName)) return;
-    if (e.key === "ArrowRight") $("#next").click();
-    if (e.key === "ArrowLeft") $("#prev").click();
-  };
-  change();
-}
-if (typeof module !== "undefined") module.exports = { config, trace };
+module.exports = { config, trace };

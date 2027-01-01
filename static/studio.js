@@ -15,10 +15,8 @@ function watch(k = "brackets") {
   const frame = element("iframe", "");
   frame.title = "Интерактивный алгоритм";
   if (window.localAtlas)
-    frame.srcdoc = window.localAtlas.replaceAll(
-      "location.hash.slice(1)",
-      JSON.stringify(k || "brackets"),
-    );
+    frame.srcdoc = window.localAtlas.replace('data-initial=""',
+      'data-initial="'+(/^[a-z0-9_-]+$/i.test(k)?k:"brackets")+'"');
   else frame.src = "/static/atlas.html#" + (k || "brackets");
   $("#screen").replaceChildren(frame);
   $("#viewer").showModal();

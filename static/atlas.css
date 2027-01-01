@@ -24,7 +24,7 @@ header {
   border-bottom: 1px solid #dfe5ec;
 }
 #complexity {
-  color: #2358d6;
+  color: #463993;
 }
 button,
 select,
@@ -59,7 +59,7 @@ label,
 small,
 .label {
   font-size: 12px;
-  color: #60728a;
+  color: #515f79;
   font-weight: 600;
 }
 .line,
@@ -77,9 +77,9 @@ footer,
 }
 #play,
 form button[type="submit"] {
-  background: #2858da;
+  background: #5346ab;
   color: white;
-  border-color: #2858da;
+  border-color: #5346ab;
 }
 #presets button {
   font: 14px monospace;
@@ -118,13 +118,13 @@ form button[type="submit"] {
     transform 0.22s;
 }
 .active {
-  background: #275ade;
+  background: #5346ab;
   color: white;
   transform: translateY(-3px);
 }
 .matched {
-  background: #c9f7e6;
-  color: #10584a;
+  background: #dce0fb;
+  color: #332e74;
 }
 .bad {
   background: #ffe0dc;
@@ -139,26 +139,26 @@ form button[type="submit"] {
   color: #70819a;
 }
 .stack .cell:last-child {
-  outline: 2px solid #3068e7;
+  outline: 2px solid #7166b8;
   outline-offset: 1px;
 }
-svg {
+#figure svg {
   display: block;
   width: 100%;
   height: 220px;
 }
-circle,
-line {
+#figure circle,
+#figure line {
   transition:
     fill 0.24s,
     stroke 0.24s;
 }
-svg text {
+#figure svg text {
   font: bold 14px monospace;
   text-anchor: middle;
   dominant-baseline: central;
 }
-section {
+#forgeAtlas section {
   display: flex;
   align-items: baseline;
   gap: 15px;
@@ -178,7 +178,7 @@ section {
 #slider {
   width: 100%;
   padding: 0;
-  accent-color: #305ee4;
+  accent-color: #5346ab;
 }
 footer {
   justify-content: center;
@@ -193,7 +193,7 @@ details {
 }
 summary {
   cursor: pointer;
-  color: #2858da;
+  color: #5346ab;
   font-weight: 600;
 }
 @media (max-width: 500px) {
@@ -213,7 +213,7 @@ summary {
   #figure {
     padding: 10px;
   }
-  section {
+  #forgeAtlas section {
     display: block;
   }
   #comment {
@@ -223,7 +223,7 @@ summary {
     letter-spacing: 0;
     font-size: 10px;
   }
-  svg {
+  #figure svg {
     height: 170px;
   }
 }
@@ -232,3 +232,13 @@ summary {
     transition: none !important;
   }
 }
+
+#forgeAtlas footer {flex-wrap:wrap}
+#forgeAtlas :focus-visible {outline:3px solid #7366bb;outline-offset:3px}
+#forgeAtlas .atlasReview {margin:20px 0;padding:16px 20px;background:white;border:1px solid #dfe3ef;border-radius:16px}
+.atlasReview h3 {margin:0;font-size:16px}
+.atlasReview p {line-height:1.65;margin:8px 0 14px}
+.atlasReview button {background:#f1effc;color:#473a98;font-weight:550;padding:10px 16px}
+.atlasReview [role=status] {border-left:3px solid #8175c5;padding:4px 14px}
+.atlasReview [role=status] p {margin-bottom:0}
+#forgeAtlas #slider:disabled {opacity:.45;cursor:default}

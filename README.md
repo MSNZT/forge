@@ -157,4 +157,5 @@ bash start.sh
 - track/*.lab содержит объяснения, тесты и ответы, track/guide.py добавляет задания на рассуждение. После редактирования выполни `python3 track/build.py` с gofmt в PATH, затем `python3 reader.py` и `python3 standalone.py`. Готовый compiled.json включён в архив.
 - В sdk находятся go.mod, go.sum и список для прогрева зависимостей. После их изменения пересобери `python3 build_images.py go` при наличии базовых образов.
 - В server.py находятся локальные HTTP и WebSocket, в runtime.py жизненный цикл стенда. Упражнения не получают сокет Docker хоста. Выбор режима вложенного Docker и его риски описаны выше.
-- static/app.js управляет редактором, терминалом и прогрессом, studio.js режимами занятий, atlas.js алгоритмами. В учебной среде нет платных сервисов и внешнего оценщика.
+- В frontend/Atlas.tsx находится интерфейс атласа, в static/atlas.js расчёт шагов, в frontend/AtlasAnswers.ts разборы. Курс и автономная книга используют одни компоненты React. За подсветку и копирование кода отвечает frontend/Snippet.tsx, за выделение выражений в тексте — frontend/Formatting.ts.
+- После изменения исходников фронтенда или static/atlas.js пересобери static/lab.js командой `npm run build --prefix frontend`. При первой сборке установи зависимости через `npm ci --prefix frontend`. Для обычного прохождения курса достаточно готовой сборки из репозитория.

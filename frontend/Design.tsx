@@ -1,3 +1,4 @@
+import {Snippet} from "./Snippet"
 import {Fragment,useMemo,useState} from "react"
 
 export type ProjectSpec={
@@ -107,7 +108,7 @@ export function DesignProject({id,project}:{id:string;project:ProjectSpec}){
     {brief.map(([title,lines])=><Fragment key={title}>
       <h2>{title}</h2><ul>{lines.map(line=><li key={line}>{line}</li>)}</ul>
     </Fragment>)}
-    <section className="referenceBlock"><h3>Интерфейс приложения</h3><pre>{contract}</pre></section>
+    <section className="referenceBlock"><h3>Интерфейс приложения</h3><Snippet>{contract}</Snippet></section>
     <h2>Мой ER-эскиз</h2>
     <p>Одна строка соответствует одной таблице. Отметь звёздочкой каждое поле первичного ключа (PK). Для внешнего ключа (FK) после знака &gt; укажи таблицу и поле. В примере каждая книга ссылается на автора.</p>
     <samp>{"authors: *id, name\nbooks: *id, author_id > authors.id, title"}</samp>

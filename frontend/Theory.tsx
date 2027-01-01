@@ -1,3 +1,4 @@
+import {Snippet,CodeLesson} from "./Snippet"
 import {algorithmLab} from "./Algorithms"
 import {checkoutExperiment} from "./Checkout"
 import {postgresExperiment} from "./Postgres"
@@ -46,7 +47,7 @@ function Prediction({x,format}:{x:Intro;format:TheoryProps["format"]}){
   const ref=useRef<HTMLParagraphElement>(null)
   useLayoutEffect(()=>{if(ref.current&&choice!==undefined)format(ref.current)},[choice,format])
   return <>
-    <div className="primer"><p className="goal">{x.story}</p><pre data-lang={x.language}>{x.example}</pre><p>{x.walk}</p></div>
+    <div className="primer"><p className="goal">{x.story}</p><Snippet primer data-lang={x.language}>{x.example}</Snippet><p>{x.walk}</p></div>
     <section className="reasoning"><h3>{x.prompt}</h3>
       {x.options.map((option,i)=><button key={i} disabled={choice!==undefined}
         className={"thinkAction"+(choice!==undefined&&i===x.correct?" correct":"")}
@@ -60,7 +61,7 @@ function Term({pair:[name,text]}:{pair:Pair}){
 }
 function Paragraph({text}:{text:string}){
   const transcript=text.startsWith("$ ")
-  return transcript||text.startsWith("    ")?<pre className={transcript?"transcript":undefined}>{text.replace(/^    /gm,"")}</pre>:<p>{text}</p>
+  return transcript||text.startsWith("    ")?<Snippet className={transcript?"transcript":undefined}>{text.replace(/^    /gm,"")}</Snippet>:<p>{text}</p>
 }
 const servicePositions:Record<string,number>={"02":3,"03":1,"04":2,"05":5,"06":4,"07":2,17:6,10:3,38:6,73:3,98:12,101:3,"08":7,12:3,13:2,15:3,36:8,37:8,39:10,54:2,55:2,66:4,80:2,59:4,72:3}
 const commandLessons=new Set("18 31 61 63 67 72 74 115 117 118 119 120 98 99 100 101 104".split(" "))
@@ -99,7 +100,7 @@ export function Theory({lesson:m,coach,deps,model,format}:TheoryProps){
     }
     return null
   }
-  const example=<><pre data-commands={Number(m.id)<=16||commandLessons.has(m.id)?"true":undefined}>{x.code}</pre><p>{x.why}</p></>
+  const example=<><Snippet data-commands={Number(m.id)<=16||commandLessons.has(m.id)?"true":undefined}>{x.code}</Snippet><p>{x.why}</p></>
   function explain(i:number){
     const data=dataExample(m.id,i)
     return <>
@@ -109,7 +110,7 @@ export function Theory({lesson:m,coach,deps,model,format}:TheoryProps){
       {widget("explain",i)}
       {m.guide?.map(([title,body,sample,walk,after],j)=>after===i&&<Fragment key={j}>
         <h3 className="exampleCaption">{title}</h3><p>{body}</p>
-        {sample&&<pre className={sample.startsWith("$ ")?"transcript":undefined}>{sample}</pre>}{walk&&<p>{walk}</p>}
+        {sample&&<Snippet className={sample.startsWith("$ ")?"transcript":undefined}>{sample}</Snippet>}{walk&&<p>{walk}</p>}
       </Fragment>)}
     </>
   }
@@ -120,7 +121,7 @@ export function Theory({lesson:m,coach,deps,model,format}:TheoryProps){
       <h2>{title}</h2><p>{text}</p>{i+1===m.exampleAfter&&example}{explain(i+1)}
     </Fragment>)
     if(m.readingSections)return m.readingSections.map(([title,text,commands],i)=><Fragment key={i}>
-      <h2>{title}</h2><p>{text}</p>{commands&&<pre className="transcript">{commands}</pre>}
+      <h2>{title}</h2><p>{text}</p>{commands&&<Snippet className="transcript">{commands}</Snippet>}
       {i+1===(m.trace?.after??1)&&experiment(i+1)}
       {i+1===(m.trace?.exampleAfter??2)&&example}{explain(i+1)}{widget("after",i+1)}
     </Fragment>)
@@ -142,12 +143,12 @@ export function Theory({lesson:m,coach,deps,model,format}:TheoryProps){
     </Fragment>)}{concepts(parts.length)}</>
   }
   const c=m.caseStudy
-  return <>
+  return <CodeLesson.Provider value={m}>
     {m.opening&&<section className="lessonOpening">{m.opening.map(([heading,...paragraphs],i)=><Fragment key={i}>
       {heading&&<h3>{heading}</h3>}
       {paragraphs.map((text,j)=>{
         const sample=text.match(/^>(\w+) ([\s\S]+)$/)
-        return sample?<pre key={j} data-lang={sample[1]}>{sample[2]}</pre>:<p key={j}>{text}</p>
+        return sample?<Snippet key={j} data-lang={sample[1]}>{sample[2]}</Snippet>:<p key={j}>{text}</p>
       })}{widget("opening",i)}
     </Fragment>)}</section>}
     {explain(0)}{widget("before",0)}{body()}
@@ -161,14 +162,14 @@ export function Theory({lesson:m,coach,deps,model,format}:TheoryProps){
       <p>{c.prompt}</p><Reveal label="Сверить рассуждение" style="explanation" text={c.explanation} format={format}/></section>}
     {x.question&&x.question!==coach?.question&&<section className="lessonSectionBlock"><h3>{x.question}</h3>
       <Reveal label="Сверить ответ" text={x.answer} format={format}/></section>}
-    {coach&&<section className="lessonSectionBlock"><h3>{coach.title}</h3><p>{coach.intro}</p><pre>{coach.code}</pre><p>{coach.why}</p></section>}
+    {coach&&<section className="lessonSectionBlock"><h3>{coach.title}</h3><p>{coach.intro}</p><Snippet>{coach.code}</Snippet><p>{coach.why}</p></section>}
     {!!deps.length&&<section className="lessonSectionBlock"><h3>Связанные темы</h3>
       {deps.map(d=><button key={d.title} className="topicLink" onClick={d.open}>{d.title} →</button>)}</section>}
     {!!m.links?.length&&<section className="lessonSectionBlock"><h3>Документация</h3>
       {m.links.map(url=><a key={url} className="reference" href={url} target="_blank" rel="noopener noreferrer">
         {url==="https://go.dev/tour/basics/4"?"Функции в интерактивном учебнике Go":new URL(url).hostname+" / "+url.split("/").filter(Boolean).pop()}
       </a>)}</section>}
-  </>
+  </CodeLesson.Provider>
 }
 
 const examplePositions:Record<string,number>={

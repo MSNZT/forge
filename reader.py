@@ -22,7 +22,7 @@ def asset(match):
     return ""
 
 page=re.sub(r'<(?:script defer src|link rel="stylesheet" href)="/static/([^"]+)"\s*/?>(?:</script>)?',asset,page)
-atlas=read("atlas.html").replace('<link rel="stylesheet" href="atlas.css">',"<style>"+read("atlas.css")+"</style>").replace('<script defer src="atlas.js"></script>',"").replace("</body>","<script>"+read("atlas.js")+"</script></body>")
+atlas=read("atlas.html").replace('<link rel="stylesheet" href="atlas.css">',"<style>"+read("atlas.css")+"</style>").replace('<script defer src="lab.js"></script>',"").replace("</body>","<script>"+read("lab.js").replace("</script",r"<\/script")+"</script></body>")
 svg=base64.b64encode((assets/"workshop.svg").read_bytes()).decode()
 license="\n".join(read(f"vendor/{f}") for f in ("LICENSE","LICENSE-fit"))
 inline="<script>/*"+license+"*/\nwindow.forgeBook="+as_js(data)+";window.localAtlas="+as_js(atlas)+";</script>"

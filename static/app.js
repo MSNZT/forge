@@ -1,4 +1,5 @@
 "use strict";
+const {formatLessonText,formatProse}=ForgeTask;
 const $ = (q) => document.querySelector(q);
 const element = (tag, text, cls = "") => {
   const e = document.createElement(tag);
@@ -179,7 +180,7 @@ function read(mode = "task") {
     const solved=!!(session ? session.passed[task.id] : done(task));
     const blind=!!(task.assessmentOnly || session?.blind && (session.assessment || !solved));
     ForgeTask.mount(r,{
-      task, lesson:lesson.id, label:session ? session.kind : lesson.title,
+      task, codeLesson:lesson, lesson:lesson.id, label:session ? session.kind : lesson.title,
       steps:session ? [] : lesson.items.map(t=>({
         title:t.title,current:t===task,done:done(t),
         href:routing.taskPath(t,"task",careerBlock(lesson)?career:null)
@@ -192,7 +193,7 @@ function read(mode = "task") {
       project:task.brief && task.contract ? {brief:task.brief,contract:task.contract,store:draftStore} : undefined,
       previous:task.id!=="60-final" ? undefined : session ? session.reserve :
         draftStore.getItem("forge-passed-60-reserve") || draftStore.getItem("forge-code-60-reserve"),
-      decorate:node=>colorExamples(node,lesson)
+      decorate:node=>formatProse(node)
     });
   } else if (mode === "theory") {
     lessonBody(r, moduleNow);
@@ -202,7 +203,7 @@ function read(mode = "task") {
     ForgeTask.mountWriting(writing,writingProps(mode,moduleNow));
   }
   if(session)ForgeTask.renderBar(r,session,summary);
-  colorExamples(r, moduleNow);
+  formatProse(r);
   nav();
   if (!session) setNextLabel();
   r.scrollTop = mode === "theory" ? lessonOffsets.get(moduleNow.id)?.top || 0 : 0;

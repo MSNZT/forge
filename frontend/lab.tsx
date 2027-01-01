@@ -1,3 +1,4 @@
+import {Snippet,CodeLesson} from "./Snippet"
 import {DesignProject,type ProjectSpec} from "./Design"
 import {link} from "./Navigation"
 export {renderTools} from "./Workbench"
@@ -21,7 +22,7 @@ type Task = Readonly<{
   review?:string; stack?:string; kind?:boolean; services?:string[]
 }>
 type Props = {
-  task:Task; lesson:string; label:string; steps:Step[]; reading:boolean
+  codeLesson:{id:string;go?:boolean;capstone?:boolean};task:Task; lesson:string; label:string; steps:Step[]; reading:boolean
   blind:boolean; solved:boolean; progress?:[number,boolean]; session:boolean
   schema?:string; capstone:boolean; previous?:string; incident:boolean
   watch?:()=>void; project?:ProjectSpec; decorate:(root:HTMLElement)=>void
@@ -56,7 +57,7 @@ function Guidance({task,solved,decorate}:Props) {
       {["Подсказка","Показать подход","Разобрать пример"][count]}
     </button>}
     {visible ? <section className="workedAnswer">
-      <h3>Эталонное решение</h3><pre data-solution={task.file||""}>{task.answer}</pre>
+      <h3>Эталонное решение</h3><Snippet data-solution={task.file||""}>{task.answer}</Snippet>
     </section> : <button className="thinkAction" onClick={()=>setVisible(true)}>Показать эталон</button>}
   </div>
 }
@@ -66,13 +67,13 @@ function Context({task,lesson,watch,incident,reading,schema,solved}:Props) {
     task.starter?.split("\n").filter(line=>line.startsWith("func ")).at(-1)
   return <>
     {task.review && solved && <p className="note">Разбор смены. {task.review} В заметках запиши влияние, причину и профилактику.</p>}
-    {signature && !task.id.endsWith("-final") && <pre className="signature">{signature.replace(/\s*\{$/,"")}</pre>}
+    {signature && !task.id.endsWith("-final") && <Snippet className="signature">{signature.replace(/\s*\{$/,"")}</Snippet>}
     {lesson==="74" && <p className="filetip">Начни с ./inspect и cat worker.json. Проверь worker.log. Меняй только worker.json, затем выполни ./run.</p>}
     {incident && lesson==="61" && <p className="filetip">Стартовая информация доступна в api.log и service.py. Штатный запуск через bash start-api. После исправления проверь оба адреса.</p>}
     {watch && <button className="demo" onClick={watch}>▷　Посмотреть по шагам</button>}
-    {schema && <section className="referenceBlock"><h3>{task.inputSchema?"Исходные таблицы":"Схема и данные стенда"}</h3><pre>{schema}</pre></section>}
+    {schema && <section className="referenceBlock"><h3>{task.inputSchema?"Исходные таблицы":"Схема и данные стенда"}</h3><Snippet>{schema}</Snippet></section>}
     {reading && <p className="firstTip">Режим чтения. Для запуска кода и проверки решений открой сайт через bash start.sh.</p>}
-    {reading && task.starter && <section className="referenceBlock"><h3>Шаблон {task.file||"solution.go"}</h3><pre>{task.starter}</pre></section>}
+    {reading && task.starter && <section className="referenceBlock"><h3>Шаблон {task.file||"solution.go"}</h3><Snippet>{task.starter}</Snippet></section>}
   </>
 }
 
@@ -92,7 +93,7 @@ function TaskPage(props:Props) {
     {example && <figure className="taskUsage"><figcaption>Пример входных данных и результата</figcaption>
       {example.split("\n").map((line,i)=><samp key={i}>{line}</samp>)}</figure>}
     {project && <DesignProject key={task.id} id={task.id} project={project}/>}
-    {previous && <section className="previousWork"><h3>Моё решение предыдущего шага</h3><pre data-solution="solution.go">{previous}</pre></section>}
+    {previous && <section className="previousWork"><h3>Моё решение предыдущего шага</h3><Snippet data-solution="solution.go">{previous}</Snippet></section>}
     {!session && !reading && task.id==="76-add" && <p className="firstTip">Замени строку panic(...) на return и выражение с goods и fee. Запусти среду и нажми «Проверить».</p>}
     {task.file && !reading && task.id!=="76-add" && <p className="filetip">Файл {task.file} · В редакторе проверка автоматически записывает код. В терминале проверяется версия на диске.</p>}
     {!blind && <Guidance {...props}/>}
@@ -110,7 +111,7 @@ export function mount(host:HTMLElement,props:Props){
   const next=createRoot(host)
   root=next
   // The host updates the lesson toolbar and formats code after this call.
-  flushSync(()=>next.render(<TaskPage {...props}/>))
+  flushSync(()=>next.render(<CodeLesson.Provider value={props.codeLesson}><TaskPage {...props}/></CodeLesson.Provider>))
 }
 
 export function mountWriting(host:HTMLElement,props:Writing){
@@ -137,3 +138,11 @@ export {createSearch} from "./Search"
 export {mountModeMenu} from "./ModeMenu"
 
 export {goExamples} from "./goExamples"
+
+export {formatLessonText,formatProse} from "./Formatting"
+export {mountAtlas} from "./Atlas"
+export {config as visuals} from "../static/atlas.js"
+
+import {mountAtlas} from "./Atlas"
+const atlasHost=document.getElementById("forgeAtlas")
+if(atlasHost)mountAtlas(atlasHost,atlasHost.dataset.initial||location.hash.slice(1))

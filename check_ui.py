@@ -333,7 +333,7 @@ window.addEventListener("load", async () => {
       const chapters=["42","47"].map(moduleBy);
       const key="independent-"+chapters[0].items[0].id;
       const previous=localStorage.getItem(key);
-      const release=ForgeTask.mountBook(host,{chapters,visuals:{},open:()=>{},format:formatLessonText,decorate:colorExamples});
+      const release=ForgeTask.mountBook(host,{chapters,visuals:{},open:()=>{},format:formatLessonText,decorate:formatProse});
       try{
         const pick=async i=>{
           const nav=host.querySelector("select");
@@ -360,6 +360,42 @@ window.addEventListener("load", async () => {
         release();
         if(previous===null)localStorage.removeItem(key);
         else localStorage.setItem(key,previous);
+      }
+    }
+    {
+      const host=document.createElement("div");
+      const keys=Object.keys(ForgeTask.visuals);
+      expect(keys.length>=33,"Состав атласа");
+      for(const key of keys){
+        const release=ForgeTask.mountAtlas(host,key);
+        try{
+          const get=selector=>host.querySelector(selector);
+          expect(get("#algo").value===key && get("#count").textContent && !get("[role=alert]"),"Пример атласа "+key);
+          expect(!get(".atlasReview [role=status]"),"Ответ скрыт "+key);
+          get(".atlasReview button").click();
+          await Promise.resolve();
+          expect(get(".atlasReview [role=status] p")?.textContent.length>60,"Разбор атласа "+key);
+          if(key==="balance"){
+            const slider=get("#slider");
+            slider.value=slider.max;
+            slider.dispatchEvent(new Event("input",{bubbles:true}));
+            await Promise.resolve();
+            expect(get("#figure .row:last-child .cell.bad") && get("#comment").textContent.includes("false") &&
+              [...host.querySelectorAll(".cell.bad")].some(c=>c.textContent==="-1"),"Отрицательный баланс при лишней закрывающей скобке");
+          }
+          if(key==="binary"){
+            const input=get("#data");
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(input,"4 1 3");
+            input.dispatchEvent(new Event("input",{bubbles:true}));
+            await Promise.resolve();
+            get("form").dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}));
+            await Promise.resolve();
+            expect(get("[role=alert]") && get("#slider").disabled && get("#next").disabled,"Неверный порядок чисел");
+            get("#reset").click();
+            await Promise.resolve();
+            expect(!get("[role=alert]") && !get("#slider").disabled,"Сброс ошибки атласа");
+          }
+        }finally{release()}
       }
     }
     const requestedLessons = new Set(window.forgeCheckLessons);
@@ -989,10 +1025,17 @@ window.addEventListener("load", async () => {
         try {
           for(const [copy, expected] of [[primerCopy,"pwd"], [exampleCopy,"whoami\\npwd"]]){
             copied = undefined;
-            await copy.onclick();
+            copy.click(); await Promise.resolve(); await Promise.resolve();
             expect(copied===expected, "01 · буфер обмена · ожидалось "+JSON.stringify(expected)+", получено "+JSON.stringify(copied));
             readable(copy);
           }
+          navigator.clipboard.writeText=async()=>{throw new Error("Clipboard unavailable")};
+          exampleCopy.click();
+          await idle();
+          const manual=example.closest(".codeWindow").querySelector(".manualCopy");
+          expect(manual?.value==="whoami\\npwd" && manual.selectionStart===0 && manual.selectionEnd===manual.value.length,
+            "Ручное копирование без приглашения и вывода");
+          manual.blur();
         } finally { delete navigator.clipboard; }
         expect($("#start").closest("#welcome"), "Запуск Bash");
       }
