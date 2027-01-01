@@ -65,7 +65,9 @@ export type Catalog={
 export type Selection={topic:string;area:string;pool:string}
 export const areas:[string,string][]=[
   ["both","Все инциденты"],["61","HTTP и Linux"],["100","Витрина · PostgreSQL и Redis"],
-  ["74","Kafka и RabbitMQ"],["145","Checkout · тревога 503"]
+  ["74","Kafka и RabbitMQ"],["145","Checkout · тревога 503"],
+  ["151","Nginx и маршруты"],["152","PostgreSQL под нагрузкой"],
+  ["153","Git и выпуск"],["154","Kubernetes и пробы"]
 ]
 export function candidates(c:Catalog,duty:boolean,{topic,area,pool}:Selection){
   const track=c.tracks.find(t=>topic==="topic:"+t.key||(topic==="alg"&&t.key==="algo"))
@@ -108,7 +110,11 @@ const skills:Record<string,string>={
   "61":"Отличить отказ соединения от HTTP 503, найти процесс и проверить журнал.",
   "100":"Сравнить цену в PostgreSQL, Redis и ответе API. Исправить источник расхождения.",
   "74":"Проверить доставку события и восстановить обработку без повторного эффекта.",
-  "145":"Связать ошибку заказа с метриками и трассировкой, проверить снятие тревоги."
+  "145":"Связать ошибку заказа с метриками и трассировкой, проверить снятие тревоги.",
+  "151":"Отличить ошибку прокси от ошибки приложения и починить маршрут, путь или заголовок.",
+  "152":"Найти ожидающие процессы, восстановить пропущенные события и создать частичный индекс.",
+  "153":"Вернуть активный релиз, сверить контрольные суммы, найти коммит в reflog и закрыть дыру в конвейере.",
+  "154":"Починить selector, пробу готовности, порт Service и откатить плохую ревизию Deployment."
 }
 export function shifts(modules:LessonStatus[],progress:Progress){
   const lessons=new Map(modules.map(m=>[m.id,m]))

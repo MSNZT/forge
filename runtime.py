@@ -340,6 +340,12 @@ class Lab:
             "test_service.py",
             "pipeline.sh",
             "routes.conf",
+            "nginx.conf",
+            "service.py",
+            "deploy",
+            "verify",
+            "preflight",
+            "switch-safe",
         }:
             raise LabError("Для этого задания редактор недоступен.")
         args = ("exec", "-w", "/lab", self.name, "python3", "-c")

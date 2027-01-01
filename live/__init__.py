@@ -147,6 +147,13 @@ def attach(modules, tasks):
             for t in m["items"]:
                 for d in (t, tasks[t["id"]]):
                     d.update(kind=True, backend=False, stack="Kubernetes · kind")
+        if m["id"] == "154":
+            m["kind"] = True
+            for t in m["items"]:
+                for d in (t, tasks[t["id"]]):
+                    d.update(kind=True, backend=False, stack="Kubernetes · kind")
+        if m["id"] == "147":
+            m["go"] = True
         names = profiles.get(m["id"], [])
         if not names:
             continue

@@ -32,6 +32,8 @@ for section in (
     "service_path",
     "pg_workshop",
     "checkout",
+    "projects",
+    "shifts_extra",
 ):
     import_module("." + section, __name__)
 for m in modules:

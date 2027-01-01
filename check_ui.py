@@ -296,7 +296,7 @@ window.addEventListener("load", async () => {
         for (const id of ids) expect(byID(id) && blockModules(block).includes(locate(byID(id))), id);
       }
     }
-    for(const [roleKey,index,count] of [["backend",1,10],["backend",2,6],["backend",4,4],["backend",6,4],["backend",7,9],["backend",8,2],["backend",10,7],["backend",12,2],["backend",13,4],["backend",22,3],["platform",1,3],["platform",2,3],["platform",3,5],["platform",4,6],["platform",5,5],["platform",11,5]]){
+    for(const [roleKey,index,count] of [["backend",1,10],["backend",2,6],["backend",4,4],["backend",6,4],["backend",7,9],["backend",8,2],["backend",10,8],["backend",12,2],["backend",13,4],["backend",23,3],["platform",1,3],["platform",2,3],["platform",3,5],["platform",4,6],["platform",6,6],["platform",12,5]]){
       const block=roleBy(roleKey).blocks[index];
       for(const exam of [false,true]){
         const ids=assessmentIds(block,exam);
@@ -315,7 +315,7 @@ window.addEventListener("load", async () => {
       pass("76");
       expect(recommended(false).join(",")===first.map(t=>t.id).join(","),"Практика по завершённому уроку Go");
       const shifts=practice.shifts(state.modules,progress);
-      expect(shifts.length===4 && !recommended(true).length,"Go не открывает инциденты");
+      expect(shifts.length===8 && !recommended(true).length,"Go не открывает инциденты");
       for(const shift of shifts){
         const required=moduleBy(shift.id).requires;
         expect(required.length && required.every(id=>moduleBy(id)),"Подготовка смены "+shift.title);
