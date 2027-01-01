@@ -53,9 +53,9 @@ export function Course(p:TrackProps){
     {!visible.length&&<p>Совпадений нет. <button onClick={()=>{search("");filter(false)}}>Сбросить фильтры</button></p>}
     <div className="syllabus">{visible.map(({lesson:l,tasks})=>{
       const n=l.tasks.filter(t=>t.done).length
-      return <article key={l.id} className={"syllabusLesson"+(p.resume?.id===l.id?" currentUnit":"")}>
+      return <article data-complete={n===l.tasks.length} key={l.id} className={"syllabusLesson"+(p.resume?.id===l.id?" currentUnit":"")}>
         <a className="routeLink unitHead" {...link(l.path)}>
-          <div><h2>{l.title}</h2><p>{l.summary}</p></div>
+          <div>{p.resume?.id===l.id?<small className="unitLabel">Продолжить здесь</small>:n===l.tasks.length?<small className="unitLabel">Пройдено</small>:null}<h2>{l.title}</h2><p>{l.summary}</p></div>
           <span className="unitStat" aria-label={`Решено ${n} из ${l.tasks.length}`}>{n} / {l.tasks.length}</span>
         </a>
         <div className="unitActions"><a className="routeLink unitTheory" {...link(l.path)}><BookOpen size={16} aria-hidden/> Теория</a>

@@ -1,4 +1,4 @@
-import {Headphones,Shuffle} from "lucide-react"
+import {Headphones,Shuffle,ArrowRight} from "lucide-react"
 import {completed,shifts,type Catalog} from "./Practice"
 
 export type Training={
@@ -14,13 +14,13 @@ export function NextPractice({training,lesson}:{training:Training;lesson?:string
     d.id===lesson||modules.find(m=>m.id===d.id)?.requires?.includes(lesson)))
   if(!practice&&!available.length)return null
   return <section className="nextPractice" aria-label="Рекомендуемая тренировка">
-    {practice&&<button type="button" onClick={()=>setup("Практика",lesson??"completed")}>
+    {practice&&<button data-mode="practice" type="button" onClick={()=>setup("Практика",lesson??"completed")}>
       <Shuffle size={19} aria-hidden/><span><b>Практика без подсказок</b>
-      <small>{lesson?"Закрепи этот урок в случайном порядке":"Пройдено уроков для тренировки · "+eligible.length}</small></span>
+      <small>{lesson?"Закрепи этот урок в случайном порядке":"Уроков в подборке · "+eligible.length}</small></span><ArrowRight size={18} aria-hidden/>
     </button>}
-    {available.length>0&&<button type="button" onClick={()=>setup("Дежурство",available.length===1?available[0].id:"ready")}>
+    {available.length>0&&<button data-mode="shift" type="button" onClick={()=>setup("Дежурство",available.length===1?available[0].id:"ready")}>
       <Headphones size={19} aria-hidden/><span><b>Можно на дежурство</b>
-      <small>{available.length===1?available[0].title:"Подготовлено тем · "+available.length}</small></span>
+      <small>{available.length===1?available[0].title:"Подготовлено тем · "+available.length}</small></span><ArrowRight size={18} aria-hidden/>
     </button>}
   </section>
 }

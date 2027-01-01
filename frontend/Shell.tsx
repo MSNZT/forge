@@ -1,6 +1,6 @@
 import {createRoot,type Root} from "react-dom/client"
 import {createPortal,flushSync} from "react-dom"
-import {Keyboard,Terminal,Files,ArrowLeft,PanelLeft} from "lucide-react"
+import {Keyboard,Terminal,Files,ArrowLeft,PanelLeft,BookOpen,SquareTerminal,NotebookPen} from "lucide-react"
 import type {Round} from "./Practice"
 
 type Mode="theory"|"task"|"notes"|"recap"
@@ -9,7 +9,7 @@ type Controls={
   round:Round|null;position:string;next:string;career:boolean
   read:(mode:Mode)=>void;back:()=>void;move:(direction:number)=>void
 }
-const tabs=[["theory","Урок"],["task","Задание"],["notes","Заметки"]] as const
+const tabs=[["theory","Урок",BookOpen],["task","Задание",SquareTerminal],["notes","Заметки",NotebookPen]] as const
 function LessonControls(p:Controls){
   const {round,busy,mode}=p
   const restricted=!!(round?.blind&&(round.assessment||!round.passed[p.id]))
@@ -24,8 +24,8 @@ function LessonControls(p:Controls){
     }else p.move(direction)
   }
   return <>
-    {tabs.map(([id,label])=><button key={id} id={id} aria-controls="read" aria-pressed={mode===id}
-      className={mode===id?"selected":undefined} hidden={id==="theory"&&restricted} onClick={()=>p.read(id)}>{label}</button>)}
+    {tabs.map(([id,label,Icon])=><button key={id} id={id} aria-controls="read" aria-pressed={mode===id}
+      className={mode===id?"selected":undefined} hidden={id==="theory"&&restricted} onClick={()=>p.read(id)}><Icon aria-hidden size={16}/>{label}</button>)}
     {createPortal(<>
       <button id="prev" title={theory?backLabel:"Назад"} aria-label={theory?backLabel:"Назад"}
         disabled={busy||round?.pos===0} onClick={()=>go(-1)}><ArrowLeft size={17} aria-hidden/></button>

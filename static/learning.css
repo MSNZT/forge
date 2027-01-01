@@ -1,23 +1,17 @@
 /* Catalogue and reading components. Keep the workbench independent of page navigation. */
-#campus .studyPlan, #campus .modelMap {
+#campus .modelMap {
   margin:22px 0 28px; padding:22px 24px; background:white;
   border:1px solid #e3e5ee; border-radius:20px;
 }
-#campus .studyPlan .planHeader {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-#campus .studyPlan h2,#campus .modelMap h2 {margin:0;font-size:21px}
-#campus .studyPlan .back {margin:0;padding:9px 13px}
-.studyPlan ol,.modelMap ol {list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0 0}
-#campus .studyPlan li a,.modelMap li {
+#campus .modelMap h2 {margin:0;font-size:21px}
+.modelMap ol {list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0 0}
+.modelMap li {
   width:100%;height:100%;display:flex;flex-direction:column;align-items:start;
   text-align:left;padding:16px;gap:6px;border-radius:13px;
   background:#f7f8fb;white-space:normal;overflow-wrap:anywhere;color:#192342;
 }
-#campus .studyPlan li a:hover {background:var(--tint)}
-#campus .studyPlan .onPath a {background:var(--tint);color:var(--accent-ink)}
-#campus .studyPlan .onPath a:hover {background:#dce4f6}
-#campus .studyPlan small {font-size:11px;letter-spacing:.07em;color:inherit;text-transform:uppercase}
-#campus .studyPlan b,.modelMap strong {font-size:17px}
-#campus .studyPlan li span,.modelMap li span {font:14px/1.5 system-ui;color:#515e72}
+.modelMap strong {font-size:17px}
+.modelMap li span {font:14px/1.5 system-ui;color:#515e72}
 .modelMap ol {grid-template-columns:repeat(4,minmax(0,1fr));margin:15px 0}
 .modelMap li {border-left:3px solid #7962d2}
 .modelMap li:nth-child(3){background:#e5f6ef;border-color:#33947c}
@@ -43,10 +37,8 @@
 #read .rentalDemo output {display:block;margin:12px 0 0;color:#254561;line-height:1.6;font-size:15px}
 #read .referenceBlock pre {white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:740px) {
-  #campus .studyPlan,#campus .modelMap {padding:15px}
-  .studyPlan ol {grid-template-columns:1fr}
+  #campus .modelMap {padding:15px}
   .modelMap ol {grid-template-columns:repeat(2,minmax(0,1fr))}
-  #campus .studyPlan li a {padding:12px;gap:4px}
 }
 #read :is(.gitDemo,.integrationGraph) button {background:white;color:#314764;padding:9px 13px;font-size:14px;line-height:1.4;border:1px solid #d5deeb;border-radius:10px;white-space:normal}
 #read :is(.gitDemo,.integrationGraph) button:hover {background:#e2edfa}

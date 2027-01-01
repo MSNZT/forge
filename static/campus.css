@@ -928,15 +928,6 @@ body.full:not(.portal) main > .console { margin: 0; z-index: 8 }
 }
 
 /* Catalogue */
-#campus .resumeCard {
-  display:grid; grid-template-columns:minmax(0,1fr) 32%; align-items:center;
-  padding:24px 4%; border-radius:24px;
-  background:radial-gradient(ellipse at 87% 24%,#dfedff,transparent 58%),linear-gradient(112deg,#f1eeff,#e6e1ff);
-  border:1px solid #dfdef7;
-}
-#campus .resumeCard h1 { font-size:clamp(28px,3vw,40px); margin:0 0 11px; overflow-wrap:anywhere }
-#campus .resumeCard p { margin:0 0 18px; max-width:52ch; font-size:16px }
-.resumeCard img { width:100%; height:192px; object-fit:contain }
 #campus .sectionTitle { margin:30px 0 16px; flex-wrap:wrap }
 #campus .sectionTitle h2 { margin:0; font-size:24px }
 #campus .sectionTitle input { margin:0; max-width:340px; padding:11px 15px; border-radius:12px; font-size:15px }
@@ -1054,8 +1045,7 @@ body:not(.portal) .tabs button,body:not(.portal) footer button { padding:8px 13p
   #bar header { gap:6px }
 }
 @media(max-width:740px) {
-  #campus .resumeCard { grid-template-columns:1fr; padding:23px }
-  .resumeCard img,#bar header #total,#draftDock span,#promptDemo { display:none }
+  #bar header #total,#draftDock span,#promptDemo { display:none }
   #draftDock { padding:6px; justify-content:center }
   #draftDock #start { padding:7px 13px }
   body:not(.portal):not(.preview):not(.full) main { height:calc(100dvh - 61px) }
@@ -1185,7 +1175,6 @@ body:not(.portal) .tabs button,body:not(.portal) footer button { padding:8px 13p
 #campus .phase .phaseTitle span {display:block;line-height:1.55}
 #campus .phase .phaseTitle > div {min-width:0;overflow-wrap:anywhere}
 #campus .phase .bankTask {white-space:normal;text-align:left;padding:10px 18px}
-#campus .resumeCard .back {margin:6px 0;padding:12px}
 #read .lessonSectionBlock,#read .workedAnswer {border-top:1px solid #e6e5ef;padding:18px 0 0;margin-top:24px}
 #read .concept,#read .reasoning,#read .topicIntro {margin:20px 0;padding:4px 0 4px 16px;border-left:3px solid #8a75dd}
 #read .reasoning {border-color:#349681}

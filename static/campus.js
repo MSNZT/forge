@@ -121,6 +121,7 @@ function catalog(key,query="") {
     const first=!current && !selected && !session && !state.modules.some(m=>m.items.some(done));
     const banner=first ? {first:routing.lessonPath(moduleBy("76"),roleBy("backend"))} :
       lesson ? {
+        solved:lesson.items.filter(done).length,total:lesson.items.length,
         track:trackFor(lesson).name,title:current?.title || lesson.title,
         description:current ? lesson.title : lesson.summary,
         label:active ? "Вернуться в лабораторию →" : selected ? "Продолжить →" : "Начать урок →",

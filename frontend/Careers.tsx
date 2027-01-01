@@ -17,19 +17,21 @@ function pendingBlock(role:Career){
 export function StudyPlan({role}:{role:Career}){
   const pending=pendingBlock(role)
   const start=Math.max(0,Math.min(pending<0?Infinity:pending,role.blocks.length-3))
-  return <section className="studyPlan">
+  return <section className="studyPlan" aria-label="Ближайшие блоки профессии">
     <div className="planHeader"><h2>{role.name}</h2>
-      <a className="routeLink back" {...link(role.path)}>Вся программа →</a>
+      <a className="routeLink back" {...link(role.path)}>Программа →</a>
     </div>
     <ol>{role.blocks.slice(start,start+3).map((block,i)=>{
       const index=start+i
       const {solved,total}=totals(block.lessons)
       const parallel=role.key==="backend" && pending===0 && (index===1 || index===2)
-      const label=solved===total?"Практика пройдена":solved?"В работе":
-        pending===index?"Следующий блок":parallel?"Можно параллельно":"Далее"
+      const label=solved===total?"Пройдено":solved?"В работе":
+        pending===index?"Следующий блок":parallel?"Параллельно":"Далее"
       return <li key={block.path} className={index===pending?"onPath":undefined}>
         <a className="routeLink" {...link(block.path)}>
-          <small>{label}</small><b>{block.name}</b><span>{solved} из {total} заданий</span>
+          <i aria-hidden>{solved===total?<CheckCircle2 size={17}/>:<Circle size={13}/>}</i>
+          <div><small>{label}</small><b>{block.name}</b></div>
+          <span aria-label={`Зачтено ${solved} из ${total}`}>{solved}/{total}</span>
         </a>
       </li>
     })}</ol>
@@ -51,8 +53,8 @@ function Directory({careers}:{careers:Career[]}){
     </div>
     <div className="roleCards">{careers.map(role=>{
       const Icon=role.key==="backend"?CodeXml:Server
-      return <a key={role.key} className="routeLink roleCard" {...link(role.path)}>
-        <Icon size={28} aria-hidden/><h2>{role.name}</h2><p>{role.result}</p>
+      return <a key={role.key} className="routeLink roleCard" data-role={role.key} {...link(role.path)}>
+        <Icon size={30} aria-hidden/><h2>{role.name}</h2><p>{role.result}</p>
         <Progress role={role}/>
         <span className="careerAction">Смотреть программу <ArrowRight size={17} aria-hidden/></span>
       </a>
@@ -103,7 +105,7 @@ function Program({role,index,remember,assess}:Extract<Page,{role:Career}>){
       return <section key={block.path} id={"phase-"+i} tabIndex={-1} className={"phase"+(i===(selected??active)?" focus":"")}>
         <div className="phaseTitle">
           <div><a className="routeLink blockName" {...link(block.path)}>{block.name}</a><span>{block.goal}</span></div>
-          <em>{solved} / {total} задач</em>
+          <em>{solved} / {total} задач<progress value={solved} max={total} aria-label={block.name}/></em>
         </div>
         <div className="blockBody">
           {block.lessons.map(l=>{

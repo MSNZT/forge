@@ -178,6 +178,24 @@ window.addEventListener("load", async () => {
     expect(!document.querySelector("#myCourse"), "Лишняя вкладка");
     expect(document.querySelectorAll(".trackCard").length === tracks.length, "Каталог");
     expect(!tracks.some(t=>t.key==="python") && !state.modules.some(m=>[19,20,23,24,25,26,27,28,29,30,33].includes(+m.id)), "Состав каталога");
+    {
+      const dash=$("#campus .studyDashboard");
+      expect(dash?.querySelector(".focusLesson .cta") && dash.querySelector(".studyPlan"),"Продолжение и маршрут");
+      const groups=[...document.querySelectorAll(".groupPicker button")];
+      expect(groups.length>2 && groups[0].getAttribute("aria-pressed")==="true","Выбор группы");
+      const seen=new Set();
+      for(const tab of groups.slice(1)){
+        tab.click();await Promise.resolve();
+        const cards=[...document.querySelectorAll(".courseGroups .trackCard")];
+        expect(tab.getAttribute("aria-pressed")==="true" && cards.length>0,"Направления · "+tab.textContent);
+        for(const card of cards){
+          expect(!seen.has(card.dataset.track),"Повтор направления в группах "+card.dataset.track);
+          seen.add(card.dataset.track);
+        }
+      }
+      groups[0].click();await Promise.resolve();
+      expect(seen.size===tracks.length && document.querySelectorAll(".trackCard").length===tracks.length,"Все направления после сброса");
+    }
     for(const expression of [
       "total = total + 150", "80 × 3 = 240", "price * count + fee", "total := 850",
       "total >= 1000", "n - 1", "x!=0 && x<=42", "make([]int, 0, len(src))",
