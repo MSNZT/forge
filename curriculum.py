@@ -150,6 +150,16 @@ requirements = [
     "22", "134", "94", "94 136", "21 94", "138", "99 139",
     "32 64 98 97", "141 57 67", "142", "143 71", "144 68",
     "80",
+    "85 86 87 73 38 36 37",
+    "91 92 103",
+    "31 62 80 116 8",
+    "10 32 81 118 117",
+    "10 32 81 117 118",
+    "21 22 39 94 134 135 136 137 138",
+    "09 31 62 80 112 113 114 146",
+    "59 72 15 18",
+    "42 47 51 133 88",
+    "121 122 123 124 127 128 129 88",
 ]
 routes = [(name, ids, goal) for _, name, _, goal, ids in tracks]
 
@@ -249,6 +259,55 @@ def apply(modules, tasks):
             "https://www.rfc-editor.org/rfc/rfc7662.html",
             "https://www.keycloak.org/server/containers",
             "https://pkg.go.dev/golang.org/x/oauth2/clientcredentials",
+        ],
+        147: [
+            "https://pkg.go.dev/context",
+            "https://pkg.go.dev/net/http/httptest",
+            "https://go.dev/doc/effective_go#concurrency",
+        ],
+        148: [
+            "https://www.postgresql.org/docs/15/functions-datetime.html",
+            "https://www.postgresql.org/docs/15/functions-window.html",
+            "https://www.postgresql.org/docs/15/queries-with.html",
+        ],
+        149: [
+            "https://www.gnu.org/software/bash/manual/html_node/Exit-Status.html",
+            "https://www.gnu.org/software/coreutils/manual/html_node/mv-invocation.html",
+            "https://git-scm.com/docs/git-reflog",
+        ],
+        150: [
+            "https://nginx.org/en/docs/http/ngx_http_proxy_module.html",
+            "https://nginx.org/en/docs/http/ngx_http_log_module.html",
+            "https://docs.python.org/3/library/http.server.html",
+        ],
+        151: [
+            "https://nginx.org/en/docs/http/ngx_http_proxy_module.html",
+            "https://nginx.org/en/docs/http/ngx_http_log_module.html",
+        ],
+        152: [
+            "https://www.postgresql.org/docs/15/monitoring-stats.html",
+            "https://www.postgresql.org/docs/15/functions-info.html",
+            "https://www.postgresql.org/docs/15/sql-createindex.html",
+        ],
+        153: [
+            "https://git-scm.com/docs/git-reflog",
+            "https://www.gnu.org/software/coreutils/manual/html_node/sha2-utilities.html",
+            "https://www.gnu.org/software/coreutils/manual/html_node/ln-invocation.html",
+        ],
+        154: [
+            "https://kubernetes.io/docs/concepts/services-networking/service/",
+            "https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/",
+            "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/",
+        ],
+        155: [
+            "https://pkg.go.dev/sort",
+            "https://pkg.go.dev/encoding/json",
+            "https://go.dev/doc/modules/layout",
+        ],
+        156: [
+            "https://pkg.go.dev/bytes",
+            "https://pkg.go.dev/encoding/binary",
+            "https://go.dev/blog/slices-intro",
         ],
     }
     for title, ids, goal in routes:

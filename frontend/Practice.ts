@@ -65,11 +65,13 @@ export type Catalog={
 export type Selection={topic:string;area:string;pool:string}
 export const areas:[string,string][]=[
   ["both","Все инциденты"],["61","HTTP и Linux"],["100","Витрина · PostgreSQL и Redis"],
-  ["74","Kafka и RabbitMQ"],["145","Checkout · тревога 503"]
+  ["74","Kafka и RabbitMQ"],["145","Checkout · тревога 503"],
+  ["151","Nginx и маршруты"],["152","PostgreSQL под нагрузкой"],
+  ["153","Git и выпуск"],["154","Kubernetes и пробы"]
 ]
 export function candidates(c:Catalog,duty:boolean,{topic,area,pool}:Selection){
   const track=c.tracks.find(t=>topic==="topic:"+t.key||(topic==="alg"&&t.key==="algo"))
-  const ready=duty&&area==="ready"?new Set(shifts(c.modules,c.progress).filter(d=>d.ready).map(d=>d.id)):null
+  const ready=duty&&area==="ready"?new Set(shifts(c.modules,c.progress,c).filter(d=>d.ready).map(d=>d.id)):null
   const result=new Set<string>()
   for(const m of c.modules){
     if((m.engine&&!c.engine)||(m.kind&&!c.kind))continue
@@ -100,7 +102,7 @@ export function sample(ids:string[],size:number){
 }
 
 type Progress=Catalog["progress"]
-type LessonStatus=Pick<Lesson,"id"|"title"|"items"|"requires">
+type LessonStatus=Pick<Lesson,"id"|"title"|"items"|"requires"|"engine"|"kind">
 export function completed(lesson:LessonStatus,progress:Progress){
   return lesson.items.length>0 && lesson.items.every(t=>!!progress[t.id]?.[1])
 }
@@ -108,9 +110,13 @@ const skills:Record<string,string>={
   "61":"Отличить отказ соединения от HTTP 503, найти процесс и проверить журнал.",
   "100":"Сравнить цену в PostgreSQL, Redis и ответе API. Исправить источник расхождения.",
   "74":"Проверить доставку события и восстановить обработку без повторного эффекта.",
-  "145":"Связать ошибку заказа с метриками и трассировкой, проверить снятие тревоги."
+  "145":"Связать ошибку заказа с метриками и трассировкой, проверить снятие тревоги.",
+  "151":"Отличить ошибку прокси от ошибки приложения и починить маршрут, путь или заголовок.",
+  "152":"Найти ожидающие процессы, восстановить пропущенные события и создать частичный индекс.",
+  "153":"Вернуть активный релиз, сверить контрольные суммы, найти коммит в reflog и закрыть дыру в конвейере.",
+  "154":"Починить selector, пробу готовности, порт Service и откатить плохую ревизию Deployment."
 }
-export function shifts(modules:LessonStatus[],progress:Progress){
+export function shifts(modules:LessonStatus[],progress:Progress,env:Pick<Catalog,"engine"|"kind">){
   const lessons=new Map(modules.map(m=>[m.id,m]))
   return areas.slice(1).flatMap(([id,title])=>{
     const incident=lessons.get(id)
@@ -120,7 +126,8 @@ export function shifts(modules:LessonStatus[],progress:Progress){
       const lesson=lessons.get(key)
       return !lesson||!completed(lesson,progress)
     })
-    return [{id,title,skill:skills[id],total:required.length,ready:required.length>0&&!pending.length,
+    const blocked=incident.kind&&!env.kind?"Нужен стенд kind":incident.engine&&!env.engine?"Нужен вложенный Docker":""
+    return [{id,title,skill:skills[id],total:required.length,blocked,ready:!blocked&&required.length>0&&!pending.length,
       pending:pending.map(key=>({id:key,title:lessons.get(key)?.title??key}))}]
   })
 }

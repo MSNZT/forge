@@ -181,6 +181,25 @@ jq -e '.overwrite==true and .dashboard.uid=="shop-api"' board.json
     "board.json",
     '{"dashboard":{"panels":[]}}',
 )
+query(
+    "entry",
+    "Успешные ответы",
+    "Выбери текущее значение счётчика shop_requests_total для job = orders и code = 200. Верни один ряд с накопленным числом успешных ответов. В query.prom оставь одно выражение PromQL без curl. Проверка выполнит его в работающем Prometheus на двух выборках.\nПример\nДля 9 ответов 200 и 3 ответов 503 → 9",
+    "Отдельный ряд с code=200 не требует суммирования.",
+    "Используй селектор по job и code.",
+    'shop_requests_total{job="orders",code="200"}',
+    "ok",
+)
+query(
+    "exam",
+    "Доля успешных ответов",
+    "Вычисли по shop_requests_total долю ответов 200 среди всех запросов job = orders с момента старта. Верни один ряд со значением от 0 до 1. В query.prom оставь одно выражение PromQL без curl. Проверка выполнит его в работающем Prometheus на двух выборках.\nПример\nПри 9 ответах 200 и 3 ответах 503 → 0,75",
+    "Числитель и знаменатель должны иметь одинаковые метки после агрегации.",
+    "Раздели сумму code=200 на сумму всех запросов job=orders.",
+    'sum(shop_requests_total{job="orders",code="200"}) / sum(shop_requests_total{job="orders"})',
+    "ok/(ok+bad)",
+)
+
 module(
     68,
     "Наблюдаемость",
@@ -300,4 +319,29 @@ load(
     6,
     2,
     "assert [x.split()[1] for x in a]==['200','200','503']*2 and m['http_req_failed']['passes']==2",
+)
+
+load(
+    "entry",
+    "Короткая серия с заголовком",
+    "В load.js настрой k6 на одного пользователя и две итерации. В каждой отправь GET по url с заголовком X-Lab равным строке entry. Дополнительные проверки не нужны.\nПример\nВ access.log две строки GET 200 entry.",
+    "Количество итераций и заголовок видны в журнале сервера.",
+    "Укажи vus:1, iterations:2 и передай headers в http.get.",
+    "{ vus: 1, iterations: 2 }",
+    "http.get(url, {headers:{'X-Lab':'entry'}});",
+    2,
+    0,
+    "assert m['iterations']['count']==2 and all(s=='GET 200 entry' for s in a)",
+)
+load(
+    "exam",
+    "Каждый второй отказ",
+    "В load.js настрой одного пользователя и четыре итерации. В итерациях с нечётным номером __ITER (1 и 3) запрашивай url с параметром ?fail=1, в чётных — без него. Не подавляй стандартный http_req_failed.\nПример\nВ access.log статусы 200, 503, 200, 503; http_req_failed passes равен 2.",
+    "__ITER начинается с нуля.",
+    "Проверяй __ITER%2===1 и добавляй ?fail=1.",
+    "{ vus: 1, iterations: 4 }",
+    "http.get(url + (__ITER%2===1 ? '?fail=1' : ''));",
+    4,
+    2,
+    "assert [x.split()[1] for x in a]==['200','503','200','503'] and m['http_req_failed']['passes']==2",
 )

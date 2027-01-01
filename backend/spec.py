@@ -108,7 +108,7 @@ def task(slug, title, goal, note, hint, answer, check, setup="", file="", starte
 
 def sql(slug, title, goal, note, hint, query, *, snapshots=()):
     lesson = modules[-1]["id"]
-    variants = 5 if lesson in ("21", "91", "92", "102", "103") else 2
+    variants = 5 if lesson in ("21", "91", "92", "102", "103", "148") else 2
     # Equal totals on distinct customers, plus a row on the cursor date.
     extra = ",(26,6,700,'paid','2026-01-04'),(27,4,50,'new','2026-01-02')" if lesson == "21" else ""
     # Keep generated checks byte-for-byte unchanged for lessons without extra datasets.

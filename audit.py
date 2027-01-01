@@ -71,7 +71,7 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
                         parts = lesson["theory"].split("\n\n")
                         self.assertEqual(len(lesson["headings"]), len(parts))
                         self.assertTrue(all(x.strip() for x in lesson["headings"]))
-                    if track["key"] == "algo":
+                    if track["key"] == "algo" and lesson["id"] != "155":
                         self.assertIn(lesson["traceAfter"], range(1,len(parts)+1))
                         self.assertIn(lesson["exampleAfter"], range(1,len(parts)+1))
                     for *_, position in lesson.get("guide", []):
@@ -218,14 +218,38 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
                         body = t["check"].split("\n", 1)[1].rsplit("\nCHECK_PG", 1)[0]
                         compile(body, t["id"], "exec")
 
+    def test_applied_labs(self):
+        lessons = {int(m["id"]): m for m in modules}
+        for num in range(147, 157):
+            lesson = lessons[num]
+            with self.subTest(lesson=num):
+                self.assertIn(lesson["figure"]["after"], range(1, len(lesson["headings"]) + 1))
+                self.assertCountEqual([v["assessmentOnly"] for v in lesson["assessments"]], ["entry", "exam"])
+                for v in lesson["assessments"]:
+                    self.assertFalse({"check", "answer", "hint", "note", "setup", "run"} & v.keys())
+                for item in lesson["items"] + lesson["assessments"]:
+                    task = tasks[item["id"]]
+                    self.assertTrue(task["check"].strip(), item["id"])
+                    if num in (147, 155, 156):
+                        self.assertTrue(task["sdk"])
+                        self.assertRegex(task["check"], r"go (test|run|build)\b")
+                    if num == 154:
+                        self.assertTrue(task["kind"] and item["kind"])
+        for task in tasks.values():
+            self.assertNotIn(r"\nПример\n", task["goal"], task["id"])
+
     def test_algorithm_program(self):
         from school import school
         ids = next(t["ids"] for t in school(modules)["tracks"] if t["key"] == "algo")
-        self.assertEqual(list(map(int, ids)), [*range(42, 52), *range(130, 134)])
+        self.assertEqual(list(map(int, ids)), [*range(42, 52), *range(130, 134), 155])
         for m in modules:
             if m["id"] not in ids:
                 continue
             with self.subTest(lesson=m["id"]):
+                if m["id"] == "155":
+                    self.assertEqual(m["figure"]["kind"], "algorithmProject")
+                    self.assertTrue(any("go run ./cmd/planner" in tasks[t["id"]]["check"] for t in m["items"]))
+                    continue
                 self.assertTrue(m.get("algorithmReason") or m.get("algorithmSections"))
                 for item in m["items"]:
                     self.assertIn("contract_test.go", tasks[item["id"]]["check"])

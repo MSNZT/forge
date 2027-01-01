@@ -10,6 +10,7 @@ import {dataLab} from "./DataLabs"
 import {operation} from "./Operations"
 import {Playback,HeapBudget,MemoryPages,type Scenario,type Timeline} from "./Playback"
 import {SearchCost,RevenueRanks,ServiceFlow,ProxyPath,CacheCost} from "./Simulations"
+import {LessonFigure} from "./Figures"
 import {serviceModels} from "./serviceModels"
 import {Fragment,useLayoutEffect,useRef,useState} from "react"
 import {DataExample,GitIndex,GoExample,Ticket,type GoModel} from "./Examples"
@@ -27,6 +28,7 @@ type Lesson={
   chapters?:{title:string;blocks:string[]}[];trace?:Timeline & {after?:number;exampleAfter?:number}
   application?:Pair;reasonCheck?:{question:string;answer:string}
   caseStudy?:{title:string;prompt:string;explanation:string}
+  figure?:{kind:string;after:number}
 }
 type Stage="opening"|"before"|"explain"|"after"|"experiment"|"algorithm"
 export type TheoryProps={
@@ -124,11 +126,13 @@ export function Theory({lesson:m,coach,deps,model,format}:TheoryProps){
       <h2>{title}</h2><p>{text}</p>{commands&&<Snippet className="transcript">{commands}</Snippet>}
       {i+1===(m.trace?.after??1)&&experiment(i+1)}
       {i+1===(m.trace?.exampleAfter??2)&&example}{explain(i+1)}{widget("after",i+1)}
+      {m.figure?.after===i+1&&<LessonFigure kind={m.figure.kind}/>}
     </Fragment>)
     if(m.chapters)return <>{concepts(0)}{m.chapters.map(({title,blocks},i)=><Fragment key={i}>
       <h2>{title}</h2>{blocks.map((text,j)=><Paragraph key={j} text={text}/>)}
       {m.id==="01"&&title==="Перезапись и добавление строк"&&experiment(i+1)}
       {m.id==="09"&&i===2&&<GitIndex/>}{explain(i+1)}
+      {m.figure?.after===i+1&&<LessonFigure kind={m.figure.kind}/>}
     </Fragment>)}<h3>{x.name}</h3>{example}</>
     return <>{parts.map((text,i)=><Fragment key={i}>
       {m.headings?.[i]&&<h2 className="lessonSection">{m.headings[i]}</h2>}<p>{text}</p>
@@ -137,6 +141,7 @@ export function Theory({lesson:m,coach,deps,model,format}:TheoryProps){
       {m.id==="76"&&i===1&&<Ticket/>}{widget("before",i+1)}
       {explain(i+1)}{widget("after",i+1)}
       {m.id==="98"&&i===3&&<CacheCost/>}
+      {m.figure?.after===i+1&&<LessonFigure kind={m.figure.kind}/>}
       {m.id==="32"&&i===1&&<ProxyPath/>}
       {serviceModels[m.id]&&i+1===serviceAt&&experiment(i+1)}
       {model?.after===i+1&&<GoExample model={model}/>}

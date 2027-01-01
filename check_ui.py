@@ -314,8 +314,9 @@ window.addEventListener("load", async () => {
         for (const id of ids) expect(byID(id) && blockModules(block).includes(locate(byID(id))), id);
       }
     }
-    for(const [roleKey,index,count] of [["backend",1,10],["backend",2,6],["backend",4,4],["backend",6,4],["backend",7,9],["backend",8,2],["backend",10,7],["backend",12,2],["backend",13,4],["backend",22,3],["platform",1,3],["platform",2,3],["platform",3,5],["platform",4,6],["platform",5,5],["platform",11,5]]){
-      const block=roleBy(roleKey).blocks[index];
+    for(const [roleKey,firstId,count] of [["backend",1,10],["backend",9,6],["backend",34,4],["backend",102,4],["backend",106,9],["backend",36,2],["backend",10,8],["backend",134,2],["backend",94,4],["backend",99,3],["platform",1,3],["platform",4,3],["platform",7,5],["platform",10,6],["platform",9,6],["platform",102,5],["platform",153,2],["platform",152,1],["platform",154,1],["backend",155,1],["backend",156,1]]){
+      const block=roleBy(roleKey).blocks.find(b=>b[2][0]===firstId);
+      expect(block,"Блок программы "+roleKey+" / "+firstId);
       for(const exam of [false,true]){
         const ids=assessmentIds(block,exam);
         expect(ids.length===count && ids.every(id=>byID(id).assessmentOnly===(exam?"exam":"entry") && !byID(id).answer),"Отдельные проверки "+block[0]);
@@ -332,8 +333,8 @@ window.addEventListener("load", async () => {
       expect(!recommended(false).length,"Незавершённый урок не входит в рекомендации");
       pass("76");
       expect(recommended(false).join(",")===first.map(t=>t.id).join(","),"Практика по завершённому уроку Go");
-      const shifts=practice.shifts(state.modules,progress);
-      expect(shifts.length===4 && !recommended(true).length,"Go не открывает инциденты");
+      const shifts=practice.shifts(state.modules,progress,catalogData);
+      expect(shifts.length===8 && !recommended(true).length,"Go не открывает инциденты");
       for(const shift of shifts){
         const required=moduleBy(shift.id).requires;
         expect(required.length && required.every(id=>moduleBy(id)),"Подготовка смены "+shift.title);
@@ -341,6 +342,12 @@ window.addEventListener("load", async () => {
         for(const id of required.slice(1))pass(id);
         expect(!recommended(true).some(id=>ids.includes(id)),"Смена до завершения подготовки "+shift.title);
         pass(required[0]);
+        if(shift.id==="154"){
+          const disabled={...catalogData,kind:false};
+          const status=practice.shifts(state.modules,progress,disabled).find(s=>s.id==="154");
+          expect(!status.ready && status.blocked.includes("kind") &&
+            !practice.candidates(disabled,true,{area:"ready",topic:"completed",pool:"all"}).some(id=>ids.includes(id)),"Смена без kind");
+        }
         const ready=recommended(true);
         expect(ids.length && ids.every(id=>ready.includes(id)) && !ready.includes("145-load"),"Подготовленная смена "+shift.title);
         for(const id of Object.keys(progress))delete progress[id];
@@ -681,7 +688,12 @@ window.addEventListener("load", async () => {
             "Сравнения поиска "+power);
         }
       }
-      if (trackFor(m).key==="algo" || m.pgLab) {
+      if (m.figure) {
+        const diagrams=document.querySelectorAll("#read .lessonFigure");
+        expect(diagrams.length===1 && diagrams[0].querySelector('svg[role="img"]')?.getAttribute("aria-label") &&
+          diagrams[0].querySelector("figcaption")?.textContent.trim(),"Схема проекта "+m.id);
+      }
+      if ((trackFor(m).key==="algo" && m.id!=="155") || m.pgLab) {
         const panel=$("#read "+(m.pgLab?".pgExperiment":".algoExperiment"));
         const select=panel.querySelector("select");
         expect(select.options.length===2,"Варианты "+m.id);

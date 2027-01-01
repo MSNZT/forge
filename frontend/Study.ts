@@ -106,12 +106,17 @@ export function mountStudy(c:Context){
       return;
     }
     const ids=assessmentIds(block,exam);
+    const labs=ids.map(id=>locate(byID(id)))
+    const missing=[
+      !c.state.kind&&labs.some(m=>m.kind)&&"kind",
+      !c.state.engine&&labs.some(m=>m.engine)&&"вложенный Docker"
+    ].filter(Boolean).join(" и ")
     const kind=exam?"Экзамен":"Проверка уровня";
     show(kind+" · "+block[0], "Заданий без подсказок — "+ids.length+". "+(exam ?
       "Для зачёта реши все за одну серию. Можно повторять проверки." :
       "В конце увидишь, какие уроки стоит повторить. Зачёт экзамена не выставляется."));
     renderRound(panel,{
-      type:"assessment",exam,reading:!!c.state.reading,
+      type:"assessment",exam,missing,reading:!!c.state.reading,
       tasks:ids.map(id=>({id,title:byID(id).title,independent:!!byID(id).assessmentOnly})),
       start:()=>transition(byID(ids[0]),practiceSession.create(kind,ids,true,{
         role:role.key,key:blockKey(role,block),exam

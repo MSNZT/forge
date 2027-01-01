@@ -261,3 +261,24 @@ task(
     """docker volume inspect restored >/dev/null && docker run --rm -v old:/a:ro -v restored:/b:ro busybox:1.36 sh -c 'grep -qx v2 /b/.revision && grep -qx ok /b/data && cmp /a/data /b/data && cmp /a/.revision /b/.revision'""",
     """docker run --rm -v old:/src busybox:1.36 sh -c 'echo ok > /src/data; echo v2 > /src/.revision'""",
 )
+
+task("entry","Изолированный контейнер",
+    "Запусти контейнер locked из busybox:1.36 с командой sleep 3600. Отключи сеть через --network none, сделай корневую файловую систему только для чтения и подключи tmpfs в /tmp. Проверь, что внутри можно создать /tmp/ok, но нельзя создать /etc/blocked.\nПример\nHostConfig.NetworkMode = none, ReadonlyRootfs = true, запись в /tmp работает.",
+    "tmpfs остаётся доступным для записи при read-only корне.",
+    "Собери флаги --network none --read-only --tmpfs /tmp в docker run -d.",
+    "docker run -d --name locked --network none --read-only --tmpfs /tmp busybox:1.36 sleep 3600",
+    """set -eu
+test "$(docker inspect -f '{{.HostConfig.NetworkMode}} {{.HostConfig.ReadonlyRootfs}} {{.State.Running}}' locked)" = 'none true true'
+docker exec locked sh -c 'echo ok > /tmp/ok && test "$(cat /tmp/ok)" = ok'
+if docker exec locked sh -c 'echo bad > /etc/blocked' 2>/dev/null; then echo 'Запись в /etc должна быть запрещена'; exit 1; fi""")
+
+task("exam","Ограничения и метка",
+    "Запусти контейнер worker из busybox:1.36 с командой sleep 3600. Установи политику перезапуска on-failure с максимумом 2 попытки, лимит памяти 64 МиБ, лимит pids 64 и метку release=7. Оставь контейнер работающим.\nПример\nRestartPolicy.Name = on-failure, MaximumRetryCount = 2, Memory = 67108864, PidsLimit = 64, Labels release = 7.",
+    "Параметры задаются при создании контейнера.",
+    "Используй --restart on-failure:2, --memory 64m, --pids-limit 64, --label release=7.",
+    "docker run -d --name worker --restart on-failure:2 --memory 64m --pids-limit 64 --label release=7 busybox:1.36 sleep 3600",
+    """set -eu
+test "$(docker inspect -f '{{.State.Running}} {{.HostConfig.RestartPolicy.Name}} {{.HostConfig.RestartPolicy.MaximumRetryCount}}' worker)" = 'true on-failure 2'
+test "$(docker inspect -f '{{.HostConfig.Memory}}' worker)" = 67108864
+test "$(docker inspect -f '{{.HostConfig.PidsLimit}}' worker)" = 64
+test "$(docker inspect -f '{{index .Config.Labels "release"}}' worker)" = 7""")

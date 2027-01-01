@@ -10,7 +10,7 @@ export function NextPractice({training,lesson}:{training:Training;lesson?:string
   const {modules,progress,setup}=training
   const eligible=modules.filter(m=>(!m.engine||training.engine)&&(!m.kind||training.kind)&&completed(m,progress))
   const practice=lesson?eligible.some(m=>m.id===lesson):eligible.length>0
-  const available=shifts(modules,progress).filter(d=>d.ready&&(!lesson||
+  const available=shifts(modules,progress,training).filter(d=>d.ready&&(!lesson||
     d.id===lesson||modules.find(m=>m.id===d.id)?.requires?.includes(lesson)))
   if(!practice&&!available.length)return null
   return <section className="nextPractice" aria-label="Рекомендуемая тренировка">

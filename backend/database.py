@@ -106,6 +106,22 @@ sql(
 SELECT client_id,total,dense_rank() OVER (ORDER BY total DESC) AS place
 FROM totals ORDER BY place,client_id;""",
 )
+sql(
+    "entry",
+    "Суммы по статусам",
+    "Сгруппируй заказы по status. Верни статус, число заказов и сумму amount в этом статусе. Статусы без заказов не добавляй. Сортируй по статусу по возрастанию.\nПример\nДва paid на 100 и 300 и один new на 50 дают (paid, 2, 400) и (new, 1, 50).",
+    "Одна строка заказа уже относится к одному статусу.",
+    "GROUP BY status, затем count(*) и sum(amount).",
+    "SELECT status,count(*),sum(amount) FROM orders GROUP BY status ORDER BY status;",
+)
+sql(
+    "exam",
+    "Средний чек покупателя",
+    "Для каждого клиента хотя бы с одной оплатой верни client_id, число оплаченных заказов и средний чек по оплаченным заказам, округлённый до двух знаков. Клиенты без оплат не входят. Сортируй по client_id.\nПример\nКлиент с оплатами 100 и 300 даёт (client_id, 2, 200.00).",
+    "Сначала отфильтруй paid, затем группируй по клиенту.",
+    "WHERE status='paid', GROUP BY client_id, round(avg(amount),2).",
+    "SELECT client_id,count(*),round(avg(amount),2) FROM orders WHERE status='paid' GROUP BY client_id ORDER BY client_id;",
+)
 
 module(
     22,
@@ -243,4 +259,35 @@ migration(
     """for i in [1,2]:
     assert q("select day,revenue from paid_daily order by day").fetchall()==q("select day,sum(amount) from orders where status='paid' group by day order by day").fetchall()
     q("update orders set status='paid' where id=2")""",
+)
+
+migration(
+    "entry",
+    "Таблица платежей",
+    "Создай таблицу payments(order_id int первичный ключ с ссылкой на orders(id), paid_at date NOT NULL, amount int NOT NULL с CHECK amount > 0). Существующие заказы не меняй.\nПример\nПлатёж для заказа 1 на 100 допустим. Вторая запись с тем же order_id, неизвестный заказ и сумма 0 отклоняются базой.",
+    "Проверь обязательность ссылки, уникальность и положительность суммы.",
+    "PRIMARY KEY на order_id, REFERENCES orders(id), CHECK(amount>0).",
+    """CREATE TABLE payments(
+ order_id int PRIMARY KEY REFERENCES orders(id),
+ paid_at date NOT NULL,
+ amount int NOT NULL CHECK(amount>0)
+);""",
+    """q("insert into payments values(1,current_date,100),(2,current_date,50)")
+assert q("select count(*) from payments").fetchone()==(2,)
+for s in ('1,current_date,10','99,current_date,10','3,current_date,0','3,current_date,-5','3,null,10'):rejects('insert into payments values ('+s+')')""",
+)
+migration(
+    "exam",
+    "Возвраты по позициям",
+    "Создай таблицу refunds с полями order_id int NOT NULL со ссылкой на orders(id), sku int NOT NULL, amount int NOT NULL с CHECK amount > 0 и составным первичным ключом (order_id, sku). Существующие заказы не меняй.\nПример\nВозвраты (1,10,5) и (1,11,3) допустимы. Повтор пары (1,10), нулевой amount и неизвестный заказ отклоняются.",
+    "Составной ключ разрешает несколько возвратов разных SKU в одном заказе.",
+    "PRIMARY KEY(order_id,sku) и REFERENCES orders(id).",
+    """CREATE TABLE refunds(
+ order_id int NOT NULL REFERENCES orders(id),
+ sku int NOT NULL,
+ amount int NOT NULL CHECK(amount>0),
+ PRIMARY KEY(order_id,sku)
+);""",
+    """q("insert into refunds values(1,10,5),(1,11,3),(2,10,1)")
+for s in ('1,10,2','99,1,1','2,2,0','2,2,-1','2,2,null'):rejects('insert into refunds values ('+s+')')""",
 )

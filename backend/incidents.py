@@ -124,3 +124,80 @@ jq -e '. == """
         boot,
     )
     modules[-1]["items"][-1]["review"] = review
+
+
+# Independent assessments for station 74: Kafka cursor and RabbitMQ queue + poison policy.
+_incident_boot = (
+    "cp /opt/forge/go.mod /opt/forge/go.sum .\n"
+    + write("worker.go", worker)
+    + "\n"
+    + write("worker.json", json.dumps(dict(broker="kafka", offset=1, topic="invoices", queue="billing", invalid="dead")))
+    + "\n"
+    + """
+go build -o worker worker.go
+echo "$RANDOM$RANDOM" > batch
+for cmd in run inspect;do
+ printf '#!/bin/sh\\nexec ./worker %s "$(cat batch)"\\n' "$cmd" > "$cmd"
+ chmod +x "$cmd"
+done
+sha256sum worker worker.go run inspect batch >/tmp/original
+./worker seed "$(cat batch)"
+./run
+"""
+)
+_cfg_final = dict(broker="kafka", offset=0, topic="invoices", queue="billing", invalid="dead")
+_check_kafka = (
+    "set -e\n"
+    "sha256sum --status -c /tmp/original\n"
+    "jq -e '. == " + json.dumps(_cfg_final) + "' worker.json\n"
+    "./run\n"
+    "diff -u <(printf 'job-17\\njob-23\\njob-41\\n'|sort) <(sort processed)\n"
+)
+task(
+    "entry",
+    "Пропущен первый счёт",
+    "В Kafka-режиме новый отчёт снова неполный: в нём нет раннего счёта. Сравни вывод ./inspect с worker.log и worker.json. Исправь только настройку чтения в worker.json и выполни ./run. В processed нужны все три счёта по одному разу. Не редактируй processed, worker.go и источник.\nПример\n./inspect показывает записи от offset 0, а worker.log начинается с более поздней позиции. После правки sort processed выводит три счёта.",
+    "Позиция входит в выборку. Посмотри первое прочитанное сообщение в worker.log.",
+    "В worker.json измени offset на 0.",
+    "jq '.offset=0' worker.json > next && mv next worker.json\n./run\n./inspect",
+    _check_kafka,
+    _incident_boot,
+)
+
+_cfg_rabbit_bad = dict(broker="rabbit", offset=0, topic="invoices", queue="reports", invalid="requeue")
+_cfg_rabbit_good = dict(broker="rabbit", offset=0, topic="invoices", queue="billing", invalid="dead")
+_rabbit_boot = (
+    "cp /opt/forge/go.mod /opt/forge/go.sum .\n"
+    + write("worker.go", worker)
+    + "\n"
+    + write("worker.json", json.dumps(_cfg_rabbit_bad))
+    + "\n"
+    + """
+go build -o worker worker.go
+echo "$RANDOM$RANDOM" > batch
+for cmd in run inspect;do
+ printf '#!/bin/sh\\nexec ./worker %s "$(cat batch)"\\n' "$cmd" > "$cmd"
+ chmod +x "$cmd"
+done
+sha256sum worker worker.go run inspect batch >/tmp/original
+./worker seed "$(cat batch)"
+./run
+"""
+)
+_check_rabbit = (
+    "set -e\n"
+    "sha256sum --status -c /tmp/original\n"
+    "jq -e '. == " + json.dumps(_cfg_rabbit_good) + "' worker.json\n"
+    "./worker verify 1\n"
+    "diff -u <(printf 'job-17\\njob-23\\njob-41\\n'|sort) <(sort processed)\n"
+)
+task(
+    "exam",
+    "Пустая очередь и повреждённая запись",
+    "В RabbitMQ-режиме worker пишет empty queue, хотя в ./inspect есть сообщения. Среди них одна повреждённая запись, которая сейчас бесконечно возвращается в очередь. Исправь worker.json так, чтобы worker читал правильную очередь, три счёта попали в processed по одному разу, а повреждённая запись ушла в quarantine. Затем выполни ./run. Не меняй processed, программы и исходные сообщения.\nПример\n./inspect сначала показывает ноль в reports и сообщения в billing. После исправления ./run и ./inspect: billing 0, reports 0, quarantine 1, в processed три счёта.",
+    "Сопоставь очередь из worker.log с выводом ./inspect. Для повреждённой записи сравни redelivered и политику invalid.",
+    "Укажи queue billing и invalid dead в worker.json, затем выполни ./run.",
+    "jq '.queue=\"billing\" | .invalid=\"dead\"' worker.json > next && mv next worker.json\n./run\n./inspect",
+    _check_rabbit,
+    _rabbit_boot,
+)

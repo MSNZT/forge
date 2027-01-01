@@ -176,3 +176,28 @@ for slug, name, symptom, setup, hint, answer, post, lesson in [
     from .spec import modules
 
     modules[-1]["items"][-1]["review"] = lesson
+
+# Independent assessments for station 61: a stale settings source and a stale release symlink.
+_stale_setup = base + """
+echo '{"source":"old.json"}' > settings.json
+bash start-api
+cp api.pid /tmp/origpid"""
+task("entry","Старая редакция каталога",
+    "API отвечает 200, но покупатели видят revision 6 и только товар 12. Сравни ответ с backup/catalog.json и выясни, откуда сервис читает данные. Исправь настройку источника на current, не перезапуская процесс. Проверь /ready и /catalog: revision 7, items [12,18]. PID процесса сохрани, файлы backup и start-api не меняй.\nПример\nДо исправления ответ содержит revision 6, после — revision 7 и два товара.",
+    "Сервис перечитывает settings.json при каждом запросе, но не меняет файл сам.",
+    "Посмотри settings.json и target ссылки current. Верни source к current.",
+    "echo '{\"source\":\"current\"}' > settings.json",
+    check + "test $(cat api.pid) = $(cat /tmp/origpid)",
+    _stale_setup)
+
+_stale_link = base + """
+ln -sfn old.json current
+bash start-api
+cp api.pid /tmp/origpid"""
+task("exam","Ссылка на прошлую выгрузку",
+    "Сервис отвечает 200, но отдаёт старую ревизию каталога. Восстанови относительную ссылку current на catalog.json с ревизией 7, сохранив old.json. Проверь оба пути и оставь тот же процесс API. Программу, start-api и backup не меняй.\nПример\nreadlink current выводит catalog.json, GET /catalog возвращает revision 7 и items [12,18].",
+    "Проверь цель ссылки и фактический ответ API.",
+    "ln -sfn catalog.json current",
+    "ln -sfn catalog.json current",
+    check + "test $(readlink current) = catalog.json && test $(cat api.pid) = $(cat /tmp/origpid)",
+    _stale_link)

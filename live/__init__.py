@@ -142,17 +142,22 @@ def attach(modules, tasks):
             for t in m["items"] + m.get("assessments", []):
                 for d in (t, tasks[t["id"]]):
                     d.update(sdk=True, stack="Go · тесты с подменами")
-        if m["id"] == "72":
+        if m["id"] in ("72", "154"):
             m["kind"] = True
-            for t in m["items"]:
+            for t in m["items"] + m.get("assessments", []):
                 for d in (t, tasks[t["id"]]):
                     d.update(kind=True, backend=False, stack="Kubernetes · kind")
+        if m["id"] == "147":
+            m["go"] = True
         names = profiles.get(m["id"], [])
         if not names:
             continue
-        for t in m["items"]:
+        for t in m["items"] + m.get("assessments", []):
+            # Pure Go assessments here do not contact the lesson service.
+            if t.get("assessmentOnly") and m["id"] in {"64","65","66","71","75"}:
+                continue
             use = names
-            if m["id"] == "74" and t["id"].endswith(("-mail", "-poison")):
+            if m["id"] == "74" and t["id"].endswith(("-mail", "-poison", "-exam")):
                 use = ["rabbit"]
             if m["id"] == "67" and not t["id"].endswith(("-source", "-board")):
                 use = ["prom"]

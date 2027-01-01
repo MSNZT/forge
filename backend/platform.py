@@ -121,6 +121,36 @@ script(
     'test -n "$REGION" || exit 1\nprintf "%s\\n" "$REGION"',
     '''! env -u REGION bash job.sh && ! REGION="" bash job.sh && test "$(REGION="west  zone" bash job.sh)" = "west  zone"''',
 )
+
+script(
+    "entry",
+    "Секрет только владельцу",
+    "Создай новый файл secret с правами 640. Запиши в него значение переменной TOKEN без перевода строки. Если TOKEN пуст или не задан, верни ненулевой код и не создавай файл. Ничего не выводи в stdout и stderr.\nПример\nTOKEN=a b → файл с тремя байтами a b и правами rw-r-----",
+    "umask 027 создаёт файлы с нужными правами для новой группы.",
+    "Проверь TOKEN до umask и используй printf.",
+    """set -eu
+test -n "${TOKEN:-}"
+umask 027
+printf "%s" "$TOKEN" > secret""",
+    """rm -f secret; TOKEN="a b" bash job.sh > screen 2>&1 && test ! -s screen && printf '%s' 'a b' | cmp - secret && test "$(stat -c %a secret)" = 640 && rm -f secret && ! TOKEN="" bash job.sh && test ! -e secret""",
+)
+
+script(
+    "exam",
+    "Один отчёт по блокировке",
+    "При свободной блокировке файла guard допиши ровно одну строку done в конец out.txt и верни 0. Если блокировка занята, немедленно верни код 7 и не меняй out.txt. Не выводи лишний текст.\nПример\nСвободный guard → строка done в out.txt\nЗанятый guard → код 7, файл не изменился",
+    "flock с -E задаёт код занятой блокировки.",
+    "flock -n -E 7 guard sh -c 'printf done\\\\n >> out.txt'",
+    """set -eu
+flock -n -E 7 guard sh -c 'printf "done\\n" >> out.txt'""",
+    """rm -f out.txt; printf 'old\\n' > /tmp/out.orig; cp /tmp/out.orig out.txt
+bash job.sh && printf 'old\\ndone\\n' | cmp - out.txt || exit 1
+printf 'old\\n' > out.txt
+rc=0; flock guard bash job.sh || rc=$?
+test $rc = 7 && printf 'old\\n' | cmp - out.txt""",
+)
+
+
 module(
     63,
     "Docker",
@@ -231,3 +261,24 @@ task(
     + "\ndocker build -t local:1 .",
     """test "$(docker run --rm local:1)" = default && test "$(docker run --rm local:1 custom)" = custom && docker image inspect -f '{{json .Config.Entrypoint}}' local:1 | grep -Fxq '["echo"]' """,
 )
+
+task("entry","Запуск без сети",
+    "Запусти контейнер api из busybox:1.36 с командой sleep 3600. Отключи сеть, включи режим только чтения корня, подключи tmpfs в /scratch и установи метку stage=prod. Оставь контейнер работающим.\nПример\nNetworkMode = none, ReadonlyRootfs = true, tmpfs /scratch, метка stage=prod.",
+    "Метка хранится в Config.Labels, tmpfs — в HostConfig.Tmpfs.",
+    "Совмести флаги --network none --read-only --tmpfs /scratch --label stage=prod.",
+    "docker run -d --name api --network none --read-only --tmpfs /scratch --label stage=prod busybox:1.36 sleep 3600",
+    """set -eu
+test "$(docker inspect -f '{{.State.Running}} {{.HostConfig.NetworkMode}} {{.HostConfig.ReadonlyRootfs}}' api)" = 'true none true'
+docker inspect -f '{{index .Config.Labels "stage"}}' api | grep -qx prod
+docker inspect --format '{{with .HostConfig.Tmpfs}}{{.}}{{end}}' api | grep -q '/scratch'
+docker exec api sh -c 'echo ok > /scratch/ok && test "$(cat /scratch/ok)" = ok'""")
+
+task("exam","Журнал и срок остановки",
+    "Запусти контейнер api из busybox:1.36 с командой sleep 3600. Выбери драйвер журнала json-file с max-size=1m и max-file=2. Задай время ожидания штатного завершения 15 секунд. Оставь контейнер работающим.\nПример\nLogConfig.Type = json-file, Config max-size = 1m, max-file = 2, StopTimeout = 15.",
+    "Параметры журнала и остановки применяются при создании контейнера.",
+    "Укажи --log-driver, два --log-opt и --stop-timeout.",
+    "docker run -d --name api --log-driver json-file --log-opt max-size=1m --log-opt max-file=2 --stop-timeout 15 busybox:1.36 sleep 3600",
+    """set -eu
+test "$(docker inspect -f '{{.HostConfig.LogConfig.Type}} {{index .HostConfig.LogConfig.Config "max-size"}} {{index .HostConfig.LogConfig.Config "max-file"}}' api)" = 'json-file 1m 2'
+test "$(docker inspect -f '{{.Config.StopTimeout}}' api)" = 15
+test "$(docker inspect -f '{{.State.Running}}' api)" = true""")

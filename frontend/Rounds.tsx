@@ -13,7 +13,7 @@ type Practice={
   start:(ids:string[],blind:boolean)=>void
 }
 type Assessment={
-  type:"assessment";tasks:{id:string;title:string;independent:boolean}[]
+  type:"assessment";missing:string;tasks:{id:string;title:string;independent:boolean}[]
   exam:boolean;reading:boolean;start:()=>void
 }
 type Summary={
@@ -42,7 +42,7 @@ function PracticeSetup(p:Practice){
   const ids=candidates(c,p.duty,{topic,pool,area})
   const count=Math.min(ids.length,size)
   const sizes=p.duty?[1,3,5,8,12]:[3,5,10,15]
-  const prepared=shifts(c.modules,c.progress)
+  const prepared=shifts(c.modules,c.progress,c)
   const show=prepared.filter(d=>area==="both"||area==="ready"||area===d.id)
     .sort((a,b)=>Number(b.ready)-Number(a.ready))
   const current=c.modules.find(m=>m.id===c.current)
@@ -75,7 +75,7 @@ function PracticeSetup(p:Practice){
       <p>Начни с одного инцидента. Найди причину, исправь сбой и повтори запрос клиента. Для первой смены достаточно подготовить одну тему.</p>
       <div className="shiftGrid">{show.map(d=><div key={d.id} data-shift={d.id} data-ready={d.ready}>
         <strong>{d.title}</strong>
-        <small>{d.ready?"Можно начинать":"Пройдено уроков · "+(d.total-d.pending.length)+" из "+d.total}</small>
+        <small>{d.ready?"Можно начинать":d.blocked||"Пройдено уроков · "+(d.total-d.pending.length)+" из "+d.total}</small>
         <p>{d.skill}</p>
         {!!d.pending.length&&<div className="prepLinks">Осталось пройти
           {d.pending.map(m=><button key={m.id} onClick={()=>p.lesson(m.id)}>{m.title} →</button>)}
@@ -104,7 +104,8 @@ function AssessmentSetup(p:Assessment){
       <span>{t.title}</span><small>{t.independent?"Отдельное условие":"Из практики"}</small>
     </li>)}</ol>
     {p.tasks.some(t=>t.independent)&&<p>Задачи с отдельными условиями не меняют прогресс в обычной практике.</p>}
-    <button className="primary" disabled={p.reading||!p.tasks.length} onClick={p.start}>
+    {p.missing&&<p role="status">Для этой серии требуется {p.missing}. Запусти стенд на отдельной учебной виртуальной машине.</p>}
+    <button className="primary" disabled={p.reading||!!p.missing||!p.tasks.length} onClick={p.start}>
       {p.exam?"Начать экзамен":"Проверить уровень"}
     </button>
   </section>
