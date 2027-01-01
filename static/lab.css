@@ -339,3 +339,9 @@ body:not(.portal) main .console #codebar button.selected {background:#254353;col
   #workFont {max-width:58px}
   .console .tools #check {font-size:12px;padding-inline:7px}
 }
+
+#read .resetModel{display:inline-flex;align-items:center;gap:7px;margin-top:14px;padding:9px 13px;border:1px solid var(--accent-line);border-radius:10px;background:var(--tint);color:var(--accent-ink);font:600 14px/1.5 var(--ui)}
+#read .resetModel:hover{background:#e2e8fa;border-color:var(--accent)}
+#read .resetModel:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#read .cacheCost .meanFormula{display:block;padding:10px 12px;margin:9px 0;white-space:normal;overflow-wrap:anywhere;background:var(--tint);color:var(--accent-ink)}
+#read .cacheCost input,#read .serviceFlow input{accent-color:var(--accent)}

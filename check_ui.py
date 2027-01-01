@@ -420,11 +420,12 @@ window.addEventListener("load", async () => {
       const outcomes = {"01":"3","02":"dst/main","05":"a","06":"restore/data/db","07":"410",17:"124",10:"22",38:"200",73:"Обнаружена",98:"12",101:"1100","03":"Текст","04":"Терминал","08":"2",12:"Недоступен",13:"cat /etc/hostname",
         14:"№ 42",15:"fast",18:"Ожидание",36:"Отмена",37:"1",39:"1",54:"41 пропущено",55:"Готово",66:"4",59:"Можно",72:"HTTP 200",80:"2 из 2"};
       if (outcomes[m.id]) {
-        const flows=document.querySelectorAll("#read forge-flow");
+        const flows=document.querySelectorAll("#read .serviceFlow");
         expect(flows.length===1,"Одна модель "+m.id);
         const flow=flows[0], flags=flow.querySelectorAll("input");
         for (let mask=0;mask<(1<<flags.length);mask++) {
           flags.forEach((f,i)=>{ if(f.checked!==Boolean(mask & (1<<i))) f.click(); });
+          await Promise.resolve();
           if(m.id==="59"){
             const diagram=flow.querySelector(".rolloutDiagram");
             const states=[...diagram.querySelectorAll("text")].map(el=>el.textContent);
@@ -441,6 +442,8 @@ window.addEventListener("load", async () => {
             flow.querySelector("output").textContent.length>10,"Состояние модели "+m.id+" / "+mask);
         }
         expect(flow.querySelector("li:last-child strong").textContent===outcomes[m.id],"Итог модели "+m.id);
+        flow.querySelector(".resetModel").click(); await Promise.resolve();
+        expect([...flags].every((f,i)=>f.checked===(i===0)),"Сброс модели "+m.id);
       }
       if (m.id==="13" || m.id==="82")
         expect($("#read pre[data-lang="+(m.id==="13"?"Dockerfile":"YAML")+"]"),"Формат примера "+m.id);
@@ -450,26 +453,28 @@ window.addEventListener("load", async () => {
         for(const [target,expected] of [["","/shop/tea?size=2"],["/","/tea?size=2"],
             ["/inventory/","/inventory/tea?size=2"],["/inventory","/inventorytea?size=2"]]){
           uri.value=target;
-          uri.dispatchEvent(new Event("change"));
+          uri.dispatchEvent(new Event("change",{bubbles:true})); await Promise.resolve();
           expect(visible()===expected,"proxy_pass "+target);
         }
         path.selectedIndex=2;
-        path.dispatchEvent(new Event("change"));
+        path.dispatchEvent(new Event("change",{bubbles:true})); await Promise.resolve();
         expect(visible()==="Запрос не передан","Чужой префикс");
       }
       if (m.id === "117") {
-        const flow=$("#read forge-flow");
+        const flow=$("#read .serviceFlow");
         const result=flow.querySelector("output").textContent;
-        flow.querySelector("input").click();
+        flow.querySelector("input").click(); await Promise.resolve();
         expect(flow.querySelector("output").textContent!==result,"Модель TCP");
       }
       if (m.id==="98") {
         const panel=$("#read .cacheCost"), hits=panel.querySelector("input");
         for (const [value,word] of [[0,"медленнее"],[100,"быстрее"]]) {
           hits.value=value;
-          hits.dispatchEvent(new Event("input"));
+          hits.dispatchEvent(new Event("input",{bubbles:true})); await Promise.resolve();
           expect(panel.querySelector("output").textContent.includes(word),"Стоимость кеша "+value);
         }
+        panel.querySelector(".resetModel").click(); await Promise.resolve();
+        expect(hits.value==="80" && panel.querySelector(".meanFormula").textContent.includes("2,4 мс"),"Исходная стоимость кеша");
       }
       if (m.id==="21") {
         const mode=$("#read .rankOrder select");

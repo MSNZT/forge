@@ -225,6 +225,18 @@ function writingProps(mode,m){
   };
 }
 
+function lessonExperiment(m){
+  if(m.capstone)return checkoutExperiment(m.id);
+  if(m.pgLab)return postgresExperiment(m.id);
+  if(m.trace){
+    const player=E("forge-trace");
+    player.dataset.lab=m.id;
+    player.model=m.trace;
+    return player;
+  }
+  return m.section==="Git"?gitDemo(m.id):rentalDemo(m.id);
+}
+
 // Adapters for interactive diagrams that still own their DOM.
 function lessonBody(root,m){
   const experiments={
@@ -238,12 +250,10 @@ function lessonBody(root,m){
     },
     after:{
       "121:12":goRuntimeLab.pages,"125:12":goRuntimeLab.slots,"126:8":goRuntimeLab.ack,
-      "127:11":goRuntimeLab.prune,"94:4":saleRace,"98:4":cacheCostDemo,
-      "102:3":queryDemo,"103:5":joinDemo,"32:2":routeExperiment
+      "127:11":goRuntimeLab.prune,"94:4":saleRace,
+      "102:3":queryDemo,"103:5":joinDemo
     }
   };
-  const at={"02":3,"03":1,"04":2,"05":5,"06":4,"07":2,17:6,10:3,38:6,73:3,98:12,101:3,"08":7,12:3,13:2,15:3,36:8,37:8,39:10,54:2,55:2,66:4,80:2,59:4,72:3}[m.id] || 1;
-  const serviceAt=Math.min(at,m.theory.split("\n\n").length);
   ForgeTask.mountTheory(root,{
     lesson:m,coach:state.school.coaching[m.id],model:goExamples[m.id],format:formatLessonText,
     deps:(session?[]:missing(m)).map(pre=>({title:trackFor(pre).name+" / "+pre.title,open:()=>learn(pre)})),
@@ -251,7 +261,7 @@ function lessonBody(root,m){
     widgets(stage,position){
       const create=experiments[stage]?.[m.id+":"+position];
       const ranking=stage==="explain" && m.id==="21" && position===7;
-      const experiment=stage==="experiment" || (stage==="after" && !m.readingSections && serviceModels[m.id] && position===serviceAt);
+      const experiment=stage==="experiment";
       if(!create && !ranking && !experiment && stage!=="algorithm")return;
       return ()=>{
         const slot=document.createDocumentFragment();

@@ -1,3 +1,5 @@
+import {ServiceFlow,ProxyPath,CacheCost} from "./Simulations"
+import {serviceModels} from "./serviceModels"
 import {Fragment,useLayoutEffect,useRef,useState} from "react"
 import {DataExample,GitIndex,GoExample,Ticket,type GoModel,type DataSet} from "./Examples"
 
@@ -5,6 +7,7 @@ type Pair=[string,string]
 type Intro={story:string;example:string;language?:string;walk:string;bridges?:Pair[]
   prompt:string;options:string[];correct:number;why:string}
 type Lesson={
+  pgLab?:boolean;capstone?:boolean
   id:string;theory:string;intro:Intro;opening?:string[][];links:string[]
   guide?:[string,string,string,string,number][]
   example:{name:string;code:string;why:string;question:string;answer:string}
@@ -57,9 +60,15 @@ function Paragraph({text}:{text:string}){
   const transcript=text.startsWith("$ ")
   return transcript||text.startsWith("    ")?<pre className={transcript?"transcript":undefined}>{text.replace(/^    /gm,"")}</pre>:<p>{text}</p>
 }
+const servicePositions:Record<string,number>={"02":3,"03":1,"04":2,"05":5,"06":4,"07":2,17:6,10:3,38:6,73:3,98:12,101:3,"08":7,12:3,13:2,15:3,36:8,37:8,39:10,54:2,55:2,66:4,80:2,59:4,72:3}
 const commandLessons=new Set("18 31 61 63 67 72 74 115 117 118 119 120 98 99 100 101 104".split(" "))
 export function Theory({lesson:m,coach,deps,model,tables,widgets,format}:TheoryProps){
   const x=m.example,terms=m.intro.bridges||[],parts=m.theory.split("\n\n")
+  const serviceAt=Math.min(servicePositions[m.id]||1,parts.length)
+  function experiment(i:number){
+    return serviceModels[m.id] && !m.trace && !m.pgLab && !m.capstone
+      ? <ServiceFlow key={m.id} id={m.id}/> : widget("experiment",i)
+  }
   function widget(stage:Stage,i:number){
     const create=widgets(stage,i)
     return create?<Widgets create={create}/>:null
@@ -86,12 +95,12 @@ export function Theory({lesson:m,coach,deps,model,tables,widgets,format}:TheoryP
     </Fragment>)
     if(m.readingSections)return m.readingSections.map(([title,text,commands],i)=><Fragment key={i}>
       <h2>{title}</h2><p>{text}</p>{commands&&<pre className="transcript">{commands}</pre>}
-      {i+1===(m.trace?.after??1)&&widget("experiment",i+1)}
+      {i+1===(m.trace?.after??1)&&experiment(i+1)}
       {i+1===(m.trace?.exampleAfter??2)&&example}{explain(i+1)}{widget("after",i+1)}
     </Fragment>)
     if(m.chapters)return <>{concepts(0)}{m.chapters.map(({title,blocks},i)=><Fragment key={i}>
       <h2>{title}</h2>{blocks.map((text,j)=><Paragraph key={j} text={text}/>)}
-      {m.id==="01"&&title==="Перезапись и добавление строк"&&widget("experiment",i+1)}
+      {m.id==="01"&&title==="Перезапись и добавление строк"&&experiment(i+1)}
       {m.id==="09"&&i===2&&<GitIndex/>}{explain(i+1)}
     </Fragment>)}<h3>{x.name}</h3>{example}</>
     return <>{parts.map((text,i)=><Fragment key={i}>
@@ -100,6 +109,9 @@ export function Theory({lesson:m,coach,deps,model,tables,widgets,format}:TheoryP
       {i+1===position&&example}
       {m.id==="76"&&i===1&&<Ticket/>}{widget("before",i+1)}
       {explain(i+1)}{widget("after",i+1)}
+      {m.id==="98"&&i===3&&<CacheCost/>}
+      {m.id==="32"&&i===1&&<ProxyPath/>}
+      {serviceModels[m.id]&&i+1===serviceAt&&experiment(i+1)}
       {model?.after===i+1&&<GoExample model={model}/>}
     </Fragment>)}{concepts(parts.length)}</>
   }
