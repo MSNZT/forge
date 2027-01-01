@@ -484,14 +484,31 @@ window.addEventListener("load", async () => {
       }
       if(m.id==="81"){
         const model=$("#read .virtualHost");
-        const [host,path]=model.querySelectorAll("select");
-        for(const [name,url,status] of [["admin.test","/health","200 · admin-ready"],["api.test","/orders","503"],["api.test","/empty","204"],["127.0.0.1","/health","404"]]){
-          host.value=name;
-          host.dispatchEvent(new Event("change",{bubbles:true})); await Promise.resolve();
-          path.value=url;
-          path.dispatchEvent(new Event("change",{bubbles:true})); await Promise.resolve();
-          expect(model.querySelector("output").textContent.startsWith(status) &&
-            model.querySelector("code").textContent.includes("Host: "+name+":8080"),"Маршрут HTTP "+name+url);
+        const host=model.querySelector('select[aria-label="Имя сайта"]');
+        const path=model.querySelector('select[aria-label="Путь запроса"]');
+        // Match the server in backend/foundation.py independently of the React component.
+        const responses=new Map([
+          ["api.test/health","200 · ready"],["admin.test/health","200 · admin-ready"],
+          ["api.test/orders","503 · busy"],["api.test/empty","204 ·"]
+        ]);
+        async function chooseRoute(field,value){
+          field.value=value;
+          field.dispatchEvent(new Event("change",{bubbles:true}));
+          await Promise.resolve();
+          expect(field.value===value,"HTTP · недоступно значение "+value);
+        }
+        for(const name of ["admin.test","api.test","127.0.0.1"]){
+          await chooseRoute(host,name);
+          for(const url of ["/health","/orders","/empty","/missing"]){
+            await chooseRoute(path,url);
+            const route=name+url;
+            const expectedRequest="GET "+url+" HTTP/1.1\\nHost: "+name+":8080";
+            const actualRequest=model.querySelector("[data-http-request]")?.textContent;
+            const expectedReply=responses.get(route)??"404 · missing";
+            const reply=model.querySelector("output")?.textContent;
+            expect(actualRequest===expectedRequest,"Запрос "+route+" · ожидалось "+JSON.stringify(expectedRequest)+", получено "+JSON.stringify(actualRequest));
+            expect(reply?.startsWith(expectedReply),"Ответ "+route+" · ожидалось "+expectedReply+", получено "+reply);
+          }
         }
       }
       if(m.id==="75"){

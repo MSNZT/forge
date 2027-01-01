@@ -20,12 +20,12 @@ function Host(){
   }
   return <section className="hostDemo virtualHost">
     <b>Два сайта на 127.0.0.1:8080</b>
-    <p>Оставь путь /health и смени имя сайта. Соединение устанавливается с одним адресом, а сервер выбирает обработчик по заголовку Host и пути запроса.</p>
+    <p>Оставь путь <code>/health</code> и смени имя сайта. Адрес соединения остаётся тем же. В этом примере сервер выбирает сайт по заголовку <code>Host</code>, затем ищет путь на выбранном сайте.</p>
     <select aria-label="Имя сайта" value={host} onChange={e=>setHost(e.target.value)}>
       {["api.test","admin.test","127.0.0.1"].map(h=><option key={h}>{h}</option>)}</select>
     <select aria-label="Путь запроса" value={path} onChange={e=>setPath(e.target.value)}>
       {["/health","/orders","/empty","/missing"].map(p=><option key={p}>{p}</option>)}</select>
-    <div className="requestLine"><code>{"GET "+path+" HTTP/1.1\nHost: "+host+":8080"}</code></div>
+    <div className="requestLine"><code data-http-request="">{"GET "+path+" HTTP/1.1\nHost: "+host+":8080"}</code></div>
     <output aria-live="polite">{replies[host+path]||"404 · missing — у этого сайта нет такого маршрута."}</output>
   </section>
 }
