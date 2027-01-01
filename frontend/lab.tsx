@@ -130,3 +130,5 @@ export function mountTheory(host:HTMLElement,props:TheoryProps){
 }
 export {mountPlayback,clearPlayback} from "./Playback"
 export {diagrams} from "./Diagrams"
+export {mountEditor} from "./Editor"
+export {mountTerminal} from "./Terminal"

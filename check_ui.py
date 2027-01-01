@@ -715,8 +715,16 @@ window.addEventListener("load", async () => {
         source.setSelectionRange(0,0);
         source.dispatchEvent(new KeyboardEvent("keydown",{code:"Space",key:" ",ctrlKey:true,cancelable:true}));
         expect(!$("#codeOptions").hidden && $("#codeOptions li"), "Подсказки Go");
-        source.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}));
-        expect($("#codeOptions").hidden, "Закрытие списка");
+        const fullBefore=document.body.classList.contains("full");
+        document.body.classList.add("full");
+        source.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowDown",cancelable:true}));
+        expect(source.getAttribute("aria-activedescendant")==="suggest-1" &&
+          $("#suggest-1").getAttribute("aria-selected")==="true","Выбор подсказки с клавиатуры");
+        source.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}));
+        expect($("#codeOptions").hidden && !source.hasAttribute("aria-activedescendant") &&
+          document.body.classList.contains("full") && source.selectionStart===0 && source.value===textBeforeResize,
+          "Escape закрывает список без выхода из рабочего режима");
+        document.body.classList.toggle("full",fullBefore);
         expect($("#start").closest("#draftDock"), "Запуск из черновика");
         const original=source.value, feedback=$("#result");
         const oldRun=run, oldRevision=fileRevision, oldFetch=window.fetch;

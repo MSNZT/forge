@@ -56,7 +56,6 @@ let state,
   moduleNow,
   item,
   expanded,
-  ws,
   run,
   dashboard = null,
   fileRevision = "",
@@ -65,40 +64,24 @@ let state,
 const preferredFont=Number(draftStore.getItem("forge:workFont"));
 let workFont=Number.isInteger(preferredFont)&&preferredFont>=12&&preferredFont<=20?preferredFont:14;
 $(".console").style.setProperty("--work-font",workFont+"px");
-let term = new Terminal({
-  cursorBlink: true,
-  fontSize: workFont,
-  fontFamily: "Menlo,Consolas,monospace",
-  lineHeight: 1.26,
-  scrollback: 4000,
-  theme: { background: "#121926", foreground: "#e7edf7", cursor: "#91acf9" },
+const {refreshSource,linkGoDiagnostics}=ForgeTask.mountEditor($("#editor"),{
+  task:()=>item?.id,reveal:()=>showCode(true),draft,save:()=>$("#save").click()
 });
-const fit = new FitAddon.FitAddon();
-term.loadAddon(fit);
-term.open($("#terminal"));
-function send(data) {
-  if (ws?.readyState === 1) ws.send(JSON.stringify(data));
-}
-function size() {
-  if (!$("#terminal").clientWidth || !$("#terminal").clientHeight) return;
-  fit.fit();
-  send({ cols: term.cols, rows: term.rows });
-}
-new ResizeObserver(size).observe($("#terminal"));
-term.onData((input) => {
-  passedRun = null;
-  for (let i = 0; i < input.length;) {
-    let end = Math.min(i + 4096, input.length);
-    if (
-      end < input.length &&
-      input.charCodeAt(end - 1) >= 0xd800 &&
-      input.charCodeAt(end - 1) <= 0xdbff
-    )
-      end--;
-    send({ input: input.slice(i, end) });
-    i = end;
+const shellSession=ForgeTask.mountTerminal($("#terminal"),{
+  Terminal,FitAddon:FitAddon.FitAddon,fontSize:workFont,
+  onInput:()=>{passedRun=null},
+  onOpen(){
+    update();
+    if(item.file)showCode(true);
+    else term.focus();
+  },
+  onClose(){
+    $("#editor").hidden=true;
+    update();
+    result("Терминал отключён. Подключись повторно или сбрось окружение.");
   }
 });
+const {term,size}=shellSession;
 const done = (t) => !!state.progress[t.id]?.[1];
 const collapsedMatches=new Set();
 function nav() {
@@ -245,7 +228,7 @@ function resizeWorkspace(value){
 }
 function renderTools(stage=""){
   if(!item)return;
-  const live=ws?.readyState===1;
+  const live=shellSession.live;
   ForgeTask.renderTools({
     bar:$(".console .bar"),tabs:$("#codebar"),files:$("#fileActions"),actions:$(".console .tools"),
     file:item.file,editor:!$("#editor").hidden,live,running:!!run,busy,
@@ -257,8 +240,8 @@ function renderTools(stage=""){
   });
 }
 function update() {
-  const live = ws?.readyState === 1;
-  const attaching = !!run && !live && (busy || ws?.readyState===0);
+  const live = shellSession.live;
+  const attaching = !!run && !live && (busy || shellSession.connecting);
   $(".console").classList.toggle("attaching",attaching);
   $("#bar").inert = busy;
   $("#theory").hidden = !!(session?.blind && (session.assessment || !session.passed[item.id]));
@@ -340,7 +323,7 @@ function update() {
   $("#start").disabled =
     state.reading ||
     busy ||
-    ws?.readyState === 0 ||
+    shellSession.connecting ||
     (moduleNow.engine && !state.engine) ||
     (item.kind && !state.kind);
   renderTools();
@@ -363,10 +346,8 @@ async function select(t, restore = false, mode = "task") {
   if (item !== t && run) {
     // Navigation must not delete files. Only starting another lab displaces it.
     routing.park({current:item.id,run});
-    const old=ws;
-    ws=null;
+    shellSession.disconnect();
     run=null;
-    old?.close();
     term.reset();
   }
   if (!session) useBank(t);
@@ -398,30 +379,8 @@ async function select(t, restore = false, mode = "task") {
   }
   return true;
 }
-function connect() {
-  term.reset();
-  const sock = (ws = new WebSocket(
-    "ws://" + location.host + "/term?key=" + state.token + "&run=" + run,
-  ));
-  sock.binaryType = "arraybuffer";
-  sock.onopen = () => {
-    if (sock === ws) {
-      update();
-      size();
-      if (item.file) showCode(true);
-      else term.focus();
-    }
-  };
-  sock.onmessage = (e) => {
-    if (sock === ws) term.write(new Uint8Array(e.data));
-  };
-  sock.onclose = () => {
-    if (sock === ws) {
-      $("#editor").hidden = true;
-      update();
-      result("Терминал отключён. Подключись повторно или сбрось окружение.");
-    }
-  };
+function connect(){
+  shellSession.connect(state.token,run);
 }
 function showCode(show) {
   if (busy) return;
@@ -443,10 +402,8 @@ async function reply(res) {
   if (res.status === 404) throw Error("Обнови страницу после перезапуска сервера Forge.");
   const data = await res.json();
   if (data.expired) {
-    const old = ws;
-    ws = null;
+    shellSession.disconnect();
     run = null;
-    old?.close();
   }
   if (!res.ok && !data.conflict)
     throw Error(data.error || "Ошибка сервера " + res.status);
@@ -496,21 +453,6 @@ async function fileRequest(op, expected = fileRevision, text = $("#source").valu
   setFileStatus("В контейнере");
   return data;
 }
-$("#source").oninput = draft;
-$("#source").onkeydown = (e) => {
-  if(e.defaultPrevented || e.target.readOnly)return;
-  if (e.key === "Tab" && !e.shiftKey) {
-    e.preventDefault();
-    const p = e.target;
-    p.setRangeText("    ", p.selectionStart, p.selectionEnd, "end");
-    refreshSource();
-    draft();
-  }
-  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
-    e.preventDefault();
-    $("#save").click();
-  }
-};
 function restoreTemplate(){
   if (!busy && confirm("Заменить черновик исходным шаблоном?")) {
     $("#source").value = item.starter;
@@ -607,9 +549,7 @@ async function action(op) {
       }
     } else {
       switched = true;
-      const old = ws;
-      ws = null;
-      old?.close();
+      shellSession.disconnect();
       const fresh = data.run !== run;
       run = data.run;
       if (fresh) passedRun = null;
@@ -636,7 +576,7 @@ async function action(op) {
   } finally {
     polling = false;
     clearInterval(timer);
-    if (!switched && editorOpen && ws?.readyState === 1)
+    if (!switched && editorOpen && shellSession.live)
       $("#editor").hidden = false;
     busy = false;
     update();
@@ -715,13 +655,14 @@ function executeTool(op){
 document.addEventListener("keydown", (e) => {
   if ($("dialog[open]") || document.body.classList.contains("portal")) return;
   if (e.target.closest?.("#jumpLine")) return;
-  if(e.altKey && e.code==="Backquote" && !e.repeat && !e.isComposing && item?.file && ws?.readyState===1 && !busy){
+  if(e.altKey && e.code==="Backquote" && !e.repeat && !e.isComposing && item?.file && shellSession.live && !busy){
     e.preventDefault();
     e.stopPropagation();
     showCode($("#editor").hidden);
     return;
   }
   if(e.key==="Escape"){
+    if(e.isComposing || (e.target===$("#source") && !$("#codeOptions").hidden))return;
     document.body.classList.remove("show","full");
     renderTools();
   }
