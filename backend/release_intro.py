@@ -111,3 +111,26 @@ for target in v3 v1; do
     test "$(cat current)" = "$target"
     awk -v t="$target" '$0=="probe " t " " t {seen=1} $0=="switch " t && seen {switched=1} $0=="probe active " t && switched {ok=1} END {exit !ok}' actions.log
 done""","echo v1 > current; echo 'v2 -> v1' >> releases.log")
+
+lab(
+    "entry",
+    "Проверка кандидата",
+    "Проверь кандидата v3 командой ./release probe v3 и запиши её строку вывода в result. Не переключай активную версию, оставь current равным v2. Сохрани файлы релизов и журнал probe.\\nПример\\nВ result строка v3 /catalog 200, в current по-прежнему v2.",
+    "Проверка кандидата не обязана менять активную версию.",
+    "Используй ./release probe v3 и перенаправление в result.",
+    "./release probe v3 > result",
+    """test "$(cat current)" = v2
+grep -qx v3 probes.log
+grep -qx 'v3 /catalog 200' result""",
+)
+lab(
+    "exam",
+    "Выпуск исправной версии",
+    "Активна сломанная версия v2. Проверь кандидата v3, переключи активную версию на v3, затем проверь активный каталог без номера версии и сохрани его строку в after.txt. Сохрани историю выпуска.\\nПример\\ncurrent=v3, releases.log содержит v2 -> v3, after.txt содержит v3 /catalog 200.",
+    "Сначала проверка кандидата, затем переключение и проверка активного адреса.",
+    "Последовательно выполни probe v3, switch v3 и probe > after.txt.",
+    "./release probe v3\n./release switch v3\n./release probe > after.txt",
+    """test "$(cat current)" = v3
+grep -qx 'v2 -> v3' releases.log
+grep -qx 'v3 /catalog 200' after.txt""",
+)

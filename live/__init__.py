@@ -157,7 +157,7 @@ def attach(modules, tasks):
         names = profiles.get(m["id"], [])
         if not names:
             continue
-        for t in m["items"]:
+        for t in m["items"] + m.get("assessments", []):
             use = names
             if m["id"] == "74" and t["id"].endswith(("-mail", "-poison")):
                 use = ["rabbit"]

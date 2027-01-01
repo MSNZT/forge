@@ -1956,3 +1956,69 @@ variant(59, "exam", "Допустимый запас реплик",
     } {
         if got:=WithinWindow(c.d,c.r,c.s); got!=c.w {t.Fatalf("%+v: %v",c,got)}
     }""")
+
+
+# Independent entry and exit tasks for observability and load lessons 57, 58, 71.
+variant(57, "entry", "Средняя частота запросов",
+        "Верни среднее число завершённых запросов в секунду: requests / seconds. Если seconds <= 0, верни 0. requests неотрицателен, seconds передаётся как float64.\\nПример\\nRate(12, 4) → 3\\nRate(5, 0) → 0",
+        "RequestRate(requests int, seconds float64) float64",
+        """if seconds<=0 { return 0 }
+    return float64(requests)/seconds""",
+        """    for _,c:=range []struct{r int; s,w float64}{{12,4,3},{5,0,0},{0,4,0},{7,2,3.5},{3,-1,0}} {
+        if got:=RequestRate(c.r,c.s); got!=c.w {t.Fatalf("%+v: %v",c,got)}
+    }""")
+
+variant(57, "exam", "Доля медленных запросов",
+        "bucket — число запросов длительностью не больше 300 мс, slow — число запросов дольше 300 мс. Верни долю медленных запросов от общего числа. Если общее число равно 0, верни 0. Результат от 0 до 1.\\nПример\\nSlowShare(8, 2) → 0.2\\nSlowShare(0, 0) → 0",
+        "SlowShare(ok, slow int) float64",
+        """total:=ok+slow
+    if total<=0 { return 0 }
+    return float64(slow)/float64(total)""",
+        """    for _,c:=range []struct{ok,slow int; w float64}{{8,2,0.2},{0,4,1},{4,0,0},{0,0,0}} {
+        if got:=SlowShare(c.ok,c.slow); got!=c.w {t.Fatalf("%+v: %v",c,got)}
+    }""")
+
+variant(58, "entry", "Доля ошибок",
+        "Верни долю ошибочных запросов среди n запросов: errors / n. Если n <= 0, верни 0. errors считается не меньше 0 и не больше n.\\nПример\\nErrorRate(100, 5) → 0.05\\nErrorRate(0, 0) → 0",
+        "ErrorRate(n, errors int) float64",
+        """if n<=0 { return 0 }
+    return float64(errors)/float64(n)""",
+        """    for _,c:=range []struct{n,e int; w float64}{{100,5,0.05},{0,0,0},{4,4,1},{10,0,0}} {
+        if got:=ErrorRate(c.n,c.e); got!=c.w {t.Fatalf("%+v: %v",c,got)}
+    }""")
+
+variant(58, "exam", "Превышение порога p95",
+        "Верни true, если p95 задержка строго меньше limit и доля ошибок не больше maxErr. n > 0, errors в диапазоне 0..n, maxErr от 0 до 1. При n <= 0 верни false.\\nПример\\nReleaseOK(100, 2, 120, 200, 0.05) → true\\nReleaseOK(100, 6, 120, 200, 0.05) → false",
+        "ReleaseOK(n, errors, p95, limitMs int, maxErr float64) bool",
+        """if n<=0 { return false }
+    return p95<limitMs && float64(errors)/float64(n)<=maxErr""",
+        """    for _,c:=range []struct{n,e,p95,lim int; max float64; w bool}{
+        {100,2,120,200,0.05,true},{100,6,120,200,0.05,false},
+        {100,0,200,200,0.05,false},{0,0,10,100,0.1,false},
+        {10,1,99,100,0.1,true},
+    } {
+        if got:=ReleaseOK(c.n,c.e,c.p95,c.lim,c.max); got!=c.w {t.Fatalf("%+v: %v",c,got)}
+    }""")
+
+variant(71, "entry", "Допустимый идентификатор трассы",
+        "Trace-идентификатор состоит ровно из 32 шестнадцатеричных символов в нижнем регистре (0-9, a-f). Пустая строка и верхний регистр недопустимы. Верни true для корректного идентификатора.\\nПример\\nValidTraceID(\"0123456789abcdef0123456789abcdef\") → true\\nValidTraceID(\"ABCD\") → false",
+        "ValidTraceID(id string) bool",
+        """if len(id)!=32 { return false }
+    for i:=0;i<len(id);i++ {
+        c:=id[i]
+        if !((c>='0'&&c<='9')||(c>='a'&&c<='f')) { return false }
+    }
+    return true""",
+        """    good:=strings.Repeat("a1",16)
+    if !ValidTraceID(good) {t.Fatal("good")}
+    for _,bad:=range []string{"","abc",strings.Repeat("A",32),strings.Repeat("g",32),strings.Repeat("a",31)} {
+        if ValidTraceID(bad) {t.Fatal("bad",bad)}
+    }""",
+        test_imports='\n    "strings"')
+
+variant(71, "exam", "Признак результата кеша",
+        "Верни строку hit, если found=true, и miss в противном случае. Пустая или другая строка недопустима.\\nПример\\nCacheResult(true) → hit\\nCacheResult(false) → miss",
+        "CacheResult(found bool) string",
+        """if found { return "hit" }
+    return "miss\"""".rstrip(),
+        """    if CacheResult(true)!="hit" || CacheResult(false)!="miss" {t.Fatal("неверный результат")}""")
