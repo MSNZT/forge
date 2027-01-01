@@ -257,6 +257,20 @@ window.addEventListener("load", async () => {
     compareAnswer.click();
     await idle();
     expect($("#read .writingPanel h3")?.textContent==="Разбор","Открытие разбора");
+    expect(!$("#read .nextPractice"),"До завершения урока тренировка не предлагается");
+    {
+      const previous=state.progress;
+      try{
+        state.progress=Object.fromEntries(moduleNow.items.map(t=>[t.id,[1,1]]));
+        read("recap");
+        const train=$("#read .nextPractice button");
+        expect(train,"Тренировка после последнего задания");
+        train.click();
+        expect($("#hub .topicPicker select").value===moduleNow.id && !$("#hub .roundSetup .primary").disabled,
+          "Из итога тренируем только текущий урок");
+        modal.close();
+      }finally{state.progress=previous;read("recap")}
+    }
     roadmap();
     expect(document.querySelectorAll("#hub .road .node").length===state.modules.length,"Карта всех уроков");
     modal.close();
@@ -289,11 +303,59 @@ window.addEventListener("load", async () => {
         expect(ids.length===count && ids.every(id=>byID(id).assessmentOnly===(exam?"exam":"entry") && !byID(id).answer),"Отдельные проверки "+block[0]);
       }
     }
+    {
+      const progress={}, catalogData={...state,tracks,progress};
+      const practice=ForgeTask.practice;
+      const recommended=duty=>practice.candidates(catalogData,duty,{area:"ready",topic:"completed",pool:"all"});
+      const pass=id=>{for(const t of moduleBy(id).items)progress[t.id]=[1,1]};
+      const first=moduleBy("76").items;
+      for(const task of first.slice(1))progress[task.id]=[1,1];
+      progress[first[0].id]=[2,0];
+      expect(!recommended(false).length,"Незавершённый урок не входит в рекомендации");
+      pass("76");
+      expect(recommended(false).join(",")===first.map(t=>t.id).join(","),"Практика по завершённому уроку Go");
+      const shifts=practice.shifts(state.modules,progress);
+      expect(shifts.length===4 && !recommended(true).length,"Go не открывает инциденты");
+      for(const shift of shifts){
+        const required=moduleBy(shift.id).requires;
+        expect(required.length && required.every(id=>moduleBy(id)),"Подготовка смены "+shift.title);
+        const ids=moduleBy(shift.id).items.map(t=>t.id).filter(id=>id!=="145-load");
+        for(const id of required.slice(1))pass(id);
+        expect(!recommended(true).some(id=>ids.includes(id)),"Смена до завершения подготовки "+shift.title);
+        pass(required[0]);
+        const ready=recommended(true);
+        expect(ids.length && ids.every(id=>ready.includes(id)) && !ready.includes("145-load"),"Подготовленная смена "+shift.title);
+        for(const id of Object.keys(progress))delete progress[id];
+      }
+      const previous=state.progress;
+      try{
+        state.progress=progress;
+        pass("76");
+        catalog();
+        const card=$("#campus .nextPractice button");
+        expect(card && document.querySelectorAll("#campus .nextPractice button").length===1,"Рекомендация после первого урока");
+        card.click();
+        expect($("#hub .topicPicker select").value==="completed"&&!$("#hub .roundSetup .primary").disabled,"Практика из каталога");
+        modal.close();
+        moduleBy("61").requires.forEach(pass);
+        catalog();
+        expect(document.querySelectorAll("#campus .nextPractice button").length===2,"Рекомендация первого дежурства");
+        setup("Дежурство");
+        expect($("#hub [data-shift='61'][data-ready=true]")&&!$("#hub .roundSetup .primary").disabled,"Доступна смена HTTP");
+        modal.close();
+      }finally{state.progress=previous;catalog()}
+    }
     for(const mode of ["Практика","Собеседование","Дежурство"]){
       setup(mode);
       const fields=document.querySelectorAll("#hub .roundSetup select");
       expect(fields.length===(mode==="Дежурство"?2:4),"Настройки серии "+mode);
-      expect(!$("#hub .roundSetup .primary").disabled,"Доступные задания "+mode);
+      const startSeries=$("#hub .roundSetup .primary");
+      expect(startSeries.disabled===(mode!=="Собеседование"),"Начальная подборка без прогресса · "+mode);
+      if(mode==="Практика"){
+        expect(fields[0].value==="completed" && fields[2].value==="yes","По умолчанию тренируем пройденное самостоятельно");
+        await selectValue(fields[0],"go");
+        expect(!startSeries.disabled,"Ручной выбор Go до завершения урока");
+      }
       if(mode==="Собеседование"){
         const picker=$("#hub .oral select");
         expect(picker.options.length===10,"Десять устных кейсов");
@@ -342,7 +404,9 @@ window.addEventListener("load", async () => {
           expect(fields[0].value==="145" && fields[1].value===String(size) && message.includes(expected),
             "Размер смены Checkout, ожидалось «"+expected+"», получено «"+message+"»");
         };
+        expect(fields[0].value==="ready" && $("#hub .prepLinks button"),"Подготовка перед первой сменой");
         await changeField(0,"145");
+        expect(!startSeries.disabled,"Ручной выбор смены до завершения подготовки");
         checkShift(1);
         await changeField(1,"12");
         checkShift(12);

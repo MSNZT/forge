@@ -1,3 +1,4 @@
+import {NextPractice,type Training} from "./NextPractice"
 import {href,link} from "./Navigation"
 import {Course as Syllabus,type TrackProps} from "./Course"
 import {StudyPlan,type Career} from "./Careers"
@@ -10,7 +11,7 @@ import {CodeXml,Cpu,Terminal,Database,Boxes,Workflow,Globe,Network,Table2,
 type Track={key:string;name:string;description:string;lessons:number;total:number;passed:number}
 export type Hit={href:string;title:string;kind:"lessonLink"|"searchLesson"|"hit";track?:string;excerpt?:[string,string,string]}
 type Banner={first:string}|{title:string;description:string;track:string;label:string;resume:()=>void}
-type Props={art:string;banner?:Banner;query?:string;plan?:Career;courses:Track[];reading:boolean;search:(query:string)=>Hit[];remember:(query:string)=>void}
+type Props={training?:Training;art:string;banner?:Banner;query?:string;plan?:Career;courses:Track[];reading:boolean;search:(query:string)=>Hit[];remember:(query:string)=>void}
 const icons:Record<string,typeof CodeXml>={
   go:CodeXml,systems:Cpu,linux:Terminal,data:Database,containers:Boxes,algo:Workflow,
   web:Globe,design:Network,model:Table2,analytics:ChartColumn,reliability:Activity,
@@ -94,6 +95,7 @@ export function mountLibrary(host:HTMLElement,props:Props){
   root=next
   flushSync(()=>next.render(<>
     {props.banner && <Welcome banner={props.banner} art={props.art}/>}
+    {props.training && <NextPractice training={props.training}/>}
     <section className="courseLibrary"><Library {...props}/></section>
   </>))
 }

@@ -80,6 +80,10 @@ function bootCampus(data) {
   };
   return routing.init(data);
 }
+function training(){
+  if(session||state.reading)return;
+  return {modules:state.modules,progress:state.progress,engine:state.engine,kind:state.kind,setup};
+}
 function mountCatalogue(host,plan,query,banner){
   const courses=tracks.map(t=>{
     const tasks=t.ids.flatMap(moduleByItems);
@@ -87,7 +91,7 @@ function mountCatalogue(host,plan,query,banner){
       total:tasks.length,passed:tasks.filter(done).length};
   });
   ForgeTask.mountLibrary(host,{
-    plan,courses,query,banner,art:"/static/workshop.svg",reading:!!state.reading,remember:value=>routing.rememberSearch(value),
+    plan,courses,query,banner,training:training(),art:"/static/workshop.svg",reading:!!state.reading,remember:value=>routing.rememberSearch(value),
     search:lessonText.search
   });
 }
@@ -200,7 +204,7 @@ function writingProps(mode,m){
   const next=sequence[sequence.indexOf(m)+1];
   const following=block && career.blocks[career.blocks.indexOf(block)+1];
   const destination=next || (following && blockModules(following)[0]);
-  return {...shared,type:"recap",title:m.title,reading:!!state.reading,
+  return {...shared,type:"recap",lesson:m.id,training:training(),title:m.title,reading:!!state.reading,
     tasks:m.items.map(t=>({id:t.id,title:t.title,done:done(t),path:routing.taskPath(t)})),
     question:x.question,answer:x.answer,format:formatLessonText,
     open:id=>launch(byID(id)),block:!!block,endBlock:!!block&&!next,back:returnToOutline,

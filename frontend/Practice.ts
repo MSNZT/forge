@@ -56,7 +56,7 @@ export function create(kind:string,ids:string[],blind:boolean,assessment?:Assess
   return {kind,ids,pos:0,start:Date.now(),attempts:0,passed:{},checks:{},blind,assessment}
 }
 
-type Lesson={id:string;engine?:boolean;kind?:boolean;go?:boolean;title:string;items:{id:string;services?:unknown}[]}
+type Lesson={id:string;requires?:string[];engine?:boolean;kind?:boolean;go?:boolean;title:string;items:{id:string;services?:unknown}[]}
 type Track={key:string;name:string;ids:string[]}
 export type Catalog={
   modules:Lesson[];tracks:Track[];current?:string;engine:boolean;kind:boolean
@@ -69,11 +69,15 @@ export const areas:[string,string][]=[
 ]
 export function candidates(c:Catalog,duty:boolean,{topic,area,pool}:Selection){
   const track=c.tracks.find(t=>topic==="topic:"+t.key||(topic==="alg"&&t.key==="algo"))
+  const ready=duty&&area==="ready"?new Set(shifts(c.modules,c.progress).filter(d=>d.ready).map(d=>d.id)):null
   const result=new Set<string>()
   for(const m of c.modules){
     if((m.engine&&!c.engine)||(m.kind&&!c.kind))continue
     if(duty){
-      if(!areas.some(([id])=>id===m.id)||(area!=="both"&&area!==m.id))continue
+      if(!areas.some(([id])=>id===m.id))continue
+      if(ready?!ready.has(m.id):area!=="both"&&area!==m.id)continue
+    }else if(topic==="completed"){
+      if(!completed(m,c.progress))continue
     }else if(!(topic==="any"||topic===m.id||track?.ids.includes(m.id)||
       (topic==="here"&&m.id===c.current)||(topic==="live"&&m.items.some(t=>t.services))||
       (topic==="go"&&(m.go||m.id==="88"||m.id==="142"))))continue
@@ -93,4 +97,30 @@ export function sample(ids:string[],size:number){
     ;[pool[i],pool[j]]=[pool[j],pool[i]]
   }
   return pool.slice(0,size)
+}
+
+type Progress=Catalog["progress"]
+type LessonStatus=Pick<Lesson,"id"|"title"|"items"|"requires">
+export function completed(lesson:LessonStatus,progress:Progress){
+  return lesson.items.length>0 && lesson.items.every(t=>!!progress[t.id]?.[1])
+}
+const skills:Record<string,string>={
+  "61":"Отличить отказ соединения от HTTP 503, найти процесс и проверить журнал.",
+  "100":"Сравнить цену в PostgreSQL, Redis и ответе API. Исправить источник расхождения.",
+  "74":"Проверить доставку события и восстановить обработку без повторного эффекта.",
+  "145":"Связать ошибку заказа с метриками и трассировкой, проверить снятие тревоги."
+}
+export function shifts(modules:LessonStatus[],progress:Progress){
+  const lessons=new Map(modules.map(m=>[m.id,m]))
+  return areas.slice(1).flatMap(([id,title])=>{
+    const incident=lessons.get(id)
+    if(!incident)return []
+    const required=incident.requires??[]
+    const pending=required.filter(key=>{
+      const lesson=lessons.get(key)
+      return !lesson||!completed(lesson,progress)
+    })
+    return [{id,title,skill:skills[id],total:required.length,ready:required.length>0&&!pending.length,
+      pending:pending.map(key=>({id:key,title:lessons.get(key)?.title??key}))}]
+  })
 }

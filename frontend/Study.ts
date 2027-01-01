@@ -247,14 +247,14 @@ export function mountStudy(c:Context){
     });
   }
   $("#path").onclick = roadmap;
-  function setup(kind:string) {
+  function setup(kind:string,preset?:string) {
     if (!c.state || c.busy) return;
     const duty = kind === "Дежурство",
       interview = kind === "Собеседование";
     show(
       kind,
       duty
-        ? "Сбои HTTP-сервиса, витрины, очередей сообщений и Checkout. Смена начинается с первого оповещения. Найди причину, восстанови сервис и запиши разбор. Следующее оповещение приходит по кнопке «Далее»."
+        ? "Смена проходит без подсказок. Временная среда запускается при открытии инцидента."
         : "Серия без повторов с секундомером и отдельными черновиками. Успешные проверки идут в общий прогресс. Переходи дальше или вернись к пропущенным через итоги.",
     );
     if (c.session) {
@@ -262,7 +262,15 @@ export function mountStudy(c:Context){
       return;
     }
     renderRound(panel,{
-      type:"practice",duty,interview,reading:!!c.state.reading,drafts:draftStore,
+      type:"practice",duty,interview,preset,
+      lesson:id=>{
+        const m=moduleBy(id)
+        if(!m||c.busy)return
+        modal.close()
+        if(!c.career?.blocks.some(block=>block[2].includes(Number(id))))c.career=null
+        c.scope=c.trackFor(m).key
+        c.learn(m)
+      },reading:!!c.state.reading,drafts:draftStore,
       catalog:{
         modules:c.state.modules,tracks:c.tracks,progress:c.state.progress,engine:c.state.engine,kind:c.state.kind,
         current:document.body.classList.contains("portal")?undefined:c.moduleNow?.id

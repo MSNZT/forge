@@ -1,6 +1,6 @@
 import {Roadmap,type MapProps} from "./Roadmap"
 import {Interview} from "./Interview"
-import {areas,candidates,sample,type Catalog,type Round} from "./Practice"
+import {areas,shifts,completed,candidates,sample,type Catalog,type Round} from "./Practice"
 import {useEffect,useState} from "react"
 import {createRoot,type Root} from "react-dom/client"
 import {flushSync} from "react-dom"
@@ -9,6 +9,7 @@ type Option=[string,string]
 type Practice={
   type:"practice";duty:boolean;interview:boolean;reading:boolean
   catalog:Catalog;drafts:Pick<Storage,"getItem"|"setItem">
+  preset?:string;lesson:(id:string)=>void
   start:(ids:string[],blind:boolean)=>void
 }
 type Assessment={
@@ -28,31 +29,37 @@ function options(rows:Option[]){
   return rows.map(([value,label])=><option key={value} value={value}>{label}</option>)
 }
 function PracticeSetup(p:Practice){
-  const [topic,setTopic]=useState(p.interview?"alg":"go")
+  const [topic,setTopic]=useState(p.interview?"alg":p.preset??"completed")
   const [pool,setPool]=useState("all")
-  const [area,setArea]=useState("both")
-  const [blind,setBlind]=useState(p.duty||p.interview)
+  const [area,setArea]=useState(p.duty && p.preset ? p.preset : "ready")
+  const [blind,setBlind]=useState(true)
   const [size,setSize]=useState(p.duty?1:3)
   const c=p.catalog
-  const topics:Option[]=[["go","Все задачи на Go"],["live","Сервисы и брокеры"]]
+  const topics:Option[]=[["completed","Пройденные уроки"],["go","Все задачи на Go"],["live","Сервисы и брокеры"]]
   if(c.current)topics.push(["here","Текущий модуль"])
   topics.push(["alg","Алгоритмы на Go"],["any","Вся программа"])
   const unavailable=[!c.engine&&"вложенный Docker",!c.kind&&"kind"].filter(Boolean)
   const ids=candidates(c,p.duty,{topic,pool,area})
   const count=Math.min(ids.length,size)
   const sizes=p.duty?[1,3,5,8,12]:[3,5,10,15]
+  const prepared=shifts(c.modules,c.progress)
+  const show=prepared.filter(d=>area==="both"||area==="ready"||area===d.id)
+    .sort((a,b)=>Number(b.ready)-Number(a.ready))
+  const current=c.modules.find(m=>m.id===c.current)
+  const chosen=c.modules.find(m=>m.id===topic)
+  const first=current??c.modules.find(m=>m.id==="76")
   return <><section className="roundSetup">
     <div className="settings">
-      {p.duty?<label>Инциденты<select value={area} onChange={e=>setArea(e.target.value)}>{options(areas)}</select></label>:<>
+      {p.duty?<label>Инциденты<select value={area} onChange={e=>setArea(e.target.value)}><option value="ready">Подготовленные темы</option>{options(areas)}</select></label>:<>
         <label className="topicPicker">Что тренировать
-          <select value={topic} onChange={e=>setTopic(e.target.value)}>
+          <select value={topic} onChange={e=>{setTopic(e.target.value);if(e.target.value==="completed"&&pool==="todo")setPool("all")}}>
             <optgroup label="Подборки">{options(topics)}</optgroup>
             <optgroup label="Направления">{options(c.tracks.filter(t=>t.key!=="algo").map(t=>["topic:"+t.key,t.name]))}</optgroup>
             <optgroup label="Отдельные уроки">{options(c.modules.map(m=>[m.id,m.title]))}</optgroup>
           </select>
         </label>
         <label>Статус задач<select value={pool} onChange={e=>setPool(e.target.value)}>
-          <option value="all">Любые</option><option value="todo">Ещё не сданы</option>
+          <option value="all">Любые</option><option disabled={topic==="completed"} value="todo">Ещё не сданы</option>
           <option value="failed">Были ошибки</option><option value="review">Уже решены</option>
         </select></label>
         <label>Помощь<select value={blind?"yes":"no"} onChange={e=>setBlind(e.target.value==="yes")}>
@@ -63,7 +70,25 @@ function PracticeSetup(p:Practice){
         {sizes.map(n=><option key={n}>{n}</option>)}
       </select></label>
     </div>
+    {p.duty?<div className="shiftGuide">
+      <b>Когда выходить на смену</b>
+      <p>Начни с одного инцидента. Найди причину, исправь сбой и повтори запрос клиента. Для первой смены достаточно подготовить одну тему.</p>
+      <div className="shiftGrid">{show.map(d=><div key={d.id} data-shift={d.id} data-ready={d.ready}>
+        <strong>{d.title}</strong>
+        <small>{d.ready?"Можно начинать":"Пройдено уроков · "+(d.total-d.pending.length)+" из "+d.total}</small>
+        <p>{d.skill}</p>
+        {!!d.pending.length&&<div className="prepLinks">Осталось пройти
+          {d.pending.map(m=><button key={m.id} onClick={()=>p.lesson(m.id)}>{m.title} →</button>)}
+        </div>}
+      </div>)}</div>
+    </div>:p.interview?<p>После первых задач на алгоритмы попробуй решить задачу без подсказок. Проговори подход, граничные случаи и сложность до написания кода.</p>:
+    <div className="practiceGuide"><b>Когда переходить к практике</b>
+      <p>{topic==="completed"?"Заверши задания одного урока. Затем реши их в другом порядке без подсказок. Сюда попадают только уроки, где зачтены все задания.":chosen&&completed(chosen,c.progress)?"Этот урок пройден. Попробуй решить задачи без подсказок и объяснить свой подход.":"Выбрана ручная подборка. В неё могут попасть задачи из ещё не пройденных уроков."}</p>
+      {topic==="completed"&&!count&&pool==="all"&&first&&<button onClick={()=>p.lesson(first.id)}>К уроку «{first.title}» →</button>}
+    </div>}
     <p className="roundCount" role="status">{p.reading?"Для запуска открой Forge через bash start.sh.":
+      !count&&p.duty&&area==="ready"?"Пока нет подготовленных тем. Пройди указанные уроки или выбери любую смену вручную.":
+      !count&&topic==="completed"&&!p.duty&&pool==="all"?"Пока нет доступных завершённых уроков. Можно выбрать тему вручную.":
       !count?"Подходящих задач нет. Измени фильтры.":count<size?
       `По фильтрам доступно только ${count} из ${size}. В серию войдут все подходящие задачи без повторов.`:
       `В серии — ${count}. Всего подходит — ${ids.length}.`}</p>

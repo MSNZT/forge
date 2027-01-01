@@ -406,3 +406,26 @@ body:not(.portal) main .console #codebar button.selected {background:#254353;col
 
 #result .goAdvice {margin-top:10px;padding:10px 12px;border-radius:8px;background:#f2f4fc;color:#27364e;font:14px/1.5 var(--ui)}
 #result .goAdvice b {display:block;margin-bottom:3px;color:#354779}
+
+/* Training recommendations share the same progress rules on both screens. */
+:is(#campus,#read) .nextPractice {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));
+  gap:12px;margin:18px 0 24px;
+}
+:is(#campus,#read) .nextPractice button {
+  display:flex;align-items:center;text-align:left;gap:14px;padding:15px 18px;
+  color:var(--accent-ink);background:#f4f5fc;border:1px solid #dce0f2;border-radius:14px;
+  font:550 15px/1.45 var(--ui);
+}
+:is(#campus,#read) .nextPractice svg {flex:none}
+:is(#campus,#read) .nextPractice small {display:block;color:#54617b;font:400 14px/1.45 var(--ui);margin-top:3px}
+#hub :is(.practiceGuide,.shiftGuide) {margin:20px 0 12px;color:var(--ink)}
+#hub .shiftGrid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:10px}
+#hub [data-shift] {border:1px solid var(--line);border-radius:12px;background:white;padding:14px}
+#hub [data-shift] small {display:block;color:#53617b;margin:4px 0;font:500 13px var(--ui)}
+#hub [data-ready=true] {border-color:#b8c2ec;background:#f1f3ff}
+#hub [data-ready=true] small {color:var(--accent-ink)}
+#hub .prepLinks {font:500 13px/1.5 var(--ui);color:#44536b}
+#hub :is(.prepLinks,.practiceGuide) button {display:block;margin-top:5px;text-align:left;border-radius:8px;
+  background:#f2f4fc;color:var(--accent-ink);padding:8px 11px;font:500 14px/1.4 var(--ui)}
+:is(#campus,#read) .nextPractice button:hover,#hub :is(.prepLinks,.practiceGuide) button:hover {background:#e5e9fb}

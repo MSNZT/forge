@@ -1,3 +1,4 @@
+import {NextPractice,type Training} from "./NextPractice"
 import {link} from "./Navigation"
 import {useLayoutEffect,useRef,useState} from "react"
 import {BookOpen,Check,ArrowLeft} from "lucide-react"
@@ -70,7 +71,7 @@ export function Course(p:TrackProps){
 export type Writing={
   type:"notes";title:string;draft:string;save:(value:string)=>void
 }|{
-  type:"recap";title:string;draft:string;save:(value:string)=>void
+  type:"recap";lesson:string;training?:Training;title:string;draft:string;save:(value:string)=>void
   tasks:Task[];reading:boolean;question:string;answer:string;open:(id:string)=>void
   next?:{title:string;summary:string;go:()=>void};block:boolean;endBlock:boolean
   back:()=>void;format:(node:HTMLElement)=>void
@@ -91,6 +92,7 @@ export function WritingPanel(p:Writing){
     <h2>{p.reading?"Задания урока":practice?"Осталось закрепить":"Практика пройдена"}</h2>
     <p>{p.reading?"Автоматическая проверка доступна на сайте с Docker.":`Зачтено ${p.tasks.length-todo.length} из ${p.tasks.length}.`}</p>
     {p.tasks.map(t=><button key={t.id} className="bankTask" onClick={()=>p.open(t.id)}><Mark done={t.done}/>{t.title}</button>)}
+    {p.training && !todo.length && <NextPractice training={p.training} lesson={p.lesson}/>}
     <h2>Объясни своими словами</h2><p>{p.question}</p>{field}<small>Ответ сохраняется в этом браузере.</small>
     {revealed?<><h3>Разбор</h3><p ref={answer}>{p.answer}</p></>:<button className="thinkAction" disabled={!value.trim()} onClick={()=>reveal(true)}>Сравнить с разбором</button>}
     {practice&&<button className="cta" onClick={()=>p.open(todo[0].id)}>Продолжить практику →</button>}

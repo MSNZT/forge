@@ -377,16 +377,19 @@ const lab=ForgeTask.laboratory({
       const prev = state.progress[item.id] || [0, 0];
       state.progress[item.id] = data.progress ?? [prev[0] + 1, prev[1] || Number(data.ok)];
       nav();
+      const finishedLesson=!session && data.ok && !prev[1] && moduleNow.items.every(done);
       const another=session ? session.pos+1 < session.ids.length : moduleNow.items.at(-1)!==item;
       ForgeTask.displayCheck($("#result"),{
         passed:!!data.ok,
         file:checkedFile,
         origin:checkedFile ? "Редактор · "+checkedFile : "Состояние контейнера · /lab",
         outdated,
-        detail:data.ok ? (another ? "При переходе дальше временные файлы будут удалены." : "") :
+        detail:data.ok ? (finishedLesson ? "Все задания урока зачтены. В итоге можно выбрать самостоятельную тренировку." : another ? "При переходе дальше временные файлы будут удалены." : "") :
           data.detail || "Сверь результат в /lab с условием задания.",
         diagnostics:!data.ok && checkedFile ? node=>linkGoDiagnostics(node,checkedFile) : undefined,
-        next:data.ok && !outdated ? {label:session ? "Далее →" : nextCaption(),go:()=>move(1)} : undefined
+        next:!data.ok || outdated ? undefined : finishedLesson ?
+          {label:"Итог урока и практика →",go:()=>read("recap")} :
+          {label:session ? "Далее →" : nextCaption(),go:()=>move(1)}
       });
       if(data.ok){
         if (!session && item.id === "60-reserve" && data.solution)
