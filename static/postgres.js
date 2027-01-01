@@ -177,7 +177,7 @@ const postgresExperiment=(()=>{
         });
         const ids=[[1],[1,2],[1,2],[1],[1,3]][end];
         [1,2,3].forEach(k=>box(s,60+120*(k-1),128,98,"Заказ "+k,ids.includes(k)?"known":"idle"));
-        label(s,180,168,"Зелёным отмечены заказы в копии","minor");
+        label(s,180,168,"Номера заказов в копии · "+ids.join(", "),"minor");
       }
     }
   };
