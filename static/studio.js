@@ -437,4 +437,4 @@ async function inspectLab() {
     if (key === run && modal.open) show("Стенд", e.message);
   }
 }
-$("#overview").onclick = inspectLab;
+

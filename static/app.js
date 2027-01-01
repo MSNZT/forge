@@ -62,9 +62,12 @@ let state,
   fileRevision = "",
   passedRun = null,
   busy = false;
+const preferredFont=Number(draftStore.getItem("forge:workFont"));
+let workFont=Number.isInteger(preferredFont)&&preferredFont>=12&&preferredFont<=20?preferredFont:14;
+$(".console").style.setProperty("--work-font",workFont+"px");
 let term = new Terminal({
   cursorBlink: true,
-  fontSize: 14,
+  fontSize: workFont,
   fontFamily: "Menlo,Consolas,monospace",
   lineHeight: 1.26,
   scrollback: 4000,
@@ -224,6 +227,35 @@ function result(msg) {
   r.className = "";
   r.textContent = msg;
 }
+let fileStatus="Черновик";
+function setFileStatus(value){
+  if(fileStatus===value)return;
+  fileStatus=value;
+  renderTools();
+}
+function resizeWorkspace(value){
+  if(!Number.isInteger(value)||value<12||value>20)return;
+  workFont=value;
+  draftStore.setItem("forge:workFont",String(value));
+  $(".console").style.setProperty("--work-font",value+"px");
+  term.options.fontSize=value;
+  refreshSource();
+  renderTools();
+  requestAnimationFrame(size);
+}
+function renderTools(stage=""){
+  if(!item)return;
+  const live=ws?.readyState===1;
+  ForgeTask.renderTools({
+    bar:$(".console .bar"),tabs:$("#codebar"),files:$("#fileActions"),actions:$(".console .tools"),
+    file:item.file,editor:!$("#editor").hidden,live,running:!!run,busy,
+    draft:$(".console").classList.contains("draftReady"),full:document.body.classList.contains("full"),
+    dashboard:run && dashboard?.run===run && item.services?.includes("grafana") ? dashboard.url : undefined,
+    fontSize:workFont,resize:resizeWorkspace,
+    saved:fileStatus,stage,select:showCode,execute:executeTool,restore:restoreTemplate,
+    download:downloadCode,inspect:inspectLab,zoom:toggleWorkspace,clear:clearTerminal
+  });
+}
 function update() {
   const live = ws?.readyState === 1;
   const attaching = !!run && !live && (busy || ws?.readyState===0);
@@ -231,21 +263,12 @@ function update() {
   $("#bar").inert = busy;
   $("#theory").hidden = !!(session?.blind && (session.assessment || !session.passed[item.id]));
   $(".console").classList.toggle("live", live);
-  $("#status").textContent = attaching ? "Рабочая среда" : busy
-    ? "Выполняется…"
-    : live
-      ? "В работе"
-      : run
-        ? "Нет связи"
-        : "Остановлен";
   const draftReady = !state.reading && !busy && !run && !live && !!item.file && !!item.starter;
   $(".console").classList.toggle("draftReady",draftReady);
   $("#draftDock").hidden = !draftReady;
   const launchArea = draftReady ? $("#draftDock") : $("#welcome");
   if ($("#start").parentElement !== launchArea) launchArea.append($("#start"));
   if (draftReady) $("#editor").hidden = false;
-  $("#environment").textContent = draftReady ? item.file : "Bash";
-  if (draftReady) $("#status").textContent = "Среда не запущена";
   $("#promptDemo").hidden = moduleNow.id !== "01" || busy || !!run;
   $("#welcome").hidden = !!live || draftReady || attaching;
   $("#welcome h2").textContent = busy
@@ -289,9 +312,6 @@ function update() {
       ] || "go test") +
       " · /lab/solution.go";
   $("#codebar").hidden = !item.file;
-  $("#save").disabled = busy || !live || $("#editor").hidden;
-  $("#load").disabled = busy || !live;
-  $("#check").disabled = busy || !live;
   $("#source").readOnly = busy;
   $("#start").textContent = run ? "Подключиться" : draftReady ? "Запустить среду" : "Запустить лабораторию";
   if (!run && !busy && moduleNow.id === "01")
@@ -311,11 +331,6 @@ function update() {
         : item.services
           ? " · При первом запуске образы загружаются автоматически."
           : "");
-  $("#overview").disabled = busy || !run;
-  const link=$("#grafana");
-  link.hidden=!(run && dashboard?.run===run && item.services?.includes("grafana"));
-  if(link.hidden)link.removeAttribute("href");
-  else link.href=dashboard.url;
   document.body.classList.toggle("preview", state.reading);
   $(".console").classList.toggle("idle", !live && !run);
   if (state.reading) {
@@ -328,9 +343,7 @@ function update() {
     ws?.readyState === 0 ||
     (moduleNow.engine && !state.engine) ||
     (item.kind && !state.kind);
-  $("#check").disabled = busy || !live;
-  $("#reset").disabled = $("#stop").disabled = busy || !run;
-  $("#clear").disabled = !live;
+  renderTools();
   $("#prev").disabled = busy;
   if (session) {
     $("#next").classList.remove("optional");
@@ -362,10 +375,9 @@ async function select(t, restore = false, mode = "task") {
   if (changed) {
     $("#search").value = "";
     fileRevision = "";
-    $("#edit").textContent = item.file || "Код";
     $("#source").value = draftStore.getItem(codeKey()) ?? item.starter ?? "";
     refreshSource(item.file || "");
-    $("#saved").textContent = "Черновик";
+    setFileStatus("Черновик");
     $("#editor").hidden = true;
   }
   moduleNow = locate(t);
@@ -405,8 +417,8 @@ function connect() {
   };
   sock.onclose = () => {
     if (sock === ws) {
-      update();
       $("#editor").hidden = true;
+      update();
       result("Терминал отключён. Подключись повторно или сбрось окружение.");
     }
   };
@@ -416,13 +428,13 @@ function showCode(show) {
   $("#editor").hidden = !show;
   update();
   if (show) $("#source").focus();
-  else if (run) term.focus();
+  else if (run) {term.focus();requestAnimationFrame(size);}
 }
 function draft() {
   ForgeTask.markEdited($("#result"));
   passedRun = null;
   draftStore.setItem(codeKey(), $("#source").value);
-  $("#saved").textContent = "Черновик";
+  setFileStatus("Черновик");
 }
 async function reply(res) {
   if (res.status === 413)
@@ -481,11 +493,9 @@ async function fileRequest(op, expected = fileRevision, text = $("#source").valu
     refreshSource();
     draft();
   }
-  $("#saved").textContent = "В контейнере";
+  setFileStatus("В контейнере");
   return data;
 }
-$("#edit").onclick = () => showCode(true);
-$("#shell").onclick = () => showCode(false);
 $("#source").oninput = draft;
 $("#source").onkeydown = (e) => {
   if(e.defaultPrevented || e.target.readOnly)return;
@@ -501,16 +511,12 @@ $("#source").onkeydown = (e) => {
     $("#save").click();
   }
 };
-$("#undo").onclick = () => {
+function restoreTemplate(){
   if (!busy && confirm("Заменить черновик исходным шаблоном?")) {
     $("#source").value = item.starter;
     refreshSource();
     draft();
   }
-};
-$("#save").onclick = () => action("save");
-$("#load").onclick = () => {
-  if (confirm("Заменить черновик версией из контейнера?")) action("load");
 };
 async function action(op) {
   if (busy) return false;
@@ -527,7 +533,7 @@ async function action(op) {
   if (preparing || op === "stop") {
     $("#editor").hidden = true;
     refreshSource(item.file || "");
-    $("#saved").textContent = "Черновик";
+    setFileStatus("Черновик");
   }
   let polling = preparing && !run,
     pending = false;
@@ -538,7 +544,7 @@ async function action(op) {
       const data = await (await fetch("/preparation")).json();
       if (polling && data.stage) {
         $("#desc").textContent = data.stage;
-        $("#status").textContent = data.stage;
+        renderTools(data.stage);
       }
     } catch {
     } finally {
@@ -688,34 +694,41 @@ $("#next").onclick = () => {
   if (!session && $("#read").dataset.mode === "recap") return returnToOutline();
   move(1);
 };
-$("#zoom").onclick = () => {
+function toggleWorkspace(){
   document.body.classList.toggle("full");
+  renderTools();
   if (!$("#editor").hidden) $("#source").focus();
   else term.focus();
 };
-$("#clear").onclick = () => {
+function clearTerminal(){
   term.clear();
   term.focus();
 };
-for (let op of ["start", "reset", "stop", "check"])
-  $("#" + op).onclick = () => {
-    if (
-      ["stop", "reset"].includes(op) &&
-      !confirm(
-        "Удалить текущее окружение вместе с файлами? Прогресс сохранится.",
-      )
-    )
-      return;
-    action(op);
-  };
+$("#start").onclick=()=>action("start");
+function executeTool(op){
+  if(busy)return;
+  if(op==="load" && !confirm("Заменить черновик версией из контейнера?"))return;
+  if(["stop","reset"].includes(op) &&
+      !confirm("Удалить текущее окружение вместе с файлами? Прогресс сохранится."))return;
+  action(op);
+}
 document.addEventListener("keydown", (e) => {
   if ($("dialog[open]") || document.body.classList.contains("portal")) return;
   if (e.target.closest?.("#jumpLine")) return;
-  if (e.key === "Escape") document.body.classList.remove("show", "full");
+  if(e.altKey && e.code==="Backquote" && !e.repeat && !e.isComposing && item?.file && ws?.readyState===1 && !busy){
+    e.preventDefault();
+    e.stopPropagation();
+    showCode($("#editor").hidden);
+    return;
+  }
+  if(e.key==="Escape"){
+    document.body.classList.remove("show","full");
+    renderTools();
+  }
   if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !e.isComposing && !e.repeat) {
     e.preventDefault();
     e.stopPropagation();
-    $("#check").click();
+    $("#check")?.click();
   }
 }, true);
 window.addEventListener("DOMContentLoaded", async () => {
@@ -730,7 +743,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   }
 });
 
-$("#export").onclick = () => {
+function downloadCode(){
   const link = document.createElement("a");
   link.href = URL.createObjectURL(
     new Blob([$("#source").value], { type: "text/plain;charset=utf-8" }),

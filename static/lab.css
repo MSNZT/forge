@@ -310,3 +310,32 @@ body:not(.portal) main .console #codebar button.selected {background:#254353;col
 }
 
 #read .lessonWidget {display:contents}
+
+/* Workbench controls surround persistent xterm and textarea instances. */
+.console {container-type:inline-size}
+.console :is(.bar,.tools,#fileActions,#codebar) button {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;white-space:nowrap}
+.console :is(.bar,.tools,#fileActions,#codebar) svg {flex:none}
+.console :is(.bar,.tools,#fileActions,#codebar) button:focus-visible,#workFont:focus-visible {outline:2px solid #b9ccff;outline-offset:1px}
+#workFont {font:500 12px var(--ui);background:#24344b;color:#e3eaf9;border:1px solid #40516b;border-radius:7px;padding:6px 4px;cursor:pointer}
+#editor .codeSurface :is(textarea,pre,samp),#editor .codeSurface #source {font-size:var(--work-font,14px);line-height:1.64}
+#editor .codeSurface {--rail:calc(2.6 * var(--work-font,14px) + 22px)}
+#editor #codeOptions li {font-family:var(--mono);font-size:var(--work-font,14px)}
+.console #codebar #edit {max-width:100%;min-width:0}
+.console #edit span,#checkSource {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.console #codebar button[aria-pressed=true] {background:#354569;color:#f2f5ff}
+#checkSource {flex:1;min-width:0;color:#ccdaee;font:12px var(--ui)}
+.console .tools #check {margin-left:auto}
+.console #fileActions {background:#182539}
+.console #saved {color:#b8c8ed}
+@container (max-width:490px) {
+  .console :is(.bar,.tools,#fileActions,#codebar) button {padding:6px 8px;font-size:12px}
+  .console .bar,.console .tools {padding-inline:6px;gap:3px}
+  #checkSource {font-size:11px}
+  .console .bar #environment {max-width:72px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+@container (max-width:385px) {
+  .console .bar #environment {display:none}
+  .console #codebar svg {display:none}
+  #workFont {max-width:58px}
+  .console .tools #check {font-size:12px;padding-inline:7px}
+}

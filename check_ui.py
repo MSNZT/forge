@@ -683,6 +683,18 @@ window.addEventListener("load", async () => {
       if (m.id === "76") {
         expect($("#source").getBoundingClientRect().height > 0, "Редактор до запуска Docker");
         const source = $("#source");
+        const sizeControl=$("#workFont"), initialFont=sizeControl.value;
+        const terminalNode=$("#terminal"), textBeforeResize=source.value;
+        expect($("#check").disabled && $("#checkSource").textContent.includes(item.file),"Черновик до запуска");
+        for(const targetSize of ["18",initialFont]){
+          sizeControl.value=targetSize;
+          sizeControl.dispatchEvent(new Event("change",{bubbles:true}));
+          await idle();
+          expect(getComputedStyle(source).fontSize===targetSize+"px" &&
+            getComputedStyle($("#editor .codeSurface pre")).fontSize===targetSize+"px" &&
+            term.options.fontSize===Number(targetSize),"Общий размер шрифта");
+        }
+        expect($("#terminal")===terminalNode && $("#source")===source && source.value===textBeforeResize,"Смена размера без замены редактора и терминала");
         expect($("#editor samp").textContent.trim().split(/\\s+/).length === source.value.split("\\n").length, "Номера строк");
         expect($("#editor .syntax-key"), "Подсветка Go");
         source.setSelectionRange(0,0);
@@ -715,7 +727,7 @@ window.addEventListener("load", async () => {
           fileRevision=oldRevision;
           if(oldBase===null)roundStore.removeItem("forge-file-base");
           else roundStore.setItem("forge-file-base",oldBase);
-          $("#saved").textContent="Черновик";
+          setFileStatus("Черновик");
         }
         source.value="package lab\\nя🙂bad\\n";
         refreshSource();

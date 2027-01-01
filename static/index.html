@@ -107,17 +107,8 @@
       </article>
       <div id="divider" role="separator" aria-label="Ширина урока" aria-orientation="vertical" tabindex="0" title="Перетащи для изменения ширины. Двойной щелчок вернёт исходную ширину"></div>
       <section class="console" aria-label="Рабочее окружение">
-        <div class="bar">
-          <span class="lamp"></span><b id="environment">Bash</b
-          ><span id="status">Остановлен</span><span class="space"></span
-          ><a id="grafana" target="_blank" rel="noopener noreferrer" hidden>Grafana ↗</a><button id="overview" title="Контейнеры этой задачи">Стенд</button
-          ><button id="clear" title="Очистить экран">Очистить</button
-          ><button id="zoom" title="Развернуть терминал">⛶</button>
-        </div>
-        <div id="codebar" hidden>
-          <button id="edit"></button><button id="shell">Терминал</button
-          ><span class="space"></span> <button id="save">Записать</button>
-        </div>
+        <div class="bar"></div>
+        <div id="codebar" hidden></div>
         <div class="screen">
           <div id="editor" hidden>
             <form id="jumpLine" hidden>
@@ -135,12 +126,7 @@
               spellcheck="false"
               wrap="off"
             ></textarea>
-            <div>
-              <button id="load">Из контейнера</button
-              ><button id="undo">Шаблон</button
-              ><button id="export" title="Скачать текущий текст">Скачать</button
-              ><span id="saved"></span>
-            </div>
+            <div id="fileActions"></div>
           </div>
           <div id="terminal"></div>
           <div id="welcome"><div id="promptDemo" hidden><span>student /lab</span> <b>$</b> pwd<br>/lab<br><span>student /lab</span> <b>$</b> ▎</div>
@@ -185,11 +171,7 @@
         </div>
         <div id="draftDock" hidden><span>Черновик в браузере</span></div>
         <div id="result" role="status" aria-atomic="true" hidden></div>
-        <div class="tools">
-          <button id="reset">↻　Сбросить</button
-          ><button id="stop">Остановить</button><span class="space"></span
-          ><button class="primary" id="check" title="Проверить решение (⌘ Enter или Ctrl Enter)" aria-keyshortcuts="Meta+Enter Control+Enter">Проверить решение</button>
-        </div>
+        <div class="tools"></div>
       </section>
     </main>
     <dialog>

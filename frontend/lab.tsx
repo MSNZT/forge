@@ -1,3 +1,4 @@
+export {renderTools} from "./Workbench"
 import {Theory,type TheoryProps} from "./Theory"
 import {WritingPanel,type Writing} from "./Course"
 export {clearRound,renderRound} from "./Rounds"
