@@ -341,6 +341,18 @@ window.addEventListener("load", async () => {
         expect($("#read [data-lab]")?.dataset.lab === m.id, "Схема урока " + m.id);
         expect($("#read [data-lab] output").textContent.length > 10, "Вывод опыта " + m.id);
       }
+      if(m.id==="81"){
+        const model=$("#read .virtualHost");
+        const [host,path]=model.querySelectorAll("select");
+        for(const [name,url,status] of [["admin.test","/health","200 · admin-ready"],["api.test","/orders","503"],["api.test","/empty","204"],["127.0.0.1","/health","404"]]){
+          host.value=name;
+          host.dispatchEvent(new Event("change",{bubbles:true})); await Promise.resolve();
+          path.value=url;
+          path.dispatchEvent(new Event("change",{bubbles:true})); await Promise.resolve();
+          expect(model.querySelector("output").textContent.startsWith(status) &&
+            model.querySelector("code").textContent.includes("Host: "+name+":8080"),"Маршрут HTTP "+name+url);
+        }
+      }
       if(m.id==="75"){
         const model=$("#read .accessDemo");
         expect(model,"Модель доступа к заказам");
@@ -348,9 +360,9 @@ window.addEventListener("load", async () => {
         for(const [id,active,codes] of [["reports","yes","204,403,403"],["billing","yes","204,204,403"],
             ["audit","yes","401,401,401"],["none","yes","401,401,401"],["billing","no","401,401,401"]]){
           client.value=id;
-          client.dispatchEvent(new Event("change"));
+          client.dispatchEvent(new Event("change",{bubbles:true})); await Promise.resolve();
           state.value=active;
-          state.dispatchEvent(new Event("change"));
+          state.dispatchEvent(new Event("change",{bubbles:true})); await Promise.resolve();
           expect(state.disabled===(id==="none") &&
             [...model.querySelectorAll("tbody tr")].map(r=>r.cells[1].textContent).join(",")===codes,
             "Права клиента "+id+" "+active);
@@ -601,7 +613,7 @@ window.addEventListener("load", async () => {
         const mode=$("#read .joinDemo select");
         for (const [value,names] of [["where","Анна"],["either","Анна,Олег"],["on","Анна,Илья,Олег"]]) {
           mode.value=value;
-          mode.dispatchEvent(new Event("change"));
+          mode.dispatchEvent(new Event("change",{bubbles:true})); await Promise.resolve();
           const rows=document.querySelectorAll("#read .joinDemo tbody tr");
           expect([...rows].map(row=>row.cells[0].textContent).join(",")===names,"Отбор LEFT JOIN "+value);
         }
@@ -609,7 +621,7 @@ window.addEventListener("load", async () => {
       if (m.id === "102") {
         const next = $("#read .queryDemo button");
         for (const n of [4,4,2,6]) {
-          next.click();
+          next.click(); await Promise.resolve();
           const rows = document.querySelectorAll("#read .queryDemo tbody tr");
           expect(rows.length === n, "Этап выборки SQL");
           if (n === 2) expect(rows[0].cells[0].textContent==="3" && rows[1].cells[0].textContent==="4", "Сортировка оплат");
@@ -617,16 +629,16 @@ window.addEventListener("load", async () => {
       }
       if (m.id === "91") {
         const people = document.querySelectorAll("#read .metricDemo button");
-        people[0].click();
+        people[0].click(); await Promise.resolve();
         expect($("#read .metricDemo output").textContent.includes("25%"),"Повтор");
-        people[1].click();
+        people[1].click(); await Promise.resolve();
         expect($("#read .metricDemo output").textContent.includes("50%"),"Покупатель");
       }
       if (m.id === "92") {
         const panel=$("#read .cohortDemo"), date=panel.querySelector("input");
         for(const [end,rows,pending,ratio] of [[1,3,3,"NULL"],[2,3,0,"1 из 3"],[5,4,1,"1 из 3"],[6,5,1,"2 из 4"],[7,5,0,"2 из 5"]]){
           date.value=String(end);
-          date.dispatchEvent(new Event("input"));
+          date.dispatchEvent(new Event("input",{bubbles:true})); await Promise.resolve();
           expect(panel.querySelectorAll("tbody tr").length===rows &&
             panel.querySelectorAll("td.pending").length===pending &&
             panel.querySelector("output").textContent.includes(ratio),"Граница D1 "+end);
@@ -634,23 +646,24 @@ window.addEventListener("load", async () => {
       }
       if (m.id === "93") {
         const controls = document.querySelectorAll("#read .frameDemo button");
-        controls[1].click();
-        controls[1].click();
+        controls[1].click(); await Promise.resolve();
+        controls[1].click(); await Promise.resolve();
         expect($("#read .frameDemo output").textContent.includes("OK."), "Первый кадр");
-        controls[0].click();
+        controls[0].click(); await Promise.resolve();
         expect($("#read .frameDemo output").textContent.includes("OK, A"), "Второй кадр");
       }
       if (m.id === "94") {
         const amount=$("#read .saleRace input"), outcome=$("#read .saleRace select");
         for (const [stock,op,remaining] of [[5,"commit",3],[5,"rollback",1],[6,"commit",0],[3,"rollback",3]]) {
           amount.value=stock;
+          amount.dispatchEvent(new Event("input",{bubbles:true})); await Promise.resolve();
           outcome.value=op;
-          outcome.dispatchEvent(new Event("change"));
+          outcome.dispatchEvent(new Event("change",{bubbles:true})); await Promise.resolve();
           expect($("#read .saleRace output").textContent.includes("— "+remaining+"."),"Две кассы "+stock+" "+op);
         }
         const advance = $("#read .snapshotDemo button");
-        advance.click();
-        advance.click();
+        advance.click(); await Promise.resolve();
+        advance.click(); await Promise.resolve();
         const outputs = document.querySelectorAll("#read .snapshotDemo output");
         expect(outputs[0].textContent.endsWith("4") && outputs[1].textContent.endsWith("5"),"Видимость продажи");
       }
@@ -662,9 +675,9 @@ window.addEventListener("load", async () => {
           [["paid","yes","Нет","1 сообщение"],["void","yes","Да","Пуста"],["void","no","Нет","Пуста"]];
         for(const [a,b,signal,next] of scenarios){
           action.value=a;
-          action.dispatchEvent(new Event("change"));
+          action.dispatchEvent(new Event("change",{bubbles:true})); await Promise.resolve();
           mode.value=b;
-          mode.dispatchEvent(new Event("change"));
+          mode.dispatchEvent(new Event("change",{bubbles:true})); await Promise.resolve();
           const cells=[...panel.querySelectorAll("tbody td")].map(el=>el.textContent);
           expect(cells.at(-2)===signal && cells.at(-1)===next && panel.querySelector("output").textContent,
             "Доставка "+m.id+" "+a+" "+b);
@@ -674,7 +687,7 @@ window.addEventListener("load", async () => {
         const panel=$("#read .percentileDemo"), slider=panel.querySelector("input");
         for(const [n,p] of [[1,80],[2,2000],[0,80]]){
           slider.value=n;
-          slider.dispatchEvent(new Event("input"));
+          slider.dispatchEvent(new Event("input",{bubbles:true})); await Promise.resolve();
           expect(panel.querySelectorAll(".slow").length===n && panel.querySelector("output").textContent.startsWith("p95 = "+p+" мс"),"Ранг p95 "+n);
         }
       }
@@ -683,7 +696,7 @@ window.addEventListener("load", async () => {
         for(const [n,b,s,phase] of [[10,2,4,"inactive"],[4,2,3,"inactive"],[10,3,2,"pending"],[10,3,3,"firing"],[0,0,4,"inactive"]]){
           for(const [slider,value] of [[total,n],[failures,b],[age,s]]){
             slider.value=value;
-            slider.dispatchEvent(new Event("input"));
+            slider.dispatchEvent(new Event("input",{bubbles:true})); await Promise.resolve();
           }
           expect(panel.querySelector("li[aria-current] strong").textContent===phase,"Порог CheckoutErrors "+phase);
         }
@@ -692,7 +705,7 @@ window.addEventListener("load", async () => {
         const panel=$("#read .shutdownDemo"),slider=panel.querySelector("input");
         for (const [ms,phrase] of [[50,"70 мс раньше"],[120,"Запаса нет"],[200,"остаётся 80 мс"]]){
           slider.value=ms;
-          slider.dispatchEvent(new Event("input"));
+          slider.dispatchEvent(new Event("input",{bubbles:true})); await Promise.resolve();
           expect(panel.querySelector("output").textContent.includes(phrase),"Остановка HTTP "+ms);
         }
       }
@@ -700,10 +713,10 @@ window.addEventListener("load", async () => {
         const panel=$("#read .outboxDemo"),scenario=panel.querySelector("select"),slider=panel.querySelector("input");
         for(const [choice,step,state,action] of [["commit",2,"pending","пусто"],["commit",3,"confirmed","(42, ship)"],
             ["rollback",3,"pending","пусто"],["rollback",4,"confirmed","(42, ship)"]]){
-          slider.value=step;
-          slider.dispatchEvent(new Event("input"));
+          slider.value=step+1;
+          slider.dispatchEvent(new Event("input",{bubbles:true})); await Promise.resolve();
           scenario.value=choice;
-          scenario.dispatchEvent(new Event("change"));
+          scenario.dispatchEvent(new Event("change",{bubbles:true})); await Promise.resolve();
           const rows=panel.querySelectorAll("tbody td");
           expect(rows[2].textContent===state && rows[3].textContent===action,"Видимость outbox "+choice+" "+step);
         }
@@ -711,8 +724,11 @@ window.addEventListener("load", async () => {
       if (m.id === "96") {
         const controls = document.querySelectorAll("#read .sagaDemo button");
         for (const i of [0,1,1]) controls[i].click();
+        await Promise.resolve();
         expect($("#read .sagaDemo li:last-child").textContent.includes("без изменений"),"Дубликат платежа");
+        expect($("#read .sagaDemo output").textContent.endsWith("— 1"),"Одна отгрузка при повторе");
         for (const i of [4,2,3,1]) controls[i].click();
+        await Promise.resolve();
         expect($("#read .sagaDemo output").textContent.includes("review"),"Поздняя оплата");
       }
       const left = $("article").getBoundingClientRect();
@@ -721,10 +737,10 @@ window.addEventListener("load", async () => {
       if (["85","86"].includes(m.id)) {
         const slider = $("#read .loadDemo input");
         slider.value = slider.max;
-        slider.dispatchEvent(new Event("input"));
+        slider.dispatchEvent(new Event("input",{bubbles:true})); await Promise.resolve();
         expect($("#read .loadDemo.tight output").textContent.includes(m.id === "85" ? "осталось 0 мс" : "100 мест"), "Перегрузка " + m.id);
         slider.value = slider.min;
-        slider.dispatchEvent(new Event("input"));
+        slider.dispatchEvent(new Event("input",{bubbles:true})); await Promise.resolve();
         expect(!$("#read .loadDemo.tight"), "Запас " + m.id);
       }
       if (m.id === "88") expect($("#start").closest("#welcome"), "Терминал проекта");

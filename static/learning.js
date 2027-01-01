@@ -419,41 +419,6 @@ function designProject(task) {
   return panel;
 }
 
-function saleRace() {
-  const panel=E("section","","hostDemo metricDemo queryDemo saleRace");
-  const stock=E("input"), count=E("b"), action=picker([["commit","А фиксирует продажу"],["rollback","А отменяет продажу"]]);
-  Object.assign(stock,{type:"range",min:"2",max:"9",value:"5"});
-  stock.setAttribute("aria-label","Коробок до продажи");
-  action.setAttribute("aria-label","Чем закончится продажа А");
-  const result=E("output"), table=E("table"), body=table.createTBody();
-  table.setAttribute("aria-label","События в двух транзакциях Read Committed");
-  result.setAttribute("aria-live","polite");
-  const header=table.createTHead().insertRow();
-  for(const name of ["Шаг","Касса А","Касса Б"])header.append(E("th",name));
-  function paint(){
-    const n=Number(stock.value), commit=action.value==="commit";
-    const left=commit?n-2:n, enough=left>=4;
-    count.textContent="На складе "+n+" шт.";
-    body.replaceChildren();
-    for(const values of [
-      ["1","Списала 2, осталось "+(n-2),"—"],
-      ["2","Держит строку",n>=4?"Ждёт строку":"Уже отказ"],
-      ["3",commit?"COMMIT":"ROLLBACK",n>=4?"Проверяет "+left+" ≥ 4":"Без ожидания"],
-      ["4","—",enough?"Вернула "+(left-4):"Нет строк"]
-    ]){
-      const row=body.insertRow();
-      for(const value of values)row.insertCell().textContent=value;
-    }
-    result.textContent="Остаток после обеих касс — "+(enough?left-4:left)+". "+
-      (n<4?"До начала продажи Б уже видит меньше четырёх. Строка не подходит под WHERE, ждать незачем.":enough?
-        "После снятия блокировки условие выполнено. Б списывает четыре. Даже если осталось ноль, RETURNING возвращает строку.":
-        "Б дождалась фиксации А. Повторная проверка условия не прошла, поэтому списания Б нет.");
-  }
-  stock.oninput=action.onchange=paint;
-  panel.append(E("b","Два UPDATE на одну строку"),E("p","Касса А покупает две коробки, Б — четыре. Обе списывают товар только при достаточном остатке. Б фиксирует успешную продажу."),count,stock,action,table,result);
-  paint();
-  return panel;
-}
 // Independent outcomes from the same diverged main, before publication.
 function gitIntegrationDemo(){
   const panel=E("section","","rentalDemo integrationGraph"), controls=E("div","","demoControls");

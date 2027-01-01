@@ -1,3 +1,5 @@
+import {dataLab} from "./DataLabs"
+import {operation} from "./Operations"
 import {Playback,HeapBudget,MemoryPages,type Scenario,type Timeline} from "./Playback"
 import {SearchCost,RevenueRanks,ServiceFlow,ProxyPath,CacheCost} from "./Simulations"
 import {serviceModels} from "./serviceModels"
@@ -76,6 +78,8 @@ export function Theory({lesson:m,coach,deps,model,tables,widgets,playback,format
     if(stage==="explain"&&m.id==="21"&&i===7)return <RevenueRanks/>
     if(stage==="opening"&&m.id==="69"&&i===7)return <HeapBudget/>
     if(stage==="after"&&m.id==="121"&&i===12)return <MemoryPages/>
+    const demo=dataLab(stage,m.id,i) || (stage==="explain"&&operation(m.id,i))
+    if(demo)return demo
     const source=playback(stage,i)
     if(source)return <Playback key={m.id+stage+i} source={source} id={m.id}/>
     const create=widgets(stage,i)

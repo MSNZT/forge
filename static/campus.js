@@ -230,20 +230,6 @@ function lessonExperiment(m){
 
 // Adapters for interactive diagrams that still own their DOM.
 function lessonBody(root,m){
-  const experiments={
-    opening:{},
-    before:{"81:0":hostDiagram,"93:0":frameDemo,"94:0":snapshotDemo},
-    explain:{
-      "146:8":gitIntegrationDemo,"58:2":percentileDemo,"145:3":checkoutAlertDemo,
-      "85:1":()=>loadExperiment(m.id),"86:1":()=>loadExperiment(m.id),"96:3":sagaDemo,
-      "64:5":()=>brokerDemo(m.id),"65:3":()=>brokerDemo(m.id),"87:4":shutdownDemo,
-      "97:3":outboxDemo,"75:5":accessDemo,"91:2":metricDemo,"92:4":cohortDemo
-    },
-    after:{
-      "94:4":saleRace,
-      "102:3":queryDemo,"103:5":joinDemo
-    }
-  };
   ForgeTask.mountTheory(root,{
     lesson:m,coach:state.school.coaching[m.id],model:goExamples[m.id],format:formatLessonText,
     deps:(session?[]:missing(m)).map(pre=>({title:trackFor(pre).name+" / "+pre.title,open:()=>learn(pre)})),
@@ -263,7 +249,7 @@ function lessonBody(root,m){
       return make?.();
     },
     widgets(stage,position){
-      const create=experiments[stage]?.[m.id+":"+position];
+      const create=stage==="explain"&&m.id==="146"&&position===8?gitIntegrationDemo:null;
       const experiment=stage==="experiment";
       if(!create && !experiment)return;
       return ()=>{
