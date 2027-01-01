@@ -582,6 +582,7 @@ window.addEventListener("load", async () => {
         expect(flags.length===3,"Поля назначения");
         for (let mask=0;mask<8;mask++){
           flags.forEach((f,i)=>{ if(f.checked!==Boolean(mask & (1<<i))) f.click(); });
+          await Promise.resolve();
           const answer=demo.querySelector("output").textContent;
           const kind=[3,5].includes(mask)?"минимальный ключ":mask===7?"суперключ":"Не хватает";
           expect(answer.includes(kind),"Ключ назначения "+mask);
@@ -593,21 +594,34 @@ window.addEventListener("load", async () => {
         const graph=$("#read .integrationGraph");
         const actions=graph.querySelectorAll("button");
         actions[1].click();
+        await Promise.resolve();
         expect(graph.querySelectorAll("svg line").length===2 && graph.querySelector("svg").textContent.includes("B′"),"Перенос поверх коммита коллеги");
         actions[2].click();
+        await Promise.resolve();
         expect(graph.querySelectorAll("svg line").length===4 && graph.querySelector("svg").textContent.includes("M"),"Два родителя слияния");
         actions[0].click();
+        await Promise.resolve();
         const steps=document.querySelectorAll("#read .gitDemo button");
         const file=()=>$("#read .gitLane:last-child span").textContent;
         steps[2].click();
+        await Promise.resolve();
         expect(file()==="120","fetch сохраняет рабочий файл");
         steps[3].click();
+        await Promise.resolve();
         expect(file()==="150","fast-forward обновляет файл");
       }
       if (m.id === "114") {
         const nextStep = $("#read .gitDemo button");
-        for (let i=0;i<3;i++) nextStep.click();
-        expect($("#read .firstBad")?.textContent === "5" && nextStep.disabled, "Граница регрессии");
+        const version=$("#read .gitDemo input");
+        for(let v=1;v<=8;v++){
+          version.value=String(v);
+          version.dispatchEvent(new Event("input",{bubbles:true}));
+          await Promise.resolve();
+          expect(!nextStep.disabled && !$("#read .firstBad"),"Сброс границ bisect");
+          for(let i=0;i<3;i++)nextStep.click();
+          await Promise.resolve();
+          expect($("#read .firstBad")?.textContent===String(v) && nextStep.disabled,"Граница регрессии "+v);
+        }
       }
       if (m.id === "103") {
         const mode=$("#read .joinDemo select");
@@ -744,7 +758,7 @@ window.addEventListener("load", async () => {
         expect(!$("#read .loadDemo.tight"), "Запас " + m.id);
       }
       if (m.id === "88") expect($("#start").closest("#welcome"), "Терминал проекта");
-      if (goExamples[m.id]) {
+      if (ForgeTask.goExamples[m.id]) {
         const sample = $("#read .goExample");
         const choices = sample.querySelectorAll("button");
         const messages = new Set();
@@ -944,14 +958,20 @@ window.addEventListener("load", async () => {
     expect(draft && $("#read .designProject").textContent.includes("invoice_totals"),"Условие проекта");
     const sketch="books: *id, name\\nloan: *book > books.id, *day";
     draft.value=sketch;
-    draft.dispatchEvent(new Event("input"));
+    draft.dispatchEvent(new Event("input",{bubbles:true}));
+    await Promise.resolve();
     expect($("#read .erCanvas svg path") && $("#read .designProject output").textContent.includes("Ссылок — 1"),"Связь в ER-модели");
     read("notes");
     read("task");
     const restored=$("#read .designProject textarea");
     expect(restored.value===sketch,"Сохранение эскиза");
+    restored.value="books: *id, *edition\\nloan: *book > books.id";
+    restored.dispatchEvent(new Event("input",{bubbles:true}));
+    await Promise.resolve();
+    expect($("#read .designAdvice")?.textContent.includes("составной ключ"),"Ссылка на часть ключа");
     restored.value=sketch.replace("books.id","books.absent");
-    restored.dispatchEvent(new Event("input"));
+    restored.dispatchEvent(new Event("input",{bubbles:true}));
+    await Promise.resolve();
     expect($("#read .designProject output").textContent.includes("books.absent"),"Несуществующее поле ER-модели");
     expect($("#source").value===item.starter,"Эскиз не изменяет SQL");
     await new Promise(resolve => setTimeout(resolve, 50));

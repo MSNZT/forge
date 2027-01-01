@@ -1,3 +1,5 @@
+import {GitLab,IntegrationGraph} from "./GitLabs"
+import {Rental} from "./Rental"
 import {dataLab} from "./DataLabs"
 import {operation} from "./Operations"
 import {Playback,HeapBudget,MemoryPages,type Scenario,type Timeline} from "./Playback"
@@ -26,16 +28,9 @@ export type TheoryProps={
   deps:{title:string;open:()=>void}[];model?:GoModel
   tables:(position:number)=>DataSet|undefined
   playback:(stage:Stage,position:number)=>Scenario|Timeline|undefined
-  widgets:(stage:Stage,position:number)=>(()=>DocumentFragment)|undefined
   format:(node:HTMLElement)=>void
 }
 
-// Existing simulations own their controls and event handlers inside this boundary.
-function Widgets({create}:{create:()=>DocumentFragment}){
-  const host=useRef<HTMLDivElement>(null)
-  useLayoutEffect(()=>{host.current?.replaceChildren(create())},[create])
-  return <div className="lessonWidget" ref={host}/>
-}
 function Reveal({label,text,format,style}:{label:string;text:string;format:TheoryProps["format"];style?:string}){
   const [shown,show]=useState(false)
   const ref=useRef<HTMLParagraphElement>(null)
@@ -66,7 +61,7 @@ function Paragraph({text}:{text:string}){
 }
 const servicePositions:Record<string,number>={"02":3,"03":1,"04":2,"05":5,"06":4,"07":2,17:6,10:3,38:6,73:3,98:12,101:3,"08":7,12:3,13:2,15:3,36:8,37:8,39:10,54:2,55:2,66:4,80:2,59:4,72:3}
 const commandLessons=new Set("18 31 61 63 67 72 74 115 117 118 119 120 98 99 100 101 104".split(" "))
-export function Theory({lesson:m,coach,deps,model,tables,widgets,playback,format}:TheoryProps){
+export function Theory({lesson:m,coach,deps,model,tables,playback,format}:TheoryProps){
   const x=m.example,terms=m.intro.bridges||[],parts=m.theory.split("\n\n")
   const serviceAt=Math.min(servicePositions[m.id]||1,parts.length)
   function experiment(i:number){
@@ -82,8 +77,12 @@ export function Theory({lesson:m,coach,deps,model,tables,widgets,playback,format
     if(demo)return demo
     const source=playback(stage,i)
     if(source)return <Playback key={m.id+stage+i} source={source} id={m.id}/>
-    const create=widgets(stage,i)
-    return create?<Widgets create={create}/>:null
+    if(stage==="explain"&&m.id==="146"&&i===8)return <IntegrationGraph/>
+    if(stage==="experiment"){
+      if(["112","113","114","146"].includes(m.id))return <GitLab key={m.id} id={m.id}/>
+      if(Number(m.id)>=106&&Number(m.id)<=111)return <Rental key={m.id} id={m.id}/>
+    }
+    return null
   }
   const example=<><pre data-commands={Number(m.id)<=16||commandLessons.has(m.id)?"true":undefined}>{x.code}</pre><p>{x.why}</p></>
   function explain(i:number){

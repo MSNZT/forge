@@ -1,3 +1,4 @@
+import {DesignProject,type ProjectSpec} from "./Design"
 import {link} from "./Navigation"
 export {renderTools} from "./Workbench"
 import {Theory,type TheoryProps} from "./Theory"
@@ -21,7 +22,7 @@ type Props = {
   task:Task; lesson:string; label:string; steps:Step[]; reading:boolean
   blind:boolean; solved:boolean; progress?:[number,boolean]; session:boolean
   schema?:string; capstone:boolean; previous?:string; incident:boolean
-  watch?:()=>void; project?:()=>HTMLElement; decorate:(root:HTMLElement)=>void
+  watch?:()=>void; project?:ProjectSpec; decorate:(root:HTMLElement)=>void
 }
 
 function Steps({steps}:{steps:Step[]}) {
@@ -58,12 +59,6 @@ function Guidance({task,solved,decorate}:Props) {
   </div>
 }
 
-function Project({create}:{create:()=>HTMLElement}) {
-  const host=useRef<HTMLDivElement>(null)
-  useLayoutEffect(()=>{host.current?.replaceChildren(create())},[create])
-  return <div ref={host}/>
-}
-
 function Context({task,lesson,watch,incident,reading,schema,solved}:Props) {
   const signature=(task.go || task.id==="142-observe") &&
     task.starter?.split("\n").filter(line=>line.startsWith("func ")).at(-1)
@@ -94,7 +89,7 @@ function TaskPage(props:Props) {
     <Context {...props}/>
     {example && <figure className="taskUsage"><figcaption>Пример входных данных и результата</figcaption>
       {example.split("\n").map((line,i)=><samp key={i}>{line}</samp>)}</figure>}
-    {project && <Project create={project}/>}
+    {project && <DesignProject key={task.id} id={task.id} project={project}/>}
     {previous && <section className="previousWork"><h3>Моё решение предыдущего шага</h3><pre data-solution="solution.go">{previous}</pre></section>}
     {!session && !reading && task.id==="76-add" && <p className="firstTip">Замени строку panic(...) на return и выражение с goods и fee. Запусти среду и нажми «Проверить».</p>}
     {task.file && !reading && task.id!=="76-add" && <p className="filetip">Файл {task.file} · В редакторе проверка автоматически записывает код. В терминале проверяется версия на диске.</p>}
@@ -138,3 +133,5 @@ export {clearOverview,renderOverview} from "./Overview"
 export {createNavigation} from "./Navigation"
 export {createSearch} from "./Search"
 export {mountModeMenu} from "./ModeMenu"
+
+export {goExamples} from "./goExamples"

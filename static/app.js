@@ -189,7 +189,7 @@ function read(mode = "task") {
       schema:task.inputSchema ?? lesson.schema, capstone:!!lesson.capstone,
       incident:blind && (session?.kind==="Дежурство" || !!session?.assessment),
       watch:task.visual && !blind ? ()=>watch(task.visual) : undefined,
-      project:task.brief && task.contract ? ()=>designProject(task) : undefined,
+      project:task.brief && task.contract ? {brief:task.brief,contract:task.contract,store:draftStore} : undefined,
       previous:task.id!=="60-final" ? undefined : session ? session.reserve :
         draftStore.getItem("forge-passed-60-reserve") || draftStore.getItem("forge-code-60-reserve"),
       decorate:node=>colorExamples(node,lesson)

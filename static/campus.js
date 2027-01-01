@@ -224,14 +224,9 @@ function writingProps(mode,m){
   };
 }
 
-function lessonExperiment(m){
-  return m.section==="Git"?gitDemo(m.id):rentalDemo(m.id);
-}
-
-// Adapters for interactive diagrams that still own their DOM.
 function lessonBody(root,m){
   ForgeTask.mountTheory(root,{
-    lesson:m,coach:state.school.coaching[m.id],model:goExamples[m.id],format:formatLessonText,
+    lesson:m,coach:state.school.coaching[m.id],model:ForgeTask.goExamples[m.id],format:formatLessonText,
     deps:(session?[]:missing(m)).map(pre=>({title:trackFor(pre).name+" / "+pre.title,open:()=>learn(pre)})),
     tables:position=>dataExample(m.id,position),
     playback(stage,position){
@@ -247,17 +242,6 @@ function lessonBody(root,m){
         "after:126:8":goRuntimeLab.ack,"after:127:11":goRuntimeLab.prune
       }[stage+":"+m.id+":"+position];
       return make?.();
-    },
-    widgets(stage,position){
-      const create=stage==="explain"&&m.id==="146"&&position===8?gitIntegrationDemo:null;
-      const experiment=stage==="experiment";
-      if(!create && !experiment)return;
-      return ()=>{
-        const slot=document.createDocumentFragment();
-        if(create)slot.append(create());
-        if(experiment)slot.append(lessonExperiment(m));
-        return slot;
-      };
     }
   });
 }
