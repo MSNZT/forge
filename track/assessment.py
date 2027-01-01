@@ -1468,3 +1468,194 @@ variant(129, "exam", "Код в цепочке ошибок",
     if _,ok:=CodeOf(nil); ok {t.Fatal("nil")}
     if _,ok:=CodeOf(errors.New("other")); ok {t.Fatal("Другой тип")}""",
         types='import "errors"\n\n'+errType, test_imports='\n    "errors"\n    "fmt"')
+
+
+# Independent entry and exit tasks for reliability lessons 85-87.
+variant(85, "entry", "Остаток бюджета попытки",
+        "Верни, сколько миллисекунд остаётся на следующую попытку. total — общий бюджет, spent — уже потраченное время, reserve — резерв на отправку ответа. Все значения целые миллисекунды от 0 до 60000. Результат не может быть отрицательным.\nПример\nBudgetLeft(500, 300, 50) → 150\nBudgetLeft(500, 480, 50) → 0",
+        "BudgetLeft(total, spent, reserve int) int",
+        """if total<0 { return 0 }
+    left:=total-spent-reserve
+    if left<0 { return 0 }
+    return left""",
+        """    for _,c:=range []struct{t,s,r,w int}{
+        {500,300,50,150},{500,480,50,0},{100,0,0,100},{0,0,0,0},{-5,1,1,0},
+    } {
+        if got:=BudgetLeft(c.t,c.s,c.r); got!=c.w {t.Fatalf("%+v: %d",c,got)}
+    }""")
+
+variant(85, "exam", "Временный отказ или постоянный",
+        "Верни true только для временных HTTP-статусов 429, 502, 503 и 504. Для остальных кодов и значений вне 100..599 верни false. Повтор допустим только для этих кодов.\nПример\nRetryStatus(503) → true\nRetryStatus(400) → false",
+        "RetryStatus(code int) bool",
+        """switch code {
+    case 429, 502, 503, 504:
+        return true
+    default:
+        return false
+    }""",
+        """    for code,w:=range map[int]bool{429:true,502:true,503:true,504:true,500:false,404:false,200:false,99:false,600:false} {
+        if got:=RetryStatus(code); got!=w {t.Fatalf("%d: %v",code,got)}
+    }""")
+
+variant(86, "entry", "Положить в очередь без ожидания",
+        "Попробуй немедленно отправить value в открытый канал q. Если отправка прошла, верни true. Если буфер заполнен или q равен nil, верни false, не блокируясь. Закрытый канал в задаче не передаётся.\nПример\nСвободная очередь → true и значение в канале\nЗаполненная очередь → false",
+        "TrySend(q chan int, value int) bool",
+        """if q==nil { return false }
+    select {
+    case q<-value:
+        return true
+    default:
+        return false
+    }""",
+        """    q:=make(chan int,1)
+    if !TrySend(q,7) || len(q)!=1 {t.Fatal("Свободный буфер")}
+    if TrySend(q,8) {t.Fatal("Заполненный буфер")}
+    if got:=<-q; got!=7 {t.Fatal(got)}
+    if TrySend(nil,1) {t.Fatal("nil канал")}""")
+
+variant(86, "exam", "Свободные места в ограничителе",
+        "Канал slots хранит занятые места. Верни количество свободных мест и true, если принять новую работу можно. Для nil-канала верни 0 и false. Для небуферизованного канала свободных мест нет, пока идёт операция? В этой задаче используются только буферизованные каналы и nil.\nПример\nmake(chan struct{}, 4) с двумя занятыми местами → 2, true\nЗаполненный канал → 0, false",
+        "FreeSlots(slots chan struct{}) (int, bool)",
+        """if slots==nil { return 0,false }
+    free:=cap(slots)-len(slots)
+    if free<0 { free=0 }
+    return free,free>0""",
+        """    slots:=make(chan struct{},4)
+    slots<-struct{}{}; slots<-struct{}{}
+    n,ok:=FreeSlots(slots)
+    if n!=2 || !ok {t.Fatal(n,ok)}
+    slots<-struct{}{}; slots<-struct{}{}
+    n,ok=FreeSlots(slots)
+    if n!=0 || ok {t.Fatal(n,ok)}
+    if n,ok:=FreeSlots(nil); n!=0 || ok {t.Fatal("nil")}""")
+
+variant(87, "entry", "Штатная остановка сервера",
+        "Обработай ошибку запуска HTTP-сервера. Для nil верни nil. Для ошибки, равной http.ErrServerClosed или обёрнутой вокруг неё через %w, тоже верни nil. Любую другую ошибку верни без изменений. Используй errors.Is.\nПример\nWaitServer(nil) → nil\nWaitServer(fmt.Errorf(\"stop: %w\", http.ErrServerClosed)) → nil\nWaitServer(errors.New(\"bind failed\")) → та же ошибка",
+        "WaitServer(err error) error",
+        """if err==nil || errors.Is(err,http.ErrServerClosed) { return nil }
+    return err""",
+        """    if WaitServer(nil)!=nil {t.Fatal("nil")}
+    if WaitServer(fmt.Errorf("stop: %w",http.ErrServerClosed))!=nil {t.Fatal("Обёрнутый ErrServerClosed")}
+    boom:=errors.New("bind failed")
+    if WaitServer(boom)!=boom {t.Fatal("Другая ошибка")}""",
+        types='import "\n    "errors"\n    "net/http"\n"'.replace('"\n    "errors"\n    "net/http"\n"','"errors"\nimport "net/http"'),
+        test_imports='\n    "errors"\n    "fmt"\n    "net/http"')
+
+variant(87, "exam", "Готовность обработчика",
+        "Верни http.Handler для проверки готовности. На GET /health он отвечает 200 и текстом ready, если ready() возвращает true, и 503 и текстом not-ready в противном случае. На другие пути верни 404. Метод кроме GET верни 405. ready() вызывай на каждом запросе.\nПример\nready=true → GET /health: 200 ready\nready=false → GET /health: 503 not-ready",
+        "ReadyHandler(ready func() bool) http.Handler",
+        """return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        if r.URL.Path != "/health" { http.NotFound(w,r); return }
+        if r.Method != http.MethodGet { w.WriteHeader(http.StatusMethodNotAllowed); return }
+        if ready() { w.WriteHeader(200); w.Write([]byte("ready")); return }
+        w.WriteHeader(503); w.Write([]byte("not-ready"))
+    })""",
+        """    state:=true
+    h:=ReadyHandler(func()bool{return state})
+    rr:=httptest.NewRecorder()
+    h.ServeHTTP(rr,httptest.NewRequest("GET","/health?x=1",nil))
+    if rr.Code!=200 || rr.Body.String()!="ready" {t.Fatal(rr.Code,rr.Body.String())}
+    state=false
+    rr=httptest.NewRecorder()
+    h.ServeHTTP(rr,httptest.NewRequest("GET","/health",nil))
+    if rr.Code!=503 || rr.Body.String()!="not-ready" {t.Fatal(rr.Code,rr.Body.String())}
+    rr=httptest.NewRecorder()
+    h.ServeHTTP(rr,httptest.NewRequest("POST","/health",nil))
+    if rr.Code!=405 {t.Fatal(rr.Code)}
+    rr=httptest.NewRecorder()
+    h.ServeHTTP(rr,httptest.NewRequest("GET","/other",nil))
+    if rr.Code!=404 {t.Fatal(rr.Code)}""",
+        types='import "net/http"',
+        test_imports='\n    "net/http/httptest"')
+
+
+# Independent entry and exit tasks for network/API lessons 93, 56, 75.
+variant(93, "entry", "Длина кадра из заголовка",
+        "Первые два байта кадра задают длину тела в порядке от старшего к младшему. Допустима длина от 1 до 1024 включительно. Если байтов меньше двух или длина вне диапазона, верни 0 и false. Вход не меняй.\nПример\n[0x00, 0x02, ...] → 2, true\n[0x04, 0x01] → 0, false",
+        "FrameSize(data []byte) (int, bool)",
+        """if len(data)<2 { return 0,false }
+    n:=int(data[0])*256+int(data[1])
+    if n<1 || n>1024 { return 0,false }
+    return n,true""",
+        """    if n,ok:=FrameSize([]byte{0,2,65}); !ok || n!=2 {t.Fatal(n,ok)}
+    if _,ok:=FrameSize([]byte{4,1}); ok {t.Fatal("Размер вне диапазона")}
+    if _,ok:=FrameSize([]byte{0}); ok {t.Fatal("Короткий заголовок")}
+    src:=[]byte{0,2,65}
+    _,_ = FrameSize(src)
+    if !reflect.DeepEqual(src,[]byte{0,2,65}) {t.Fatal("Вход изменён")}""")
+
+variant(93, "exam", "Отделить тело и остаток потока",
+        "Буфер data начинается с кадра: два байта длины от старшего к младшему, затем тело. Длина допустима от 1 до 1024. Если заголовок неверен или тело не помещается целиком, верни пустую строку, nil и false. При успехе верни тело строкой, оставшиеся байты после кадра и true. Исходный срез не меняй.\nПример\n[0,2,'O','K',9] → \"OK\", [9], true",
+        "TakeFrame(data []byte) (string, []byte, bool)",
+        """if len(data)<2 { return "",nil,false }
+    n:=int(data[0])*256+int(data[1])
+    if n<1 || n>1024 || len(data)<2+n { return "",nil,false }
+    body:=string(data[2:2+n])
+    rest:=append([]byte(nil),data[2+n:]...)
+    return body,rest,true""",
+        """    got,rest,ok:=TakeFrame([]byte{0,2,'O','K',9})
+    if !ok || got!="OK" || !reflect.DeepEqual(rest,[]byte{9}) {t.Fatal(got,rest,ok)}
+    if _,_,ok:=TakeFrame([]byte{0,3,'O','K'}); ok {t.Fatal("Неполное тело")}
+    if _,_,ok:=TakeFrame([]byte{0,0}); ok {t.Fatal("Нулевая длина")}
+    src:=[]byte{0,1,'A',7}
+    _=src
+    _,rest,_=TakeFrame(src)
+    if !reflect.DeepEqual(src,[]byte{0,1,'A',7}) {t.Fatal("Вход изменён")}
+    _=rest""")
+
+variant(56, "entry", "URL без чувствительных параметров",
+        "Разбери URL raw через net/url. Удали из query параметры code, token и state, сохранив остальные. Верни строку URL. Если raw не разбирается как URL, верни исходную строку без изменений.\nПример\nhttps://shop.test/cb?code=1&page=2 → https://shop.test/cb?page=2",
+        "StripSecrets(raw string) string",
+        """u,err:=url.Parse(raw)
+    if err!=nil { return raw }
+    q:=u.Query()
+    q.Del("code"); q.Del("token"); q.Del("state")
+    u.RawQuery=q.Encode()
+    return u.String()""",
+        """    got:=StripSecrets("https://shop.test/cb?code=1&page=2&token=x")
+    if got!="https://shop.test/cb?page=2" {t.Fatal(got)}
+    got=StripSecrets("https://shop.test/cb?state=s&a=1&b=2")
+    if got!="https://shop.test/cb?a=1&b=2" {t.Fatal(got)}
+    if got:=StripSecrets("https://shop.test/cb"); got!="https://shop.test/cb" {t.Fatal(got)}
+    if got:=StripSecrets("://bad"); got!="://bad" {t.Fatal("Неверный URL изменён")}""",
+        types='import "net/url"')
+
+variant(56, "exam", "Безопасная запись для журнала",
+        "Верни новую map[string]string только с разрешёнными ключами sub, iss, aud, method, path. Отсутствующие ключи не добавляй. Остальные ключи, включая token, authorization, password, отбрось. Исходную map не меняй. Для nil входной map верни пустую map.\nПример\n{\"sub\":\"u1\",\"token\":\"secret\"} → {\"sub\":\"u1\"}",
+        "SafeClaims(in map[string]string) map[string]string",
+        """out:=map[string]string{}
+    allowed:=map[string]bool{"sub":true,"iss":true,"aud":true,"method":true,"path":true}
+    for k,v:=range in { if allowed[k] { out[k]=v } }
+    return out""",
+        """    src:=map[string]string{"sub":"u1","token":"secret","method":"GET","password":"x","aud":"orders"}
+    got:=SafeClaims(src)
+    if !reflect.DeepEqual(got,map[string]string{"sub":"u1","method":"GET","aud":"orders"}) {t.Fatal(got)}
+    if _,ok:=src["token"]; !ok {t.Fatal("Исходная map изменена")}
+    if got:=SafeClaims(nil); got==nil || len(got)!=0 {t.Fatal("nil map")}""")
+
+variant(75, "entry", "Заголовок Basic Auth",
+        "Собери значение заголовка Authorization для пары client id и secret: строка Basic, пробел и base64 от id:secret. Используй encoding/base64 и StdEncoding. Пустые идентификатор или секрет недопустимы: верни пустую строку.\nПример\nBasicHeader(\"user\",\"pass\") → \"Basic dXNlcjpwYXNz\"",
+        "BasicHeader(id, secret string) string",
+        """if id=="" || secret=="" { return "" }
+    return "Basic "+base64.StdEncoding.EncodeToString([]byte(id+":"+secret))""",
+        """    if got:=BasicHeader("user","pass"); got!="Basic dXNlcjpwYXNz" {t.Fatal(got)}
+    if got:=BasicHeader("","pass"); got!="" {t.Fatal("Пустой id")}
+    if got:=BasicHeader("user",""); got!="" {t.Fatal("Пустой секрет")}
+    if got:=BasicHeader("a","b"); got!="Basic YTpi" {t.Fatal(got)}""",
+        types='import "encoding/base64"')
+
+variant(75, "exam", "Токен из Bearer-заголовка",
+        "Извлеки токен из значения Authorization. Допустим только префикс \"Bearer \" с одним пробелом; токен после него должен быть непустым и не содержать пробелов. Иначе верни пустую строку и false. Вход не меняй.\nПример\n\"Bearer abc.def\" → \"abc.def\", true\n\"Basic abc\" → \"\", false",
+        "Bearer(header string) (string, bool)",
+        """const prefix="Bearer "
+    if len(header)<=len(prefix) || header[:len(prefix)]!=prefix { return "",false }
+    token:=header[len(prefix):]
+    for i:=0;i<len(token);i++ { if token[i]==' ' || token[i]=='\\t' { return "",false } }
+    return token,true""",
+        """    for _,c:=range []struct{h,t string; ok bool}{
+        {"Bearer abc.def","abc.def",true},{"Basic abc","",false},
+        {"Bearer ","",false},{"bearer abc","",false},{"Bearer a b","",false},
+    } {
+        tok,ok:=Bearer(c.h)
+        if tok!=c.t || ok!=c.ok {t.Fatalf("%q: %q %v",c.h,tok,ok)}
+    }""")
