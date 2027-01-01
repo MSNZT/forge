@@ -1659,3 +1659,183 @@ variant(75, "exam", "Токен из Bearer-заголовка",
         tok,ok:=Bearer(c.h)
         if tok!=c.t || ok!=c.ok {t.Fatalf("%q: %q %v",c.h,tok,ok)}
     }""")
+
+
+# Independent entry and exit tasks for Go service lessons 39-41, 69, 70.
+variant(39, "entry", "Число оплат клиента",
+        "Через переданное подключение db посчитай количество заказов client_id = id со статусом paid. Используй контекст ctx и параметризованный запрос. Если клиента нет, верни 0 и nil. При отменённом контексте верни ошибку.\nПример\nНа исходных данных клиент 1 имеет три оплаты, клиент 2 — ноль.",
+        "PaidCount(ctx context.Context, db *sql.DB, id int) (int, error)",
+        """var n int
+    err:=db.QueryRowContext(ctx,"SELECT count(*) FROM orders WHERE client_id=$1 AND status='paid'",id).Scan(&n)
+    return n,err""",
+        """    db,err:=sql.Open("postgres","sslmode=disable")
+    if err!=nil {t.Fatal(err)}
+    defer db.Close()
+    for _,c:=range []struct{id,want int}{{1,3},{2,0},{3,1},{99,0}} {
+        got,err:=PaidCount(context.Background(),db,c.id)
+        if err!=nil || got!=c.want {t.Fatalf("клиент %d: %d %v",c.id,got,err)}
+    }
+    ctx,cancel:=context.WithCancel(context.Background()); cancel()
+    if _,err:=PaidCount(ctx,db,1); err==nil {t.Fatal("отмена контекста")}""",
+        types='import (\n    "context"\n    "database/sql"\n)',
+        test_imports='\n    "context"\n    "database/sql"\n    _ "github.com/lib/pq"')
+
+variant(39, "exam", "Транзакция с откатом",
+        "Открой транзакцию через db.BeginTx с контекстом ctx. Если начало не удалось, верни ошибку без вызова fn. Вызови fn один раз. При ошибке fn откати транзакцию и верни именно её ошибку. При успехе зафиксируй и верни ошибку Commit.\nПример\nfn вставила строку и вернула ошибку → строка не сохранилась\nfn вставила строку и вернула nil → строка сохранилась",
+        "WithTx(ctx context.Context, db *sql.DB, fn func(*sql.Tx) error) error",
+        """tx,err:=db.BeginTx(ctx,nil)
+    if err!=nil { return err }
+    if err:=fn(tx); err!=nil { _=tx.Rollback(); return err }
+    return tx.Commit()""",
+        """    db,err:=sql.Open("postgres","sslmode=disable")
+    if err!=nil {t.Fatal(err)}
+    defer db.Close()
+    if _,err:=db.Exec("DELETE FROM requests WHERE key LIKE 'tx-test-%'"); err!=nil {t.Fatal(err)}
+    defer db.Exec("DELETE FROM requests WHERE key LIKE 'tx-test-%'")
+    if err:=WithTx(context.Background(),db,func(tx *sql.Tx) error {
+        _,e:=tx.Exec("INSERT INTO requests(key,amount) VALUES('tx-test-1',5)")
+        return e
+    }); err!=nil {t.Fatal(err)}
+    boom:=errors.New("boom")
+    gotErr:=WithTx(context.Background(),db,func(tx *sql.Tx) error {
+        if _,e:=tx.Exec("INSERT INTO requests(key,amount) VALUES('tx-test-2',7)"); e!=nil {return e}
+        return boom
+    })
+    if gotErr!=boom {t.Fatal(gotErr)}
+    var n1,n2 int
+    if err:=db.QueryRow("SELECT count(*) FROM requests WHERE key='tx-test-1'").Scan(&n1); err!=nil {t.Fatal(err)}
+    if err:=db.QueryRow("SELECT count(*) FROM requests WHERE key='tx-test-2'").Scan(&n2); err!=nil {t.Fatal(err)}
+    if n1!=1 || n2!=0 {t.Fatalf("после Commit/rollback: %d %d",n1,n2)}""",
+        types='import (\n    "context"\n    "database/sql"\n)',
+        test_imports='\n    "context"\n    "database/sql"\n    "errors"\n    _ "github.com/lib/pq"')
+
+variant(40, "entry", "Счётчик просмотров",
+        "Увеличь на единицу целочисленный счётчик в Redis по ключу visits:<page> и верни новое значение. Используй переданный контекст и клиент. Для новой страницы первый вызов возвращает 1.\nПример\nVisit для страницы home дважды → 1, затем 2",
+        "Visit(ctx context.Context, rdb *redis.Client, page string) (int64, error)",
+        """return rdb.Incr(ctx,"visits:"+page).Result()""",
+        """    rdb:=redis.NewClient(&redis.Options{Addr:"127.0.0.1:6379"})
+    defer rdb.Close()
+    ctx:=context.Background()
+    if err:=rdb.FlushDB(ctx).Err(); err!=nil {t.Fatal(err)}
+    for want:=int64(1);want<=3;want++ {
+        got,err:=Visit(ctx,rdb,"home")
+        if err!=nil || got!=want {t.Fatalf("%d %v",got,err)}
+    }
+    if got,err:=Visit(ctx,rdb,"other"); err!=nil || got!=1 {t.Fatalf("другая страница: %d %v",got,err)}""",
+        types='import (\n    "context"\n    "github.com/redis/go-redis/v9"\n)',
+        test_imports='\n    "context"\n    "github.com/redis/go-redis/v9"')
+
+variant(40, "exam", "Одноразовая блокировка с TTL",
+        "Попробуй установить ключ key со значением value и сроком ttl, только если ключа ещё нет. Верни true при создании и false, если ключ уже существует. Используй SetNX и переданный контекст. Срок должен применяться к новому ключу.\nПример\nПервый Claim с ключом lock → true, второй → false; значение остаётся первым",
+        "Claim(ctx context.Context, rdb *redis.Client, key, value string, ttl time.Duration) (bool, error)",
+        """return rdb.SetNX(ctx,key,value,ttl).Result()""",
+        """    rdb:=redis.NewClient(&redis.Options{Addr:"127.0.0.1:6379"})
+    defer rdb.Close()
+    ctx:=context.Background()
+    if err:=rdb.FlushDB(ctx).Err(); err!=nil {t.Fatal(err)}
+    ok,err:=Claim(ctx,rdb,"lock","owner-a",2*time.Second)
+    if err!=nil || !ok {t.Fatal("первый захват",ok,err)}
+    ok,err=Claim(ctx,rdb,"lock","owner-b",2*time.Second)
+    if err!=nil || ok {t.Fatal("второй захват должен быть false",ok,err)}
+    if got:=rdb.Get(ctx,"lock").Val(); got!="owner-a" {t.Fatal("значение изменилось",got)}
+    if ttl:=rdb.TTL(ctx,"lock").Val(); ttl<=0 || ttl>2*time.Second {t.Fatal("TTL",ttl)}""",
+        types='import (\n    "context"\n    "time"\n    "github.com/redis/go-redis/v9"\n)',
+        test_imports='\n    "context"\n    "time"\n    "github.com/redis/go-redis/v9"')
+
+variant(41, "entry", "Код gRPC в HTTP-статус",
+        "Преобразуй ошибку gRPC в HTTP-код. Для nil верни 200. Для codes.InvalidArgument — 400, codes.NotFound — 404, codes.AlreadyExists — 409, codes.PermissionDenied — 403, для остальных — 500. Используй status.Code(err).\nПример\nstatus.Error(codes.NotFound,\"нет\") → 404\nerrors.New(\"boom\") → 500",
+        "HTTPCode(err error) int",
+        """if err==nil { return 200 }
+    switch status.Code(err) {
+    case codes.InvalidArgument: return 400
+    case codes.NotFound: return 404
+    case codes.AlreadyExists: return 409
+    case codes.PermissionDenied: return 403
+    default: return 500
+    }""",
+        """    for _,c:=range []struct{err error; code int}{
+        {nil,200},{status.Error(codes.InvalidArgument,"x"),400},
+        {status.Error(codes.NotFound,"x"),404},{status.Error(codes.AlreadyExists,"x"),409},
+        {status.Error(codes.PermissionDenied,"x"),403},{status.Error(codes.Unavailable,"x"),500},
+        {errors.New("plain"),500},
+    } {
+        if got:=HTTPCode(c.err); got!=c.code {t.Fatalf("%v: %d",c.err,got)}
+    }""",
+        types='import (\n    "google.golang.org/grpc/codes"\n    "google.golang.org/grpc/status"\n)',
+        test_imports='\n    "errors"\n    "google.golang.org/grpc/codes"\n    "google.golang.org/grpc/status"')
+
+variant(41, "exam", "Исходящий идентификатор запроса",
+        "Верни контекст, к исходящим метаданным которого добавлено значение id для ключа x-request-id. Прежние значения других ключей сохрани. Исходный ctx не меняй. Если id пустой, верни ctx без изменений.\nПример\nПосле вызова metadata.FromOutgoingContext(ctx) содержит x-request-id=[abc], а прежний ctx — нет",
+        "WithRequestID(ctx context.Context, id string) context.Context",
+        """if id=="" { return ctx }
+    return metadata.AppendToOutgoingContext(ctx,"x-request-id",id)""",
+        """    base:=metadata.NewOutgoingContext(context.Background(),metadata.Pairs("existing","keep"))
+    ctx:=WithRequestID(base,"abc")
+    md,ok:=metadata.FromOutgoingContext(ctx)
+    if !ok || len(md.Get("x-request-id"))!=1 || md.Get("x-request-id")[0]!="abc" {t.Fatal("новая метка",md)}
+    if got:=md.Get("existing"); len(got)!=1 || got[0]!="keep" {t.Fatal("старая метка потеряна",got)}
+    old,_:=metadata.FromOutgoingContext(base)
+    if len(old.Get("x-request-id"))!=0 {t.Fatal("исходный ctx изменён")}
+    same:=WithRequestID(base,"")
+    got,_:=metadata.FromOutgoingContext(same)
+    if len(got.Get("x-request-id"))!=0 {t.Fatal("пустой id")}""",
+        types='import (\n    "context"\n    "google.golang.org/grpc/metadata"\n)',
+        test_imports='\n    "context"\n    "google.golang.org/grpc/metadata"')
+
+variant(69, "entry", "Предел процессоров Go",
+        "Верни итоговое значение GOMAXPROCS: n, если 1 <= n <= cpus; cpus, если n <= 0 или n > cpus. cpus положителен.\nПример\nClampProcs(0, 8) → 8\nClampProcs(4, 8) → 4\nClampProcs(16, 8) → 8",
+        "ClampProcs(n, cpus int) int",
+        """if n<1 || n>cpus { return cpus }
+    return n""",
+        """    for _,c:=range []struct{n,cpus,w int}{{0,8,8},{4,8,4},{16,8,8},{1,1,1},{8,8,8}} {
+        if got:=ClampProcs(c.n,c.cpus); got!=c.w {t.Fatalf("%+v: %d",c,got)}
+    }""")
+
+variant(69, "exam", "Цель кучи по GOGC",
+        "Пусть живая куча занимает live байтов, а GOGC равен percent (0..1000). Верни целевую границу кучи live + live*percent/100 без переполнения для live до 1 ГБ. При percent < 0 считай 0, при percent > 1000 ограничь 1000.\nПример\nHeapGoal(100, 100) → 200\nHeapGoal(100, -5) → 100",
+        "HeapGoal(live, percent int) int",
+        """if live<=0 { return 0 }
+    if percent<0 { percent=0 }
+    if percent>1000 { percent=1000 }
+    return live + live*percent/100""",
+        """    for _,c:=range []struct{live,pct,w int}{
+        {100,100,200},{100,-5,100},{100,1500,1100},{0,100,0},{50,50,75},
+    } {
+        if got:=HeapGoal(c.live,c.pct); got!=c.w {t.Fatalf("%+v: %d",c,got)}
+    }""")
+
+variant(70, "entry", "Разбор адреса gRPC",
+        "Разбери адрес localhost:port или [::1]:port с помощью net.SplitHostPort. Верни host, port и nil. Если двоеточия нет, порт не число или адрес некорректен, верни пустые строки и ошибку. Используй net.SplitHostPort.\nПример\n\"127.0.0.1:9000\" → \"127.0.0.1\", \"9000\"\n\"::1:9000\" → ошибка",
+        "SplitAddress(addr string) (string, string, error)",
+        """host,port,err:=net.SplitHostPort(addr)
+    if err!=nil { return "","",err }
+    if host=="" || port=="" { return "","",errors.New("empty host or port") }
+    return host,port,nil""",
+        """    host,port,err:=SplitAddress("127.0.0.1:9000")
+    if err!=nil || host!="127.0.0.1" || port!="9000" {t.Fatal(host,port,err)}
+    host,port,err=SplitAddress("[::1]:50051")
+    if err!=nil || host!="::1" || port!="50051" {t.Fatal(host,port,err)}
+    for _,bad:=range []string{"127.0.0.1","::1:9000",":9000","host:"} {
+        if _,_,err:=SplitAddress(bad); err==nil {t.Fatal("принят неверный адрес",bad)}
+    }""",
+        types='import (\n    "errors"\n    "net"\n)', test_imports='')
+
+variant(70, "exam", "Повтор после сбоя соединения",
+        "Верни true, если ошибка gRPC имеет код Unavailable, DeadlineExceeded или ResourceExhausted. Для nil и остальных кодов верни false. Используй status.Code.\nПример\nstatus.Error(codes.Unavailable,\"down\") → true\nstatus.Error(codes.InvalidArgument,\"bad\") → false",
+        "RetryableError(err error) bool",
+        """if err==nil { return false }
+    switch status.Code(err) {
+    case codes.Unavailable, codes.DeadlineExceeded, codes.ResourceExhausted:
+        return true
+    default:
+        return false
+    }""",
+        """    if RetryableError(nil) {t.Fatal("nil")}
+    for code,want:=range map[codes.Code]bool{
+        codes.Unavailable:true,codes.DeadlineExceeded:true,codes.ResourceExhausted:true,
+        codes.InvalidArgument:false,codes.OK:false,codes.Unknown:false,
+    } {
+        if got:=RetryableError(status.Error(code,"x")); got!=want {t.Fatalf("%v: %v",code,got)}
+    }""",
+        types='import (\n    "google.golang.org/grpc/codes"\n    "google.golang.org/grpc/status"\n)',
+        test_imports='\n    "google.golang.org/grpc/codes"\n    "google.golang.org/grpc/status"')
