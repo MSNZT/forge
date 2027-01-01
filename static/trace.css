@@ -14,7 +14,7 @@
 .traceStrip b:only-of-type {max-width:100px}
 .traceStrip b:first-of-type:nth-last-of-type(3),.traceStrip b:last-of-type:nth-of-type(3) {max-width:78px}
 .traceStrip .edge {background:none}
-.traceStrip .live {background:#94efcf;color:#153a34}
+.traceStrip .live {background:#abcafa;color:#153a34}
 .traceStrip .hot {background:#c2b9ff;color:#2d2456}
 .traceStrip .gap {background:#574733;color:#ffdd93}
 .traceBar {margin:5px 0;background:#38435d;border-radius:6px;overflow:hidden}
@@ -59,7 +59,7 @@
 .algoExperiment .tag {fill:#1e2539}
 .algoExperiment .weight {fill:#ffcf80;font-size:12px}
 .tracePlayer svg .idle {fill:#394660}
-.tracePlayer svg .known {fill:#99e8d1}
+.tracePlayer svg .known {fill:#abcafa}
 .tracePlayer svg .current {fill:#c2b9ff;stroke:#e3ddff;stroke-width:2}
 .tracePlayer svg .current text {stroke:none}
 .tracePlayer svg :is(.known,.current) .value {fill:#1e2539}
@@ -86,7 +86,7 @@
 .runtimeLab svg .stalled .value {fill:#36230c}
 .runtimeLab .traceDiagram svg {display:block;width:100%;max-width:510px;margin:auto;font:600 14px system-ui;text-anchor:middle}
 .runtimeLab[data-runtime=budget] svg text {fill:#f4f3ff}
-.runtimeLab[data-runtime=budget] svg .known {fill:#99e8d1}
+.runtimeLab[data-runtime=budget] svg .known {fill:#abcafa}
 .runtimeLab[data-runtime=budget] svg .current {fill:#bdafff}
 .runtimeLab[data-runtime=budget] svg .idle {fill:#394660}
 .runtimeLab[data-runtime=budget] svg .cursor {stroke:#ffcf80;stroke-width:3}
@@ -94,7 +94,7 @@
 .runtimeLab[data-runtime=pages] label {display:block;margin:10px 0;font-weight:600}
 .runtimeLab[data-runtime=pages] svg text {fill:#f4f3ff}
 .runtimeLab[data-runtime=pages] svg .idle rect {fill:#394660}
-.runtimeLab[data-runtime=pages] svg .known rect {fill:#99e8d1}
+.runtimeLab[data-runtime=pages] svg .known rect {fill:#abcafa}
 .runtimeLab[data-runtime=pages] svg .known text {fill:#1e2539}
 .runtimeLab:is([data-runtime=pages],[data-runtime=budget]) input {width:100%;accent-color:#5140ae;cursor:pointer}
 .runtimeLab:is([data-runtime=pages],[data-runtime=budget]) output {display:block;margin:10px 0;font-weight:650;font-variant-numeric:tabular-nums}
@@ -117,3 +117,5 @@
 .tracePlayer :focus-visible,.runtimeLab :focus-visible {outline:3px solid var(--accent,#495895);outline-offset:3px}
 .runtimeLab[data-runtime=pages] svg .idle rect {fill:#394660}
 .runtimeLab[data-runtime=pages] svg .known rect,.runtimeLab[data-runtime=budget] svg .known {fill:#abcafa}
+#read .dataExample .rankResult {grid-column:1/-1;min-width:0;line-height:1.6}
+#read .rankResult code,#read .searchCost output code {display:block;margin:8px 0;padding:10px 12px;font:550 14px/1.6 var(--mono,monospace);white-space:normal;overflow-wrap:anywhere;background:var(--tint,#ebefff);color:var(--accent-ink,#38457d);border-radius:9px}

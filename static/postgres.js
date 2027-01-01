@@ -2,9 +2,9 @@
 
 // The SVG shows a teaching model. Real plans and PIDs are produced by the lab.
 const postgresExperiment=(()=>{
-  const {node,line,label,picture}=forgeDiagrams;
+  const {node,line,label,picture}=ForgeTask.diagrams;
   function box(s,x,y,w,text,kind="idle"){
-    const g=node(s,"g",{class:kind});
+    const g=node(s,"g",{className:kind});
     node(g,"rect",{x:x-w/2,y:y-15,width:w,height:30,rx:7});
     label(g,x,y+5,text,"value");
   }
@@ -12,7 +12,7 @@ const postgresExperiment=(()=>{
     const color=lit?"#a8ead4":"#8592ad";
     const g=node(s,"g",{transform:`translate(${x} ${y}) rotate(${Math.atan2(v-y,u-x)*180/Math.PI})`});
     const d=Math.hypot(u-x,v-y);
-    node(g,"path",{d:`M0 0 H${d} M${d-6} -4 L${d} 0 l-6 4`,fill:"none",stroke:color,"stroke-width":2});
+    node(g,"path",{d:`M0 0 H${d} M${d-6} -4 L${d} 0 l-6 4`,fill:"none",stroke:color,strokeWidth:2});
   }
   const labs={
     134:{
@@ -121,7 +121,7 @@ const postgresExperiment=(()=>{
         line(s,28,70,330,70,"lit");
         [31,128,232,328].forEach((x,k)=>{
           const gone=i>=3&&(k===2||alt&&k===1);
-          const g=node(s,"g",{class:gone||i<k?"idle":i===k?"current":"known"});
+          const g=node(s,"g",{className:gone||i<k?"idle":i===k?"current":"known"});
           node(g,"circle",{cx:x,cy:70,r:13});
           label(g,x,75,gone?"×":k+1,"value");
           label(s,x,101,["Начало","Чек","Метка","Откат"][k],"minor");
@@ -170,7 +170,7 @@ const postgresExperiment=(()=>{
         line(s,30,52,30+75*end,52,"lit");
         ["09:00","10:00","10:30","11:00","12:00"].forEach((v,k)=>{
           const x=30+k*75;
-          const g=node(s,"g",{class:k===end?"current":k<end?"known":"idle"});
+          const g=node(s,"g",{className:k===end?"current":k<end?"known":"idle"});
           node(g,"circle",{cx:x,cy:52,r:9});
           label(s,x,27,v,"minor");
           label(s,x,81,["База","+2","Метка","−2","+3"][k],"minor");
@@ -185,51 +185,12 @@ const postgresExperiment=(()=>{
     const spec=labs[id];
     return {kind:"pg",id,title:spec.title,options:spec.choices,make(variant){
       const alt=variant===1,frames=spec.frames(alt);
-      return {columns:spec.columns,frames,render(host,i){
-        picture(host,{height:180,draw:s=>spec.draw(s,i,alt,frames[i])},frames[i].join(". "));
+      return {columns:spec.columns,frames,render(i){
+        return picture({height:180,draw:s=>spec.draw(s,i,alt,frames[i])},frames[i].join(". "));
       }};
     }};
   };
 })();
-
-// These are fixed worked examples. Interactive experiments have independent inputs.
-// The tie-breaker for display must not accidentally break ties inside the window.
-function rankingDemo(root){
-  const figure=E("figure","","dataExample");
-  const caption=E("figcaption","Как одинаковая выручка влияет на место");
-  const select=E("select");
-  select.setAttribute("aria-label","Порядок внутри окна");
-  for(const key of ["total DESC","total DESC, client_id"]){
-    const option=E("option",key);
-    option.value=key;
-    select.append(option);
-  }
-  const control=E("label","ORDER BY внутри OVER ","rankOrder");
-  control.append(select);
-  const wrap=E("div","","dataScroll wideData"), table=E("table");
-  table.createCaption().textContent="Клиенты после расчёта сумм";
-  const head=table.createTHead().insertRow(),body=table.createTBody();
-  for(const field of ["client_id","total","row_number","rank","dense_rank"]){
-    const th=E("th",field);th.scope="col";head.append(th);
-  }
-  const note=E("p");note.setAttribute("aria-live","polite");
-  function paint(){
-    const split=select.selectedIndex===1;
-    body.replaceChildren();
-    let rank=0,dense=0,previous;
-    for(const [i,[id,total]] of [[2,500],[5,500],[9,300]].entries()){
-      if(split || previous!==total){rank=i+1;dense++}
-      previous=total;
-      const row=body.insertRow();
-      for(const value of [id,total,i+1,rank,dense])row.insertCell().textContent=value;
-    }
-    note.textContent=split?
-      "Ключ окна теперь включает номер клиента. Равных ключей нет, поэтому оба рейтинга разделили клиентов 2 и 5. Если место зависит только от суммы, оставь client_id во внешней сортировке.":
-      "Оба клиента с суммой 500 на первом месте. Следующий rank равен 3, а dense_rank равен 2. Для row_number показан один допустимый порядок равных строк. Без дополнительного ключа он не гарантирован.";
-  }
-  select.onchange=paint;
-  wrap.append(table);figure.append(caption,control,wrap,note);root.append(figure);paint();
-}
 
 const dataExample = (() => {
   const cases = {

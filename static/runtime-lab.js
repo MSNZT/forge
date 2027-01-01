@@ -2,18 +2,18 @@
 
 // Educational schedules, not samples taken from the user's Go process.
 const goRuntimeLab = (() => {
-  const {picture,node,label,line} = forgeDiagrams;
+  const {picture,node,label,line} = ForgeTask.diagrams;
   function box(svg,x,y,w,text,style="idle"){
-    const g=node(svg,"g",{class:style});
+    const g=node(svg,"g",{className:style});
     node(g,"rect",{x,y,width:w,height:32,rx:7});
     label(g,x+w/2,y+21,text,"value");
   }
   function player(title, columns, steps, draw) {
     return {
       title, columns, frames:steps.map(s=>[...s.values,s.note]),
-      render(host,i){
+      render(i){
         const s=steps[i];
-        picture(host,{height:s.height,draw:svg=>draw(svg,s)},title+". "+s.values.join(", ")+". "+s.note);
+        return picture({height:s.height,draw:svg=>draw(svg,s)},title+". "+s.values.join(", ")+". "+s.note);
       }
     };
   }

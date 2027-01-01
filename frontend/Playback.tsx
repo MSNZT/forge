@@ -1,10 +1,11 @@
-import {useEffect,useLayoutEffect,useMemo,useRef,useState} from "react"
+import {GoFrame} from "./Diagrams"
+import {useEffect,useMemo,useState,type ReactNode} from "react"
 import {createRoot,type Root} from "react-dom/client"
 
 type Frame=[string,string,string,string]
 export type Timeline={
   title?:string;columns:string[];frames:Frame[]
-  render:(host:HTMLElement,index:number)=>void
+  render?:(index:number)=>ReactNode
 }
 export type Scenario={
   id:string;kind:"runtime"|"pg"|"algo";title:string;options:string[]
@@ -15,12 +16,6 @@ function Player({model,id}:{model:Timeline;id:string}){
   const [{index,previous,playing},set]=useState({index:0,previous:0,playing:false})
   const {frames,columns,render,title}=model
   const last=frames.length-1,frame=frames[index],counter=(index+1)+" из "+frames.length
-  const diagram=useRef<HTMLDivElement>(null)
-  useLayoutEffect(()=>{
-    const host=diagram.current!
-    render(host,index)
-    return ()=>host.replaceChildren()
-  },[render,index])
   function seek(next:number,play=false){
     set({index:next,previous:index,playing:play&&next<last})
   }
@@ -34,7 +29,7 @@ function Player({model,id}:{model:Timeline;id:string}){
   },[playing,index,last])
   return <section className="tracePlayer" data-lab={id} aria-label={title||"Пошаговая модель"}>
     <div className="traceHead"><strong>{title||"Пошаговая модель"}</strong><span>{counter}</span></div>
-    <div className="traceDiagram" ref={diagram}/>
+    <div className="traceDiagram" key={index}>{render?render(index):<GoFrame id={id} i={index} frame={frame}/>}</div>
     <div className="traceCells">{columns.map((name,k)=>
       <div key={k} className={index>0&&frame[k]!==frames[previous][k]?"changed":undefined}>
         <span>{name}</span><b>{frame[k]}</b>

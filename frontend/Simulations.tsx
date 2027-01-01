@@ -108,3 +108,63 @@ export function CacheCost(){
     <Reset reset={()=>set(defaults)}/>
   </section>
 }
+
+export function SearchCost(){
+  const [power,set]=useState(5)
+  const n=2**power
+  // The value at each index equals that index. The target lies past the end.
+  const visited:number[]=[]
+  let left=0
+  while(left<n){
+    const mid=left+Math.floor((n-left)/2)
+    visited.push(mid)
+    left=mid+1
+  }
+  return <section className="searchCost">
+    <h3>Сколько сравнений нужно для поиска</h3>
+    <p>В отсортированном срезе лежат целые числа от 0 до n − 1. Ищем число n. Оно больше последнего элемента, но заранее границы значений алгоритмам неизвестны. Считаем только сравнения значений с искомым числом.</p>
+    <label>Размер среза <strong>n = {n}</strong>
+      <input type="range" min={0} max={12} value={power} aria-label="Число элементов"
+        aria-valuetext={String(n)} onInput={e=>set(e.currentTarget.valueAsNumber)}/>
+    </label>
+    {[n,visited.length].map((count,i)=><div key={i} className="costRow">
+      <span>{i?"Бинарный поиск":"Линейный поиск"}</span><b>{count}</b>
+      <div className="costTrack" aria-hidden="true"><div style={{width:100*count/n+"%"}}/></div>
+    </div>)}
+    <output aria-live="polite">
+      Бинарный поиск проверил индексы <code>{visited.join(" → ")}</code>. Каждый раз значение меньше {n}.
+      После последней проверки левая граница сдвинулась на позицию {n} за концом среза. Диапазон пуст.
+    </output>
+    <p>Удвой размер среза с 32 до 64. Линейному поиску понадобятся ещё 32 сравнения, бинарному — одно. Подготовку отсортированного среза здесь не учитываем.</p>
+  </section>
+}
+
+const orders=["total DESC","total DESC, client_id"]
+const clients=[[2,500],[5,500],[9,300]]
+export function RevenueRanks(){
+  const [order,set]=useState(orders[0])
+  const split=order===orders[1]
+  let rank=0,dense=0
+  return <figure className="dataExample">
+    <figcaption>Как одинаковая выручка влияет на место</figcaption>
+    <label className="rankOrder">ORDER BY внутри OVER
+      <select aria-label="Порядок внутри окна" value={order} onChange={e=>set(e.target.value)}>
+        {orders.map(key=><option key={key}>{key}</option>)}
+      </select>
+    </label>
+    <div className="dataScroll wideData"><table>
+      <caption>Клиенты после расчёта сумм</caption>
+      <thead><tr>{["client_id","total","row_number","rank","dense_rank"].map(key=>
+        <th key={key} scope="col">{key}</th>)}</tr></thead>
+      <tbody>{clients.map(([id,total],i)=>{
+        if(split||clients[i-1]?.[1]!==total){rank=i+1;dense++}
+        return <tr key={id}><td>{id}</td><td>{total}</td><td>{i+1}</td><td>{rank}</td><td>{dense}</td></tr>
+      })}</tbody>
+    </table></div>
+    <div className="rankResult" aria-live="polite">
+      <code>rank() OVER (ORDER BY {order})</code>
+      {split?"Ключи (500, 2) и (500, 5) различаются. Клиенты с одинаковой выручкой получили разные места. Чтобы разделить первое место и при этом вывести клиента 2 первым, оставь в окне только сумму, а client_id добавь во внешний ORDER BY.":
+      "Оба клиента с суммой 500 на первом месте. Следующий rank равен 3, поскольку впереди две строки. dense_rank равен 2, поскольку впереди одна уникальная сумма. Для row_number показан один из допустимых порядков равных строк."}
+    </div>
+  </figure>
+}

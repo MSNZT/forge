@@ -1,130 +1,14 @@
 "use strict";
 
-// Each experiment computes both the explanation and its picture from one snapshot.
-const forgeDiagrams = (() => {
-  const ns="http://www.w3.org/2000/svg";
-  function node(parent,tag,attrs,text){
-    const el=document.createElementNS(ns,tag);
-    for(const [name,value] of Object.entries(attrs))el.setAttribute(name,value);
-    if(text!==undefined)el.textContent=text;
-    parent.append(el);
-    return el;
-  }
-  const label=(s,x,y,text,cls="")=>node(s,"text",{x,y,class:cls},text);
-  const line=(s,x1,y1,x2,y2,cls="")=>node(s,"line",{x1,y1,x2,y2,class:cls});
-  function picture(host,scene,description){
-    const svg=node(host,"svg",{viewBox:"0 0 360 "+scene.height,role:"img","aria-label":description});
-    node(svg,"title",{},description);
-    scene.draw(svg);
-  }
-  function scheduler(host,frame){
-    const [running,ready,waiting]=frame;
-    picture(host,{height:158,draw(s){
-      function box(x,y,w,title,value,style){
-        label(s,x+w/2,y-9,title,"minor");
-        const group=node(s,"g",{class:style});
-        node(group,"rect",{x,y,width:w,height:36,rx:8});
-        label(group,x+w/2,y+23,value,"value");
-      }
-      line(s,58,47,302,47,"lit");
-      box(6,29,100,"Поток ОС","M1","idle");
-      box(130,29,100,"Ресурс Go","P1","known");
-      box(254,29,100,"Исполнение",running,"current");
-      box(6,110,168,"Готовы",ready,ready==="—"?"idle":"known");
-      box(186,110,168,"Ждут сеть",waiting,"idle");
-    }},'Один поток M1 с P1 выполняет '+running+'. Готовы '+ready+'. Ожидают сеть '+waiting);
-  }
-  function memory(host,step,frame){
-    const labels=["Кеш","A","B","C","D","E"];
-    const points=[[36,42],[123,42],[218,42],[315,42],[123,115],[218,115]];
-    const alive=k=>k===0||frame[1].includes(labels[k]);
-    picture(host,{height:157,draw(s){
-      function arrow(x,y,end,on){
-        const color=on?"#99e8d1":"#a8b2c7",sign=Math.sign(end-x);
-        node(s,"path",{d:"M"+x+" "+y+" H"+end,stroke:color,"stroke-width":2,fill:"none"});
-        node(s,"path",{d:`M${end-sign*7} ${y-4} L${end} ${y} L${end-sign*7} ${y+4}`,stroke:color,"stroke-width":2,fill:"none"});
-      }
-      for(let j=0;j<3;j++){
-        const start=points[j][0]+27,end=points[j+1][0]-27;
-        if((j===0 && step>=2)||(j===1 && step>=1)){
-          if(step<3)label(s,(start+end)/2,47,"×","cut");
-        }else if(step<3)arrow(start,42,end,alive(j+1));
-      }
-      if(step<3){
-        arrow(149,109,192,false);arrow(192,121,149,false);
-        label(s,269,119,"цикл","minor");
-      }
-      points.forEach(([x,y],k)=>{
-        const removed=step===3&&k>0;
-        const g=node(s,"g",{class:removed?"released":alive(k)?"known":"idle"});
-        node(g,"rect",{x:x-25,y:y-18,width:50,height:36,rx:10});
-        label(g,x,y+5,removed?"·":labels[k],"value");
-      });
-      label(s,180,80,step===3?"Память можно использовать снова":"Зелёный путь от корня сохраняет объект","minor");
-    }},frame.join(". "));
-  }
-  return {node,label,line,picture,memory,scheduler};
-})();
-
-function searchCostDemo(){
-  const box=E("section","","searchCost"), control=E("label"), slider=E("input");
-  const size=E("strong"), summary=E("output");
-  slider.type="range";
-  slider.min="0";
-  slider.max="12";
-  slider.value="5";
-  slider.setAttribute("aria-label","Число элементов");
-  control.append("Размер среза ",size,slider);
-  box.append(E("h3","Сколько сравнений нужно для поиска"),
-    E("p","В отсортированном срезе лежат числа от 0 до n − 1. Ищем отсутствующее число n. Считаем только сравнения значений с искомым числом."),control);
-  const rows=["Линейный поиск","Бинарный поиск"].map(title=>{
-    const row=E("div","","costRow"), value=E("b"), meter=E("div","","costTrack"), fill=E("div");
-    meter.setAttribute("aria-hidden","true");
-    meter.append(fill);
-    row.append(E("span",title),value,meter);
-    box.append(row);
-    return {value,fill};
-  });
-  summary.setAttribute("aria-live","polite");
-  box.append(summary);
-  function paint(){
-    const n=2**slider.valueAsNumber;
-    size.textContent="n = "+n;
-    slider.setAttribute("aria-valuetext",String(n));
-    const a=Array.from({length:n},(_,i)=>i);
-    let linear=0,binary=0,l=0,r=n;
-    for(const x of a){
-      linear++;
-      if(x===n)break;
-    }
-    while(l<r){
-      const mid=l+Math.floor((r-l)/2);
-      binary++;
-      if(a[mid]<n)l=mid+1;
-      else r=mid;
-    }
-    [linear,binary].forEach((count,i)=>{
-      rows[i].value.textContent=String(count);
-      rows[i].fill.style.width=(100*count/n)+"%";
-    });
-    summary.textContent="Число сравнений при n = "+n+". Линейный поиск — "+linear+
-      ", бинарный — "+binary+". "+(n<4?
-      "На коротких срезах разница мала. Увеличь размер.":"Бинарный поиск исключает сразу часть отсортированного диапазона. Стоимость сортировки здесь не учитывается.");
-  }
-  slider.oninput=paint;
-  paint();
-  return box;
-}
-
 const algorithmLab = (() => {
-  const {node,label,line,picture}=forgeDiagrams;
+  const {node,label,line,picture}=ForgeTask.diagrams;
   // An index, value and caption stay aligned, even when the algorithm moves a boundary.
   function cells(values,marked=[],focus=[],captions={},note=""){
     return {height:118,draw(s){
       const step=344/values.length;
       values.forEach((v,k)=>{
         const x=8+step*(k+.5),active=focus.includes(k);
-        const g=node(s,"g",{class:active?"current":marked.includes(k)?"known":"idle"});
+        const g=node(s,"g",{className:active?"current":marked.includes(k)?"known":"idle"});
         label(g,x,17,k,"minor");
         node(g,"rect",{x:x-step/2+2,y:28,width:step-4,height:38,rx:7});
         label(g,x,52,v,"value");
@@ -143,7 +27,7 @@ const algorithmLab = (() => {
         label(s,180,y+14,name,"minor");
         values.forEach((v,i)=>{
           const x=8+step*(i+.5);
-          const box=node(s,"g",{class:focus.includes(i)?"current":v==="·"?"idle":"known"});
+          const box=node(s,"g",{className:focus.includes(i)?"current":v==="·"?"idle":"known"});
           node(box,"rect",{x:x-step/2+2,y:y+22,width:step-4,height:28,rx:5});
           label(box,x,y+41,v,"value");
           label(s,x,y+64,i,"minor");
@@ -166,21 +50,21 @@ const algorithmLab = (() => {
       }
     }};
   }
-  function graph(points,edges,seen,now,values,weighted=false,route=[]){
+  function graph(points,edges,seen,now,values,weighted=false,route=[],keys=[]){
     return {height:175,draw(s){
       for(const [a,b,w] of edges){
         const [x,y]=points[a],[u,v]=points[b];
         const onPath=route.some((to,i)=>i>0 && ((route[i-1]===a && to===b)||(route[i-1]===b && to===a)));
         line(s,x,y,u,v,onPath?"pathEdge":a===now||b===now?"lit":"");
         if(weighted){
-          node(s,"circle",{cx:(x+u)/2,cy:(y+v)/2,r:11,class:"tag"});
+          node(s,"circle",{cx:(x+u)/2,cy:(y+v)/2,r:11,className:"tag"});
           label(s,(x+u)/2,(y+v)/2+4,w,"weight");
         }
       }
       points.forEach(([x,y],k)=>{
-        const g=node(s,"g",{class:k===now?"current":seen.includes(k)?"known":"idle"});
+        const g=node(s,"g",{className:k===now?"current":seen.includes(k)?"known":"idle"});
         node(g,"circle",{cx:x,cy:y,r:19});
-        label(g,x,y+5,String.fromCharCode(65+k),"value");
+        label(g,x,y+5,keys[k]??String.fromCharCode(65+k),"value");
         label(g,x,y+36,values[k]??"","minor");
       });
     }};
@@ -194,7 +78,7 @@ const algorithmLab = (() => {
       }
       slots.forEach(([a,b,w],i)=>{
         const y=30+i*28;
-        const g=node(s,"g",{class:chosen.includes(i)?"known":"idle"});
+        const g=node(s,"g",{className:chosen.includes(i)?"known":"idle"});
         node(g,"rect",{x:x(a),y,width:x(b)-x(a),height:21,rx:5});
         const id=String.fromCharCode(65+i);
         label(g,(x(a)+x(b))/2,y+15,w==null?id:id+" · "+w,"value");
@@ -297,11 +181,7 @@ const algorithmLab = (() => {
       const edges=range(1,7).map(i=>[Math.floor((i-1)/2),i]);
       // Render actual keys in this tree instead of vertex names.
       function tree(i){
-        const scene=graph(points,edges,visited.slice(),i,[]);
-        return {height:175,draw(s){
-          scene.draw(s);
-          s.querySelectorAll(".value").forEach((el,k)=>el.textContent=keys[k]);
-        }};
+        return graph(points,edges,visited.slice(),i,[],false,[],keys);
       }
       let i=0;
       while(i<keys.length){
@@ -431,7 +311,7 @@ const algorithmLab = (() => {
       build(variant===1,(a,b,c,why,scene)=>{
         frames.push([String(a),String(b),String(c),why]);scenes.push(scene);
       });
-      return {columns,frames,render:(host,i)=>picture(host,scenes[i],frames[i].join(". "))};
+      return {columns,frames,render:i=>picture(scenes[i],frames[i].join(". "))};
     }};
   };
 })();

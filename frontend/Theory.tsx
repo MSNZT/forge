@@ -1,5 +1,5 @@
 import {Playback,HeapBudget,MemoryPages,type Scenario,type Timeline} from "./Playback"
-import {ServiceFlow,ProxyPath,CacheCost} from "./Simulations"
+import {SearchCost,RevenueRanks,ServiceFlow,ProxyPath,CacheCost} from "./Simulations"
 import {serviceModels} from "./serviceModels"
 import {Fragment,useLayoutEffect,useRef,useState} from "react"
 import {DataExample,GitIndex,GoExample,Ticket,type GoModel,type DataSet} from "./Examples"
@@ -72,6 +72,8 @@ export function Theory({lesson:m,coach,deps,model,tables,widgets,playback,format
       ? <ServiceFlow key={m.id} id={m.id}/> : widget("experiment",i)
   }
   function widget(stage:Stage,i:number){
+    if(stage==="explain"&&m.id==="42"&&i===2)return <SearchCost/>
+    if(stage==="explain"&&m.id==="21"&&i===7)return <RevenueRanks/>
     if(stage==="opening"&&m.id==="69"&&i===7)return <HeapBudget/>
     if(stage==="after"&&m.id==="121"&&i===12)return <MemoryPages/>
     const source=playback(stage,i)

@@ -301,7 +301,9 @@ window.addEventListener("load", async () => {
         const cost=$("#read .searchCost"), input=cost.querySelector("input");
         for(const [power,expected] of [[0,"1,1"],[5,"32,5"],[12,"4096,12"]]){
           input.value=power;
-          input.dispatchEvent(new Event("input"));
+          input.dispatchEvent(new Event("input",{bubbles:true})); await Promise.resolve();
+          const indices=cost.querySelector("output code").textContent.split(" → ").map(Number);
+          expect(indices[0]===Math.floor(2**power/2) && indices.at(-1)===2**power-1,"Границы поиска "+power);
           expect([...cost.querySelectorAll(".costRow b")].map(v=>v.textContent).join(",")===expected,
             "Сравнения поиска "+power);
         }
@@ -487,7 +489,8 @@ window.addEventListener("load", async () => {
         const mode=$("#read .rankOrder select");
         for (const [i,ranks] of [[0,"1/1,1/1,3/2"],[1,"1/1,2/2,3/3"]]) {
           mode.selectedIndex=i;
-          mode.dispatchEvent(new Event("change"));
+          mode.dispatchEvent(new Event("change",{bubbles:true})); await Promise.resolve();
+          expect(mode.closest("figure").querySelector(".rankResult code").textContent==="rank() OVER (ORDER BY "+mode.value+")","Ключ ранжирования");
           const rows=mode.closest("figure").querySelectorAll("tbody tr");
           expect([...rows].map(r=>r.cells[3].textContent+"/"+r.cells[4].textContent).join(",")===ranks,"Равенства рейтинга "+i);
         }

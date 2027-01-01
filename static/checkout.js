@@ -2,7 +2,7 @@
 
 // Educational snapshots. The Grafana link always points to the running lab.
 function checkoutExperiment(id) {
-  const {picture,node,label,line}=forgeDiagrams;
+  const {picture,node,label,line}=ForgeTask.diagrams;
   const models={
     141:[
       ["Шаг","Хранилище","Результат"],
@@ -56,16 +56,16 @@ function checkoutExperiment(id) {
       ]]
   };
   const [columns,names,rows]=models[id];
-  return {columns,frames:rows.map(r=>r.slice(1)),render(host,index){
+  return {columns,frames:rows.map(r=>r.slice(1)),render(index){
     const row=rows[index];
-    picture(host,{height:158,draw(svg){
+    return picture({height:158,draw(svg){
       if(id==="142" || id==="143"){
         const maximum=id==="142"?140:100;
         line(svg,8,121,352,121);
         rows.forEach((r,k)=>{
           const x=38+71*k,h=85*Number(r[2])/maximum;
           if(k<=index){
-            const g=node(svg,"g",{class:k===index?"current":"known"});
+            const g=node(svg,"g",{className:k===index?"current":"known"});
             node(g,"rect",{x:x-22,y:120-h,width:44,height:h,rx:4});
             label(svg,x,111-h,r[2]);
           }
@@ -80,7 +80,7 @@ function checkoutExperiment(id) {
           if(sign)line(svg,a+53*sign,b,x-53*sign,y,k<=index?"lit":"");
           else line(svg,x,b+19,x,y-19,k<=index?"lit":"");
         }
-        const g=node(svg,"g",{class:k===index?"current":k<index?"known":"idle"});
+        const g=node(svg,"g",{className:k===index?"current":k<index?"known":"idle"});
         node(g,"rect",{x:x-53,y:y-18,width:106,height:36,rx:8});
         label(g,x,y+5,names[k],"value");
       });

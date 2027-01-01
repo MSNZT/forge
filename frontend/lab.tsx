@@ -129,3 +129,4 @@ export function mountTheory(host:HTMLElement,props:TheoryProps){
   flushSync(()=>next.render(<div className="lessonText"><Theory {...props}/></div>))
 }
 export {mountPlayback,clearPlayback} from "./Playback"
+export {diagrams} from "./Diagrams"

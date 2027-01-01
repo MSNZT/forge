@@ -238,7 +238,7 @@ function lessonBody(root,m){
       "146:8":gitIntegrationDemo,"58:2":percentileDemo,"145:3":checkoutAlertDemo,
       "85:1":()=>loadExperiment(m.id),"86:1":()=>loadExperiment(m.id),"96:3":sagaDemo,
       "64:5":()=>brokerDemo(m.id),"65:3":()=>brokerDemo(m.id),"87:4":shutdownDemo,
-      "97:3":outboxDemo,"75:5":accessDemo,"42:2":searchCostDemo,"91:2":metricDemo,"92:4":cohortDemo
+      "97:3":outboxDemo,"75:5":accessDemo,"91:2":metricDemo,"92:4":cohortDemo
     },
     after:{
       "94:4":saleRace,
@@ -254,7 +254,7 @@ function lessonBody(root,m){
       if(stage==="experiment"){
         if(m.capstone)return checkoutExperiment(m.id);
         if(m.pgLab)return postgresExperiment(m.id);
-        if(m.trace)return {...m.trace,render:(host,i)=>drawTrace(m.id,host,i,m.trace.frames[i])};
+        if(m.trace)return m.trace;
       }
       const make={
         "opening:69:3":goRuntimeLab.scheduler,"opening:69:6":goRuntimeLab.garbage,
@@ -265,13 +265,11 @@ function lessonBody(root,m){
     },
     widgets(stage,position){
       const create=experiments[stage]?.[m.id+":"+position];
-      const ranking=stage==="explain" && m.id==="21" && position===7;
       const experiment=stage==="experiment";
-      if(!create && !ranking && !experiment)return;
+      if(!create && !experiment)return;
       return ()=>{
         const slot=document.createDocumentFragment();
         if(create)slot.append(create());
-        if(ranking)rankingDemo(slot);
         if(experiment)slot.append(lessonExperiment(m));
         return slot;
       };
