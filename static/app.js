@@ -155,9 +155,6 @@ function read(mode = "task") {
   ForgeTask.unmount();
   r.replaceChildren();
   r.dataset.mode = mode;
-  $("#position").textContent = mode === "recap" ? "Итог урока" : taskPosition();
-  for (let b of document.querySelectorAll(".tabs button"))
-    b.classList.toggle("selected", b.id === mode);
   const title =
     mode === "task"
       ? item.title
@@ -205,7 +202,7 @@ function read(mode = "task") {
   if(session)ForgeTask.renderBar(r,session,summary);
   formatProse(r);
   nav();
-  if (!session) setNextLabel();
+  renderLessonControls();
   r.scrollTop = mode === "theory" ? lessonOffsets.get(moduleNow.id)?.top || 0 : 0;
 }
 function result(msg) {
@@ -249,97 +246,33 @@ function update() {
   const attaching = !!run && !live && (busy || shellSession.connecting);
   $(".console").classList.toggle("attaching",attaching);
   $("#bar").inert = busy;
-  $("#theory").hidden = !!(session?.blind && (session.assessment || !session.passed[item.id]));
   $(".console").classList.toggle("live", live);
   const draftReady = !state.reading && !busy && !run && !live && !!item.file && !!item.starter;
   $(".console").classList.toggle("draftReady",draftReady);
   $("#draftDock").hidden = !draftReady;
-  const launchArea = draftReady ? $("#draftDock") : $("#welcome");
-  if ($("#start").parentElement !== launchArea) launchArea.append($("#start"));
   if (draftReady) $("#editor").hidden = false;
-  $("#promptDemo").hidden = moduleNow.id !== "01" || busy || !!run;
   $("#welcome").hidden = !!live || draftReady || attaching;
-  $("#welcome h2").textContent = busy
-    ? "Подготовка…"
-    : run
-      ? "Соединение закрыто"
-      : item.title;
-  $("#desc").textContent = moduleNow.engine
-    ? state.engine
-      ? "Вложенный Docker · busybox:1.36 · /lab"
-      : "Для этой задачи нужна учебная виртуальная машина."
-    : "Debian 12 · Bash · /lab. Команды будут выполняться в отдельном контейнере.";
-  if (item.backend) {
-    const stack = {
-      pg: "PostgreSQL",
-      redis: "Redis",
-      both: "PostgreSQL + Redis",
-    };
-    $("#desc").textContent =
-      ({
-        32:"Nginx · /lab/routes.conf",
-        73:"Go · /lab/candidate_test.go",
-        118:"Nginx · /lab/routes.conf",
-        89:"PostgreSQL · /lab/migration.sql",
-        90:"PostgreSQL · /lab/migration.sql",
-        105:"PostgreSQL · /lab/migration.sql",
-        98:"Redis · redis-cli в терминале",
-        99:"PostgreSQL · pg_dump и pg_restore",
-        100:"Витрина · HTTP, PostgreSQL и Redis",
-        101:"HTTP · curl, PostgreSQL и Redis",
-        102:"PostgreSQL · /lab/answer.sql",
-        103:"PostgreSQL · /lab/answer.sql"
-      }[moduleNow.id] || (moduleNow.pgLab && "PostgreSQL 15 · /lab/"+item.file) || (item.file==="migration.sql" && "PostgreSQL · /lab/migration.sql") || stack[moduleNow.env] || "Debian · Bash · /lab") +
-      " · Первый запуск собирает образ и может занять несколько минут.";
-  }
-  if (item.go)
-    $("#desc").textContent =
-      "Go · " +
-      ({ pg: "PostgreSQL", redis: "Redis", race: "go test -race" }[
-        moduleNow.env
-      ] || "go test") +
-      " · /lab/solution.go";
   $("#codebar").hidden = !item.file;
   $("#source").readOnly = busy;
-  $("#start").textContent = run ? "Подключиться" : draftReady ? "Запустить среду" : "Запустить лабораторию";
-  if (!run && !busy && moduleNow.id === "01")
-    $("#desc").textContent = "Пример сеанса Bash. Запусти лабораторию, чтобы ввести свою команду.";
-  if (busy && item.backend && !item.go && !run)
-    $("#desc").textContent =
-      "Готовим контейнер. При первой сборке загружаются PostgreSQL, Redis и Nginx. Это может занять несколько минут.";
-  if (item.go && busy && !run)
-    $("#desc").textContent =
-      "Собираем среду Go. При первом запуске загрузка SDK и модулей может занять несколько минут.";
-  if (item.stack)
-    $("#desc").textContent =
-      (busy && !run ? "Подготовка · " : "") +
-      item.stack +
-      (item.kind && !state.kind
-        ? " · Требуется kind на учебной VM."
-        : item.services
-          ? " · При первом запуске образы загружаются автоматически."
-          : "");
   document.body.classList.toggle("preview", state.reading);
   $(".console").classList.toggle("idle", !live && !run);
-  if (state.reading) {
-    $("#welcome h2").textContent = "Режим чтения";
-    $("#desc").textContent = "Для запуска лабораторий используй bash start.sh.";
-  }
-  $("#start").disabled =
-    state.reading ||
-    busy ||
-    shellSession.connecting ||
-    (moduleNow.engine && !state.engine) ||
-    (item.kind && !state.kind);
+  renderLauncher();
   renderTools();
-  $("#prev").disabled = busy;
-  if (session) {
-    $("#next").classList.remove("optional");
-    $("#prev").disabled = busy || session.pos === 0;
-    $("#next").disabled = busy;
-    $("#next").textContent =
-      session.pos === session.ids.length - 1 ? "Итоги →" : "Далее →";
-  } else setNextLabel();
+  renderLessonControls();
+}
+function renderLauncher(stage){
+  ForgeTask.renderLauncher({
+    task:item,lesson:moduleNow,engine:state.engine,kind:state.kind,reading:!!state.reading,
+    busy,running:!!run,draft:!$("#draftDock").hidden,connecting:shellSession.connecting,
+    stage,start:()=>action("start")
+  });
+}
+function renderLessonControls(){
+  ForgeTask.renderControls({
+    mode:$("#read").dataset.mode,busy,reading:!!state.reading,solved:done(item),id:item.id,
+    round:session,position:taskPosition(),next:nextCaption(),career:!!careerBlock(moduleNow),
+    read,back:returnToOutline,move
+  });
 }
 async function select(t, restore = false, mode = "task") {
   if (!t || busy) return;
@@ -370,7 +303,6 @@ async function select(t, restore = false, mode = "task") {
   expanded = moduleNow.id;
   draftStore.setItem("forge-last", item.id);
 
-  $("#position").textContent = taskPosition();
   read(mode);
   window.scrollTo(0, 0);
   result("");
@@ -426,7 +358,7 @@ const lab=ForgeTask.laboratory({
     setFileStatus("Черновик");
   },
   stage(text){
-    $("#desc").textContent=text;
+    renderLauncher(text);
     renderTools(text);
   },
   message:result,
@@ -464,62 +396,12 @@ const lab=ForgeTask.laboratory({
       if(data.ok){
         if (!session && item.id === "60-reserve" && data.solution)
           draftStore.setItem("forge-passed-" + item.id, data.solution);
-        if ($("#task").classList.contains("selected")) read();
+        if ($("#read").dataset.mode==="task") read();
       }
   }
 },roundStore);
 const {action}=lab;
-const wideOutline=matchMedia("(min-width: 1360px)");
-const docked=()=>wideOutline.matches && !document.body.matches(".preview,.full");
-function syncOutline(){
-  const visible=docked() ? !document.body.classList.contains("hideOutline") : document.body.classList.contains("show");
-  $("#menu").setAttribute("aria-expanded",String(visible));
-  $("#menu").title=visible?"Скрыть содержание":"Показать содержание";
-}
-if(draftStore.getItem("forge:outline")!=="visible") document.body.classList.add("hideOutline");
-$("#menu").onclick=()=>{
-  if(docked()){
-    const hidden=document.body.classList.toggle("hideOutline");
-    draftStore.setItem("forge:outline",hidden?"hidden":"visible");
-  }else document.body.classList.toggle("show");
-  syncOutline();
-  if($("#menu").getAttribute("aria-expanded")==="true") $("nav [aria-current=location], nav .active")?.scrollIntoView({block:"nearest"});
-};
-$("#collapseOutline").onclick=()=>{
-  $("#menu").click();
-  $("#menu").focus({preventScroll:true});
-};
-wideOutline.addEventListener("change",()=>{
-  document.body.classList.remove("show");
-  syncOutline();
-});
-new MutationObserver(syncOutline).observe(document.body,{attributes:true,attributeFilter:["class"]});
-syncOutline();
-$("#help").onclick = () => $("dialog").showModal();
-$("#close").onclick = () => $("dialog").close();
-$("#search").oninput = ()=>{collapsedMatches.clear();nav()};
-for (let id of ["task", "theory", "notes"])
-  $("#" + id).onclick = () => read(id);
-$("#prev").onclick = () => {
-  if (readingTheory()) return returnToOutline();
-  if (!session && $("#read").dataset.mode === "recap") return read();
-  move(-1);
-};
-function readingTheory() {
-  return !session && $("#theory").classList.contains("selected");
-}
-function setNextLabel() {
-  $("#next").classList.toggle("optional", !state.reading && !done(item));
-  const recapOpen = $("#read").dataset.mode === "recap";
-  $("#prev").title = readingTheory() ? "К направлению" : "Назад";
-  $("#next").textContent = readingTheory() ? "К заданию →" : recapOpen ? (careerBlock(moduleNow) ? "К блоку →" : "К направлению →") : nextCaption();
-  $("#next").disabled = busy;
-}
-$("#next").onclick = () => {
-  if (readingTheory()) return read();
-  if (!session && $("#read").dataset.mode === "recap") return returnToOutline();
-  move(1);
-};
+ForgeTask.mountShell(draftStore,()=>{collapsedMatches.clear();nav()},()=>!!state?.reading);
 function toggleWorkspace(){
   document.body.classList.toggle("full");
   renderTools();
@@ -530,7 +412,6 @@ function clearTerminal(){
   term.clear();
   term.focus();
 };
-$("#start").onclick=()=>action("start");
 function executeTool(op){
   if(busy)return;
   if(op==="load" && !confirm("Заменить черновик версией из контейнера?"))return;

@@ -231,41 +231,6 @@ function lessonBody(root,m){
   });
 }
 
-// Both panes stay mounted while resizing, so xterm retains its session.
-const divider = $("#divider");
-function resizeLesson(percent, remember = true) {
-  const value = Math.max(32, Math.min(63, Math.round(percent)));
-  $("main").style.setProperty("--lesson-share", value + "%");
-  divider.setAttribute("aria-valuenow", String(value));
-  if (remember) draftStore.setItem("forge:split", String(value));
-}
-divider.setAttribute("aria-valuemin","32");
-divider.setAttribute("aria-valuemax","63");
-resizeLesson(Number(draftStore.getItem("forge:split")) || 45, false);
-divider.onpointerdown = e => {
-  if (e.button !== 0) return;
-  divider.setPointerCapture(e.pointerId);
-  divider.classList.add("dragging");
-};
-divider.onpointermove = e => {
-  if (!divider.hasPointerCapture(e.pointerId)) return;
-  const left=$("main > article").getBoundingClientRect().left;
-  const right=$("main > .console").getBoundingClientRect().right;
-  const grip=divider.getBoundingClientRect().width;
-  if(right>left+grip) resizeLesson(100*(e.clientX-left-grip/2)/(right-left),false);
-};
-divider.onlostpointercapture = () => {
-  divider.classList.remove("dragging");
-  resizeLesson(Number(divider.getAttribute("aria-valuenow")));
-};
-divider.ondblclick = () => resizeLesson(45);
-divider.onkeydown = e => {
-  if (!["ArrowLeft","ArrowRight","Home","End","Enter"].includes(e.key)) return;
-  e.preventDefault();
-  const old = Number(divider.getAttribute("aria-valuenow"));
-  resizeLesson({ArrowLeft:old-3,ArrowRight:old+3,Home:32,End:63,Enter:45}[e.key]);
-};
-
 const introductions = {
   go:["Язык и стандартная библиотека","Сначала разберись, как объявлять функции, передавать значения и обрабатывать ошибки. Затем переходи к работе с файлами, параллельному выполнению и сетевым сервисам. Если уже пишешь на Go, проверь себя на срезах, интерфейсах и контексте отмены."],
   systems:["Выполнение программы","Время ответа складывается из работы процессора и ожидания. Чтобы различать эти затраты, нужно понимать, как программа обращается к памяти, выполняет системные вызовы и распределяет работу между потоками. Для чтения примеров пригодятся срезы и горутины Go."],

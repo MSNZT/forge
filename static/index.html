@@ -78,14 +78,9 @@
         <nav aria-label="Уроки и задания"></nav>
       </aside>
       <article>
-        <div class="tabs">
-          <button id="theory">Урок</button><button class="selected" id="task">Задание</button><button id="notes">Заметки</button>
-        </div>
+        <div class="tabs" role="group" aria-label="Раздел урока"></div>
         <section id="read"></section>
-        <footer>
-          <button id="prev" title="Предыдущее">←</button
-          ><span id="position"></span><button id="next">Далее →</button>
-        </footer>
+        <footer aria-label="Переход между заданиями"></footer>
       </article>
       <div id="divider" role="separator" aria-label="Ширина урока" aria-orientation="vertical" tabindex="0" title="Перетащи для изменения ширины. Двойной щелчок вернёт исходную ширину"></div>
       <section class="console" aria-label="Рабочее окружение">
@@ -94,85 +89,14 @@
         <div class="screen">
           <div id="editor" hidden></div>
           <div id="terminal"></div>
-          <div id="welcome"><div id="promptDemo" hidden><span>student /lab</span> <b>$</b> pwd<br>/lab<br><span>student /lab</span> <b>$</b> ▎</div>
-            <svg
-              width="176"
-              height="144"
-              viewBox="0 0 176 144"
-              fill="none"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <defs>
-                <pattern
-                  id="dots"
-                  width="12"
-                  height="12"
-                  patternUnits="userSpaceOnUse"
-                >
-                  <circle cx="6" cy="6" r="1" fill="#435068" />
-                </pattern>
-              </defs>
-              <rect width="176" height="144" fill="url(#dots)" />
-              <g stroke="#7DA0FF" stroke-width="1.5">
-                <path d="M25 92l63-29 63 29v11l-63 30-63-30z" fill="#1f3261" />
-                <path d="M25 92l63 30 63-30M88 122v11" />
-                <path d="M25 68l63-29 63 29v11l-63 30-63-30z" fill="#2949a3" />
-                <path d="M25 68l63 30 63-30M88 98v11" />
-                <path d="M25 43l63-30 63 30v12L88 85 25 55z" fill="#365bd1" />
-                <path d="M25 43l63-30 63 30-63 30z" fill="#527aff" />
-                <path d="M88 73v12" />
-              </g>
-              <path
-                stroke="white"
-                stroke-width="4"
-                d="M82 32v11l-22 1m21 9 23-11"
-              />
-            </svg>
-            <h2>Запусти лабораторию</h2>
-            <p id="desc"></p>
-            <button class="primary" id="start">Запустить лабораторию</button>
-          </div>
+          <div id="welcome" hidden></div>
         </div>
-        <div id="draftDock" hidden><span>Черновик в браузере</span></div>
+        <div id="draftDock" hidden></div>
         <div id="result" role="status" aria-atomic="true" hidden></div>
         <div class="tools"></div>
       </section>
     </main>
-    <dialog>
-      <button id="close">Закрыть ×</button>
-      <h2>Как заниматься</h2>
-      <p>
-        Для задач с кодом открой вкладку файла над терминалом. Черновик хранится
-        в браузере. «Записать» или Ctrl+S переносит его в контейнер. При
-        проверке открытого редактора файл записывается автоматически. В режиме
-        терминала проверяется файл на диске. Нажми «Из контейнера» после правок
-        в nano. «Шаблон» восстанавливает исходную заготовку в редакторе.
-      </p>
-      <p>
-        Прочитай теорию модуля и открой задание. Нажми «Запустить». Вводи
-        команды в терминале справа, каждую подтверждай Enter. В примере <code>$ pwd</code> вводи только <code>pwd</code>.
-      </p>
-      <p>
-        Все пути в условии отсчитываются от /lab. Проверка запускается в новой
-        оболочке в том же контейнере. Она видит файлы и фоновые процессы, но не
-        твои временные переменные и текущую папку. Нажми «Проверить» или
-        Ctrl+Enter.
-      </p>
-      <p>
-        Ctrl+C прерывает команду, Ctrl+L очищает экран, Tab дополняет имя. Для
-        вставки на Mac используй ⌘V. Чтобы создать файл, набери nano имя. Запись
-        через Ctrl+O, Enter, выход через Ctrl+X.
-      </p>
-      <p>
-        Смена активного задания, остановка, сброс и час бездействия удаляют
-        контейнер. Перезагрузка страницы открывает новую оболочку. Прогресс
-        хранится на сервере, заметки в этом браузере. Работай в одной вкладке.
-      </p>
-      <p>
-        Не вводи секреты и не выполняй непроверенные команды. Вложенный Docker и Kubernetes запускай только в учебной виртуальной машине.
-      </p>
-    </dialog>
+    <dialog id="helpDialog" aria-labelledby="helpTitle"></dialog>
     <dialog id="map">
       <div class="topline">
         <b>FORGE　/　GO BACKEND</b><button id="closeMap">Закрыть ×</button>

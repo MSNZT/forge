@@ -382,3 +382,24 @@ body:not(.portal) main .console #codebar button.selected {background:#254353;col
 #hub .oralReview {margin-top:22px;border-top:1px solid var(--line)}
 #hub .oralReview h4 {margin:18px 0 6px;font-size:16px;color:var(--accent-ink)}
 #hub .oral :focus-visible {outline:3px solid var(--accent);outline-offset:3px}
+
+#helpDialog {
+  width:min(580px,94vw);max-width:94vw;max-height:88dvh;
+  color:var(--ink);font:400 15px/1.65 var(--ui);
+  padding:clamp(18px,4vw,32px);overscroll-behavior:contain
+}
+#helpDialog h2 {margin:0 0 18px;font-size:23px}
+#helpDialog h3 {display:flex;align-items:center;gap:9px;font-size:16px;margin:22px 0 8px}
+#helpDialog h3 svg {color:var(--accent-ink)}
+#helpDialog p {margin:8px 0 14px}
+#helpDialog dl {display:grid;grid-template-columns:auto 1fr;gap:9px 16px;padding:14px;background:var(--tint);border-radius:12px}
+#helpDialog dt {font-weight:550;color:var(--accent-ink)}
+#helpDialog dd {margin:0}
+#helpDialog #close {background:var(--tint);color:var(--accent-ink);padding:10px 14px}
+#helpDialog #close:hover {background:#dfe4f8}
+#prev svg {display:block}
+#divider:focus-visible {outline:2px solid var(--accent);outline-offset:-2px;border-radius:8px}
+@media(max-width:460px){
+  #helpDialog dl {grid-template-columns:1fr;gap:3px}
+  #helpDialog dd:not(:last-child) {margin-bottom:8px}
+}

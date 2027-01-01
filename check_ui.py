@@ -115,6 +115,21 @@ window.addEventListener("load", async () => {
     expect($("#outline .unitTitle.current") && $("#outline .sub.active"),"Поиск по названию урока");
     outlineSearch.value="";
     outlineSearch.dispatchEvent(new Event("input",{bubbles:true}));
+    {
+      const divider=$("#divider"), terminal=$("#terminal"), editor=$("#source");
+      const original=divider.getAttribute("aria-valuenow");
+      const moveGrip=(key,expected)=>{
+        divider.dispatchEvent(new KeyboardEvent("keydown",{key,bubbles:true,cancelable:true}));
+        expect(divider.getAttribute("aria-valuenow")===String(expected),"Ширина урока "+key);
+      };
+      moveGrip("Home",32);
+      moveGrip("ArrowLeft",32);
+      moveGrip("End",63);
+      moveGrip("ArrowRight",63);
+      moveGrip("Enter",45);
+      expect(terminal===$("#terminal") && editor===$("#source"),"Разделитель сохраняет рабочую область");
+      expect(original==="45" && $("#notes").getAttribute("aria-pressed")==="true","Восстановление вкладки заметок");
+    }
     const menuButton=$("#menu"), wasOpen=menuButton.getAttribute("aria-expanded");
     menuButton.click();
     expect(menuButton.getAttribute("aria-expanded")!==wasOpen,"Переключение содержания");
@@ -269,11 +284,30 @@ window.addEventListener("load", async () => {
         }
       }
       if(mode==="Дежурство"){
-        fields[0].value="145";
-        fields[1].value="12";
-        for(const field of fields){field.dispatchEvent(new Event("change",{bubbles:true}));await Promise.resolve()}
-        const available=moduleBy("145").items.filter(t=>t.id!=="145-load").length;
-        expect($("#hub .roundCount").textContent.includes(available<12?available+" из 12":"В серии — 12"),"Размер смены Checkout");
+        // A controlled select is restored on each React commit. Change one field at a time.
+        const changeField=async (index,value)=>{
+          fields[index].value=value;
+          fields[index].dispatchEvent(new Event("change",{bubbles:true}));
+          await Promise.resolve();
+          expect(fields[index].value===value,"Выбор поля "+index+" → "+value);
+        };
+        const checkout=moduleBy("145").items.filter(t=>t.id!=="145-load");
+        const checkShift=size=>{
+          const message=$("#hub .roundCount").textContent;
+          const expected=checkout.length<size?checkout.length+" из "+size:"В серии — "+size+".";
+          expect(fields[0].value==="145" && fields[1].value===String(size) && message.includes(expected),
+            "Размер смены Checkout, ожидалось «"+expected+"», получено «"+message+"»");
+        };
+        await changeField(0,"145");
+        checkShift(1);
+        await changeField(1,"12");
+        checkShift(12);
+        await changeField(0,"both");
+        await changeField(1,"3");
+        await changeField(0,"145");
+        checkShift(3);
+        const ids=ForgeTask.practice.candidates({...state,tracks},true,{area:"145",pool:"all",topic:"go"});
+        expect(ids.length===checkout.length && checkout.every(t=>ids.includes(t.id)),"Только инциденты Checkout");
       }
     }
     modal.close();
