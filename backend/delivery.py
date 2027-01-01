@@ -132,3 +132,41 @@ done <<'CASES'
 0 0 0 wait
 CASES""",
 )
+
+pipe(
+    "entry",
+    "Проверка файлов до сборки",
+    "В pipeline.sh проверь синтаксис app.sh через bash -n и наличие непустого файла VERSION. Только если обе проверки прошли, создай marker с единственной строкой checked. При любой ошибке верни ненулевой код и не создавай marker.\nПример\napp.sh с корректным синтаксисом и VERSION → checked\nСинтаксическая ошибка или пустой VERSION → ошибка без marker",
+    "Проверяй оба условия до создания отметки.",
+    "Используй bash -n, test -s и set -e.",
+    "bash -n app.sh\ntest -s VERSION\necho checked > marker",
+    """d=$(mktemp -d); cp pipeline.sh "$d"; cd "$d"
+echo 'echo ok' > app.sh; echo v1 > VERSION
+bash pipeline.sh && grep -qx checked marker || exit 1
+rm -f marker; echo 'if true' > app.sh
+! bash pipeline.sh >/dev/null && test ! -e marker || exit 1
+echo 'echo ok' > app.sh; : > VERSION
+! bash pipeline.sh >/dev/null && test ! -e marker""",
+    "echo 'echo ok' > app.sh; echo v1 > VERSION",
+)
+
+pipe(
+    "exam",
+    "Сверка артефакта перед выпуском",
+    "В pipeline.sh сравни байты build.bin с доверенным эталоном expected.bin через cmp. При совпадении атомарно скопируй build.bin в deployed.bin через временный файл в текущем каталоге. При несовпадении верни ненулевой код и не меняй существующий deployed.bin. Временный файл удали в любом исходе.\nПример\nbuild.bin совпал → deployed.bin обновлён\nbuild.bin отличается → ошибка, старый deployed.bin сохранён",
+    "Проверяй копию до переименования; ошибка cmp должна остановить выпуск.",
+    "Скопируй build.bin во временный файл, затем cmp с expected.bin и mv -T.",
+    """set -e
+tmp=$(mktemp ./deployed.XXXXXX)
+trap 'rm -f -- "$tmp"' EXIT
+cp -- build.bin "$tmp"
+cmp -s "$tmp" expected.bin
+mv -T -- "$tmp" deployed.bin""",
+    """d=$(mktemp -d); cp pipeline.sh "$d"; cd "$d"
+echo old > deployed.bin
+echo good > expected.bin; cp expected.bin build.bin
+bash pipeline.sh && cmp build.bin deployed.bin && test -z "$(ls deployed.?????? 2>/dev/null)" || exit 1
+echo bad > build.bin
+! bash pipeline.sh >/dev/null && test "$(cat deployed.bin)" = good || exit 1""",
+    "printf 'good\\n' > expected.bin; printf 'old\\n' > deployed.bin; printf 'good\\n' > build.bin",
+)

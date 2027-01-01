@@ -601,6 +601,30 @@ sql("flush","Какие отметки уже сохранены",
         assert db.execute(source).fetchall()==want,"Проверь границу flush, порядок и состав результата"
     db.execute("ROLLBACK")""")
 
+sql("entry","Метки впереди синхронизации",
+    "Выведи в алфавитном порядке label меток, позиция которых строго больше текущей локальной границы flush. Не меняй данные.\nПример\nГраница flush 0/180: метка 0/181 подходит, 0/180 уже нет.",
+    "Сравнивай pg_lsn оператором >, а не строки.",
+    "Используй сравнение pos > pg_current_wal_flush_lsn() и ORDER BY label.",
+    "SELECT label FROM marker WHERE pos > pg_current_wal_flush_lsn() ORDER BY label;",
+    """    db.execute("BEGIN")
+    db.execute("CREATE TEMP TABLE marker AS TABLE public.marker")
+    db.execute("INSERT INTO marker VALUES('z','0/1'),('a','FFFFFFFF/0')")
+    want=db.execute("SELECT label FROM marker WHERE pos > pg_current_wal_flush_lsn() ORDER BY label").fetchall()
+    assert db.execute(source).fetchall()==want,"Проверь строгую границу и сортировку"
+    db.execute("ROLLBACK")""")
+
+sql("exam","Самая поздняя метка",
+    "Верни label метки с максимальной позицией pos. Если таких меток несколько, выбери алфавитно первую. Верни ровно одну строку; при пустой таблице верни пустой результат.\nПример\nЕсли у меток a и b одинаковая максимальная позиция, верни a.",
+    "Сортировка по позиции по убыванию, затем по label по возрастанию.",
+    "Сначала выбери максимальную позицию, затем при равенстве минимальный label.",
+    "SELECT label FROM marker ORDER BY pos DESC, label LIMIT 1;",
+    """    db.execute("BEGIN")
+    db.execute("CREATE TEMP TABLE marker AS TABLE public.marker")
+    db.execute("INSERT INTO marker VALUES('b','2/0'),('a','2/0'),('c','1/0')")
+    want=db.execute("SELECT label FROM marker ORDER BY pos DESC,label LIMIT 1").fetchall()
+    assert db.execute(source).fetchall()==want,"Проверь выбор максимальной метки и равенство позиций"
+    db.execute("ROLLBACK")""")
+
 receipt_log = """CREATE TABLE deliveries(id int PRIMARY KEY, label text NOT NULL);
 INSERT INTO deliveries VALUES(1,'before');"""
 

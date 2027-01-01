@@ -121,6 +121,36 @@ script(
     'test -n "$REGION" || exit 1\nprintf "%s\\n" "$REGION"',
     '''! env -u REGION bash job.sh && ! REGION="" bash job.sh && test "$(REGION="west  zone" bash job.sh)" = "west  zone"''',
 )
+
+script(
+    "entry",
+    "Секрет только владельцу",
+    "Создай новый файл secret с правами 640. Запиши в него значение переменной TOKEN без перевода строки. Если TOKEN пуст или не задан, верни ненулевой код и не создавай файл. Ничего не выводи в stdout и stderr.\nПример\nTOKEN=a b → файл с тремя байтами a b и правами rw-r-----",
+    "umask 027 создаёт файлы с нужными правами для новой группы.",
+    "Проверь TOKEN до umask и используй printf.",
+    """set -eu
+test -n "${TOKEN:-}"
+umask 027
+printf "%s" "$TOKEN" > secret""",
+    """rm -f secret; TOKEN="a b" bash job.sh > screen 2>&1 && test ! -s screen && printf '%s' 'a b' | cmp - secret && test "$(stat -c %a secret)" = 640 && rm -f secret && ! TOKEN="" bash job.sh && test ! -e secret""",
+)
+
+script(
+    "exam",
+    "Один отчёт по блокировке",
+    "При свободной блокировке файла guard допиши ровно одну строку done в конец out.txt и верни 0. Если блокировка занята, немедленно верни код 7 и не меняй out.txt. Не выводи лишний текст.\nПример\nСвободный guard → строка done в out.txt\nЗанятый guard → код 7, файл не изменился",
+    "flock с -E задаёт код занятой блокировки.",
+    "flock -n -E 7 guard sh -c 'printf done\\\\n >> out.txt'",
+    """set -eu
+flock -n -E 7 guard sh -c 'printf "done\\n" >> out.txt'""",
+    """rm -f out.txt; printf 'old\\n' > /tmp/out.orig; cp /tmp/out.orig out.txt
+bash job.sh && printf 'old\\ndone\\n' | cmp - out.txt || exit 1
+printf 'old\\n' > out.txt
+rc=0; flock guard bash job.sh || rc=$?
+test $rc = 7 && printf 'old\\n' | cmp - out.txt""",
+)
+
+
 module(
     63,
     "Docker",
