@@ -716,3 +716,8 @@ kubectl patch deploy api --type=json -p '[{"op":"replace","path":"/spec/template
 for i in {1..30}; do test "$(kubectl get rs -l app=api -o name | wc -l)" -ge 2 && break; sleep 1; done""",
     review="Откат Deployment возвращает шаблон Pod. Он не отменяет изменения данных и внешних систем, которые успела сделать плохая версия.",
 )
+
+shift151["figure"] = {"kind": "nginxShift", "after": 1}
+shift152["figure"] = {"kind": "pgShift", "after": 2}
+shift153["figure"] = {"kind": "gitShift", "after": 2}
+shift154["figure"] = {"kind": "kubeShift", "after": 2}

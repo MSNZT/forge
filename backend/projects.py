@@ -1464,3 +1464,8 @@ for suffix in ['orders/7?mode=short','items?tag=a&tag=b','']:
 for path in ['/v2/orders','/mobile-extra/a','/']:
     assert c.get(path).status_code==404, path""",
 )
+
+lesson147["figure"] = {"kind": "reliability", "after": 3}
+lesson148["figure"] = {"kind": "analytics", "after": 3}
+lesson149["figure"] = {"kind": "release", "after": 3}
+lesson150["figure"] = {"kind": "nginxProject", "after": 3}
