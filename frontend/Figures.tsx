@@ -1,3 +1,4 @@
+import {useState} from "react"
 import type {JSX,ReactNode} from "react"
 
 type Props={kind:string}
@@ -8,7 +9,7 @@ function Arrow({id,x1,y1,x2,y2,curve=false,dashed=false}:{id:string;x1:number;y1
   return <path d={d} className="fLine" markerEnd={`url(#${id})`} strokeDasharray={dashed?"5 4":undefined}/>
 }
 
-function Frame({id,label,title,children}:{id:string;label:string;title:string;children:ReactNode}){
+function Frame({id,label,title,children,control}:{id:string;label:string;title:string;children:ReactNode;control?:ReactNode}){
   return <figure className="lessonFigure">
     <svg viewBox="0 0 720 260" role="img" aria-label={label}>
       <title>{label}</title>
@@ -20,7 +21,8 @@ function Frame({id,label,title,children}:{id:string;label:string;title:string;ch
       <rect x="1" y="1" width="718" height="258" rx="18" className="fBg"/>
       {children}
     </svg>
-    <figcaption>{title}</figcaption>
+    {control}
+    <figcaption aria-live={control?"polite":undefined}>{title}</figcaption>
   </figure>
 }
 
@@ -32,28 +34,35 @@ function Box({x,y,w,h,title,lines=[],tone="fb"}:{x:number;y:number;w:number;h:nu
   </g>
 }
 
+function Adjust({label,value,min,max,step=1,change}:{
+  label:string;value:number;min:number;max:number;step?:number;change:(n:number)=>void
+}){
+  return <label className="projectAdjust">{label}
+    <input type="range" min={min} max={max} step={step} value={value}
+      onChange={event=>change(event.currentTarget.valueAsNumber)}/>
+    <strong>{value}</strong>
+  </label>
+}
+
 function Reliability(){
-  const id="figRel"
-  return <Frame id={id} label="Устойчивый сервис: повторы, ограничитель и дедлайн" title="Этапы устойчивого обработчика: лимит мест, повторы с паузой и общий дедлайн запроса.">
-    <text x="28" y="32" className="fSmall">HTTP-запрос → httpapi.New → gate.Limiter → upstream.Fetch → сервис</text>
-    <Box x={24} y={52} w={130} h={62} title="httpapi.New" lines={["/health · /work","timeout → 504"]}/>
-    <Box x={190} y={52} w={128} h={62} title="gate.Limiter" lines={["TryAcquire","нет места → 503"]} tone="fAccent"/>
-    <Box x={354} y={52} w={138} h={62} title="upstream.Fetch" lines={["502 · 503 · 504","повтор до attempts"]} tone="fGood"/>
-    <Box x={528} y={52} w={160} h={62} title="внешний сервис" lines={["ответ или ошибка"]}/>
-    <Arrow id={id} x1={154} y1={83} x2={188} y2={83}/>
-    <Arrow id={id} x1={318} y1={83} x2={352} y2={83}/>
-    <Arrow id={id} x1={492} y1={83} x2={526} y2={83}/>
-    <text x="28" y="150" className="fSmall">Бюджет времени запроса: 500 мс</text>
-    <rect x="28" y="164" width="662" height="34" rx="8" className="fb"/>
-    <rect x="28" y="164" width="210" height="34" rx="8" className="fGood"/>
-    <rect x="246" y="164" width="46" height="34" rx="6" className="fWarm"/>
-    <rect x="300" y="164" width="200" height="34" rx="8" className="fGood"/>
-    <rect x="514" y="164" width="176" height="34" rx="8" className="fAccent"/>
-    <text x="60" y="186" className="fText">Попытка 1 · 200 мс</text>
-    <text x="250" y="186" className="fSmall">пауза</text>
-    <text x="324" y="186" className="fText">Попытка 2 · 180 мс</text>
-    <text x="536" y="186" className="fText">резерв 50 мс</text>
-    <text x="28" y="232" className="fSmall">policy.Backoff: base × 2^attempt, но не больше limit. Отменённый ctx прекращает ожидание и новые попытки.</text>
+  const [budget,setBudget]=useState(500)
+  const result=budget===200?"Даже если первый ответ уже получен, времени на повтор не осталось.":budget<200?"Дедлайн наступает до обработки первого ответа.":
+    budget<=270?"После ответа 503 срок истекает во время паузы. Второго запроса нет.":
+    budget===450?"Ответ и дедлайн приходятся на одну границу. Результат зависит от того, какое событие обработано первым.":budget<450?"Второй запрос начался, но для получения ответа не хватило времени.":
+    "Вторая попытка завершается успешно. До дедлайна остаётся "+(budget-450)+" мс."
+  const x=60+budget
+  return <Frame id="figRel" label="Две попытки GET и общий дедлайн" title={result}
+    control={<Adjust label="Дедлайн, мс" min={125} max={600} step={25} value={budget} change={setBudget}/>}>
+    <text x="60" y="46" className="projectLabel">Две попытки GET · пауза 70 мс</text>
+    {[[0,200,"503 · 200 мс"],[200,70,"70"],[270,180,"200 · 180 мс"]].map(([start,width,title],i)=>
+      <g key={i}>
+        <rect x={60+Number(start)} y="90" width={Number(width)-2} height="60" rx="8" className={["fWarm","fb","fAccent"][i]}/>
+        <text x={60+Number(start)+Number(width)/2} y="126" textAnchor="middle" className="projectValue">{title}</text>
+      </g>)}
+    <rect x={x} y="89" width={660-x} height="62" fill="#f8fbfd" opacity=".8"/>
+    <path d={"M"+x+" 68v102"} stroke="#ac4252" strokeWidth="3" />
+    {[0,200,270,450,600].map(n=><text key={n} x={60+n} y="196" textAnchor="middle" className="projectValue">{n}</text>)}
+    <text x="60" y="235" className="projectValue">Красная линия — момент отмены. Правее — план без отмены.</text>
   </Frame>
 }
 
@@ -219,42 +228,41 @@ function KubeShift(){
 
 
 function AlgorithmProject(){
-  const id="figAlgoProj"
-  return <Frame id={id} label="Проект планировщика смен" title="Входные работы проходят объединение окон, взвешенное расписание и сводку, затем CLI печатает JSON.">
-    <Box x={20} y={42} w={150} h={72} title="jobs JSON" lines={["start · end · value","[0,3) · [3,5)"]} />
-    <Box x={202} y={42} w={148} h={72} title="windows.Merge" lines={["сортировка копии","[0,5)"]} tone="fAccent"/>
-    <Box x={382} y={42} w={160} h={72} title="schedule.Best" lines={["dp по End","p(i) двоичным поиском"]} tone="fGood"/>
-    <Box x={574} y={42} w={126} h={72} title="CLI JSON" lines={["best · by_start"]} tone="fWarm"/>
-    <Arrow id={id} x1={172} y1={78} x2={200} y2={78}/>
-    <Arrow id={id} x1={352} y1={78} x2={380} y2={78}/>
-    <Arrow id={id} x1={544} y1={78} x2={572} y2={78}/>
-    <text x="24" y="148" className="fSmall">dp[i] = max(dp[i-1], value[i] + dp[p(i)])</text>
-    <rect x="24" y="162" width="672" height="60" rx="10" className="fb"/>
-    <text x="38" y="184" className="fText">Границы, которые проверяет проект</text>
-    <text x="38" y="202" className="fSmall">start ≥ end отбрасывается · соприкасающиеся окна объединяются · пустой вход → [] и пустой объект</text>
-    <text x="24" y="246" className="fSmall">Пакеты не зависят от CLI: windows, schedule, summary проверяются отдельно, CLI связывает их через JSON.</text>
+  const [value,setValue]=useState(11)
+  const best=Math.max(value,13)
+  const result=value===13?"Оба варианта дают 13. Для Best это один и тот же ответ.":
+    value>13?"Одна работа B выгоднее пары A и C на "+(value-13)+".":"Две совместимые работы A и C дают 13. Это на "+(13-value)+" больше, чем B."
+  return <Frame id="figAlgoProj" label="Выбор между одной длинной работой и двумя короткими" title={result}
+    control={<Adjust label="Ценность работы B" value={value} min={4} max={20} change={setValue}/>}>
+    {[0,1,2,3,4,5].map(n=><g key={n}>
+      <text x={60+n*120} y="35" textAnchor="middle" className="projectValue">{n}</text>
+      <path d={"M"+(60+n*120)+" 46v136"} stroke="#d7dced" strokeDasharray="4 3"/>
+    </g>)}
+    <rect x="60" y="56" width="238" height="48" rx="8" className={value<=13?"fAccent":"fb"}/>
+    <rect x="302" y="56" width="358" height="48" rx="8" className={value<=13?"fAccent":"fb"}/>
+    <rect x="60" y="122" width="600" height="48" rx="8" className={value>=13?"fAccent":"fb"}/>
+    <text x="180" y="87" textAnchor="middle" className="projectLabel">A · 6</text>
+    <text x="480" y="87" textAnchor="middle" className="projectLabel">C · 7</text>
+    <text x="360" y="153" textAnchor="middle" className="projectLabel">B · {value}</text>
+    <text x="360" y="222" textAnchor="middle" className="projectLabel">Best = max({value}, 6 + 7) = {best}</text>
   </Frame>
 }
 
 function SystemsProject(){
-  const id="figSysProj"
-  return <Frame id={id} label="Проект разборщика бинарного журнала" title="Кадр Kind + длина + payload разбирается с проверкой границ, затем сводка попадает в JSON.">
-    <rect x="24" y="42" width="222" height="76" rx="11" className="fAccent"/>
-    <text x="38" y="64" className="fText">Бинарный кадр</text>
-    <text x="38" y="84" className="fMono">Kind | Len (2 байта) | Payload</text>
-    <text x="38" y="103" className="fSmall">Kind=0 → ErrKind · Len&gt;1024 → ErrSize</text>
-    <Box x={286} y={42} w={162} h={76} title="frame.Decode" lines={["Packet{Kind,Payload}","остаток потока"]} tone="fGood"/>
-    <Box x={482} y={42} w={214} h={76} title="report.Summarize" lines={["map Kind → байты","пустой объект для пустого входа"]} tone="fWarm"/>
-    <Arrow id={id} x1={248} y1={80} x2={284} y2={80}/>
-    <Arrow id={id} x1={450} y1={80} x2={480} y2={80}/>
-    <text x="24" y="154" className="fSmall">Проверка границ до нарезки data[3:3+n]:</text>
-    <rect x="24" y="166" width="318" height="54" rx="10" className="fb"/>
-    <text x="38" y="188" className="fMono">len(data) &lt; 3+n → ErrShort</text>
-    <text x="38" y="206" className="fSmall">payload и rest копируются, не делят память с data</text>
-    <rect x="372" y="166" width="324" height="54" rx="10" className="fGood"/>
-    <text x="386" y="188" className="fText">CLI cmd/audit</text>
-    <text x="386" y="206" className="fSmall">packets · bytes · by_kind → JSON; ошибка → stderr + ненулевой код</text>
-    <text x="24" y="246" className="fSmall">pool.Collect заранее считает total и собирает части в один буфер; AppendInt не создаёт промежуточную строку.</text>
+  const [length,setLength]=useState(2)
+  const bytes=[1,0,length,65,66,9]
+  const end=3+length
+  const result=end>bytes.length?"ErrShort. Заголовок обещает "+length+" байт, доступно только 3. Срез data[3:"+end+"] вышел бы за границу массива.":
+    "Первый кадр занимает "+end+" байт. Тело ["+bytes.slice(3,end).join(", ")+"] и остаток ["+bytes.slice(end).join(", ")+"] копируются отдельно."
+  return <Frame id="figSysProj" label="Границы первого кадра в буфере из шести байтов" title={result}
+    control={<Adjust label="Длина тела, байт" value={length} min={0} max={5} change={setLength}/>}>
+    {bytes.map((b,i)=><g key={i} transform={"translate("+(30+i*110)+",0)"}>
+      <text x="52" y="44" textAnchor="middle" className="projectValue">data[{i}]</text>
+      <rect x="2" y="62" width="100" height="74" rx="10" className={i<3?"fAccent":i<end?"fWarm":"fb"}/>
+      <text x="52" y="106" textAnchor="middle" className="projectLabel">{b}</text>
+      <text x="52" y="165" textAnchor="middle" className="projectValue">{i===0?"Kind":i<3?"длина":i<end?"тело":"остаток"}</text>
+    </g>)}
+    <text x="360" y="222" textAnchor="middle" className="projectLabel">3 + {length} = {end} {end>6?">":"≤"} len(data) = 6</text>
   </Frame>
 }
 

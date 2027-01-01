@@ -238,6 +238,17 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
         for task in tasks.values():
             self.assertNotIn(r"\nПример\n", task["goal"], task["id"])
 
+    def test_project_contracts(self):
+        for uid in ("155-windows","155-schedule","155-entry","155-exam","156-entry","156-exam"):
+            check = tasks[uid]["check"]
+            self.assertIn("FORGE_SEED", check, uid)
+            self.assertIn("func TestGenerated(", check, uid)
+        for uid in ("155-cli","156-cli"):
+            check = tasks[uid]["check"]
+            self.assertIn("go build", check, uid)
+            body = check.split("<<'FORGE_CLI'\n", 1)[1].split("\nFORGE_CLI", 1)[0]
+            compile(body, uid, "exec")
+
     def test_algorithm_program(self):
         from school import school
         ids = next(t["ids"] for t in school(modules)["tracks"] if t["key"] == "algo")
@@ -248,7 +259,7 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
             with self.subTest(lesson=m["id"]):
                 if m["id"] == "155":
                     self.assertEqual(m["figure"]["kind"], "algorithmProject")
-                    self.assertTrue(any("go run ./cmd/planner" in tasks[t["id"]]["check"] for t in m["items"]))
+                    self.assertTrue(any('go build -o "$tmp/app" ./cmd/planner' in tasks[t["id"]]["check"] for t in m["items"]))
                     continue
                 self.assertTrue(m.get("algorithmReason") or m.get("algorithmSections"))
                 for item in m["items"]:

@@ -692,6 +692,22 @@ window.addEventListener("load", async () => {
         const diagrams=document.querySelectorAll("#read .lessonFigure");
         expect(diagrams.length===1 && diagrams[0].querySelector('svg[role="img"]')?.getAttribute("aria-label") &&
           diagrams[0].querySelector("figcaption")?.textContent.trim(),"Схема проекта "+m.id);
+        const scenarios={
+          "147":[[250,"во время паузы"],[450,"одну границу"],[500,"50 мс"]],
+          "155":[[13,"Оба варианта"],[18,"выгоднее пары"],[11,"больше, чем B"]],
+          "156":[[4,"ErrShort"],[0,"Тело []"],[2,"[65, 66]"]]
+        };
+        if(scenarios[m.id]){
+          const slider=diagrams[0].querySelector('input[type="range"]');
+          expect(slider?.labels.length,"Регулятор схемы "+m.id);
+          for(const [value,expected] of scenarios[m.id]){
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(slider,String(value));
+            slider.dispatchEvent(new Event("input",{bubbles:true}));
+            await Promise.resolve();
+            const actual=diagrams[0].querySelector("figcaption").textContent;
+            expect(actual.includes(expected),"Схема "+m.id+" при "+value+" · "+actual);
+          }
+        }
       }
       if ((trackFor(m).key==="algo" && m.id!=="155") || m.pgLab) {
         const panel=$("#read "+(m.pgLab?".pgExperiment":".algoExperiment"));

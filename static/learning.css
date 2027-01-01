@@ -146,7 +146,7 @@
 .lessonFigure figcaption {margin:8px 4px 0;color:var(--muted);font-size:13px;line-height:1.55}
 .lessonFigure .fBg {fill:#f8fbfd;stroke:#dce6ea}
 .lessonFigure .fb {fill:#ffffff;stroke:#cbd9df}
-.lessonFigure .fAccent {fill:#e7efee;stroke:#7c9a94}
+.lessonFigure .fAccent {fill:#e8eaff;stroke:#858acb}
 .lessonFigure .fDark {fill:#14263a;stroke:#14263a}
 .lessonFigure .fWarm {fill:#fff3e5;stroke:#d9a26c}
 .lessonFigure .fGood {fill:#e2f4ec;stroke:#5b9b83}
@@ -154,3 +154,11 @@
 .lessonFigure .fSmall {fill:#516579;font-size:10.5px}
 .lessonFigure .fMono {fill:#263b52;font:600 10.5px var(--mono)}
 .lessonFigure .fLine {stroke:#7b8fa5;stroke-width:2;fill:none}
+
+.lessonFigure .projectLabel {font-size:21px;font-weight:650;fill:#253257}
+.lessonFigure .projectValue {font-size:17px;font-weight:500;fill:#374465}
+.lessonFigure .projectAdjust {display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:8px 4px;color:#283758;font-size:14px;font-weight:550}
+.lessonFigure .projectAdjust input[type=range] {flex:1 1 105px;min-width:80px;width:auto;accent-color:#5858b6;cursor:pointer;margin:0;padding:0;height:32px}
+.lessonFigure .projectAdjust input:focus-visible {outline:2px solid #5858b6;outline-offset:3px}
+.lessonFigure .projectAdjust strong {font-variant-numeric:tabular-nums;min-width:3ch;text-align:right}
+.lessonFigure .projectAdjust + figcaption {min-height:3.1em;color:#364363;font-size:15px}
