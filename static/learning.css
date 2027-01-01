@@ -162,3 +162,19 @@
 .lessonFigure .projectAdjust input:focus-visible {outline:2px solid #5858b6;outline-offset:3px}
 .lessonFigure .projectAdjust strong {font-variant-numeric:tabular-nums;min-width:3ch;text-align:right}
 .lessonFigure .projectAdjust + figcaption {min-height:3.1em;color:#364363;font-size:15px}
+
+.lessonFigure .projectCode {font:600 19px var(--mono);fill:#32396f}
+.lessonFigure .projectChoices {display:flex;flex-wrap:wrap;gap:8px;margin:12px 4px}
+.lessonFigure .projectChoices button {font:600 14px var(--mono);color:#363e78;background:#fff;border:1px solid #c9cde6;border-radius:9px;padding:10px 15px;min-height:42px}
+.lessonFigure .projectChoices button:hover {border-color:#7479be;background:#edeffe}
+.lessonFigure .projectChoices button[aria-pressed=true] {background:#494e9e;color:#fff;border-color:#494e9e}
+.lessonFigure .projectChoices button:focus-visible {outline:3px solid #858acb;outline-offset:3px}
+.lessonFigure .projectChoices + figcaption {min-height:3.1em;color:#364363;font-size:15px}
+
+.revenueExample {overflow-x:auto;margin:20px 0 28px;color:#253257;font-variant-numeric:tabular-nums}
+.revenueExample table {width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}
+.revenueExample caption {text-align:left;padding:10px 0;font-weight:650}
+.revenueExample td,.revenueExample th {text-align:left;padding:8px 10px;border-bottom:1px solid #dfe3ef;white-space:nowrap}
+.revenueExample th {color:#465574;background:#f6f7fc}
+.revenueExample tr[data-paid=true] {background:#eeefff;color:#353e7f}
+.revenueExample table + table {margin-top:12px}

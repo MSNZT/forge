@@ -10,7 +10,7 @@ import {dataLab} from "./DataLabs"
 import {operation} from "./Operations"
 import {Playback,HeapBudget,MemoryPages,type Scenario,type Timeline} from "./Playback"
 import {SearchCost,RevenueRanks,ServiceFlow,ProxyPath,CacheCost} from "./Simulations"
-import {LessonFigure} from "./Figures"
+import {LessonFigure,RevenueExample} from "./Figures"
 import {serviceModels} from "./serviceModels"
 import {Fragment,useLayoutEffect,useRef,useState} from "react"
 import {DataExample,GitIndex,GoExample,Ticket,type GoModel} from "./Examples"
@@ -141,6 +141,7 @@ export function Theory({lesson:m,coach,deps,model,format}:TheoryProps){
       {m.id==="76"&&i===1&&<Ticket/>}{widget("before",i+1)}
       {explain(i+1)}{widget("after",i+1)}
       {m.id==="98"&&i===3&&<CacheCost/>}
+      {m.id==="148"&&i===0&&<RevenueExample/>}
       {m.figure?.after===i+1&&<LessonFigure kind={m.figure.kind}/>}
       {m.id==="32"&&i===1&&<ProxyPath/>}
       {serviceModels[m.id]&&i+1===serviceAt&&experiment(i+1)}

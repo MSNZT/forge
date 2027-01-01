@@ -66,78 +66,97 @@ function Reliability(){
   </Frame>
 }
 
+const orders=[
+  {id:1,day:1,client:1,status:"paid",amount:100},
+  {id:2,day:2,client:2,status:"new",amount:200},
+  {id:3,day:3,client:1,status:"paid",amount:300},
+  {id:4,day:3,client:3,status:"paid",amount:200},
+  {id:5,day:3,client:3,status:"cancelled",amount:200},
+  {id:6,day:3,client:1,status:"paid",amount:100}
+]
+export function RevenueExample(){
+  const paid=orders.filter(row=>row.status==="paid")
+  return <div className="revenueExample">
+    <table><caption>До группировки · заказы за 1–3 января</caption>
+      <thead><tr><th>id</th><th>День</th><th>Клиент</th><th>Статус</th><th>Коп.</th></tr></thead>
+      <tbody>{orders.map(o=><tr key={o.id} data-paid={o.status==="paid"}>
+        <td>{o.id}</td><td>{o.day} янв.</td><td>{o.client}</td><td>{o.status}</td><td>{o.amount}</td>
+      </tr>)}</tbody>
+    </table>
+    <table><caption>После группировки · учитываем только оплаты</caption>
+      <thead><tr><th>Понедельник</th><th>Оплат</th><th>Коп.</th><th>Покупателей</th></tr></thead>
+      <tbody><tr data-paid="true"><td>29.12.2025</td><td>{paid.length}</td>
+        <td>{paid.reduce((total,row)=>total+row.amount,0)}</td><td>{new Set(paid.map(row=>row.client)).size}</td>
+      </tr></tbody>
+    </table>
+  </div>
+}
+
 function Analytics(){
-  const id="figAna"
-  return <Frame id={id} label="Отчётность магазина: недели, когорты, сегменты и накопление" title="Четыре разреза одного набора заказов и граница наблюдаемости когорты.">
-    <Box x={22} y={44} w={132} h={72} title="clients" lines={["id · name"]} />
-    <Box x={22} y={138} w={132} h={72} title="orders" lines={["client_id · amount","status · day"]} tone="fAccent"/>
-    <Arrow id={id} x1={154} y1={84} x2={205} y2={60} curve/>
-    <Arrow id={id} x1={154} y1={164} x2={205} y2={196} curve/>
-    <Box x={220} y={38} w={150} h={64} title="weekly" lines={["date_trunc('week', day)","FILTER (status='paid')"]}/>
-    <Box x={390} y={38} w={150} h={64} title="cohorts" lines={["first_buy → d + 1…3","наблюдаемость до 6 янв"]} tone="fAccent"/>
-    <Box x={220} y={118} w={150} h={64} title="segments" lines={["vip / regular / small","CASE после GROUP BY"]}/>
-    <Box x={390} y={118} w={150} h={64} title="running" lines={["sum(revenue) OVER","ORDER BY day"]} tone="fGood"/>
-    <text x="578" y="48" className="fSmall">Когорта 1 января</text>
-    <line x1="578" y1="78" x2="690" y2="78" className="fLine"/>
-    {["D0","D1","D2","D3"].map((d,i)=><g key={d}>
-      <circle cx={590+i*31} cy="78" r="5" className={i===0?"fDark":i===3?"fGood":"fAccent"}/>
-      <text x={583+i*31} y="98" className="fMono">{d}</text>
+  const [day,setDay]=useState(3)
+  const complete=day+3<=6
+  const days=[day+1,day+2,day+3]
+  const result=complete?"Все три дня известны. Клиент входит в знаменатель, даже если больше не платил.":
+    "Доступно дней из трёх — "+days.filter(n=>n<=6).length+". Исключаем клиента из расчёта, даже если видна повторная оплата."
+  return <Frame id="figAna" label="От первой оплаты до конца наблюдений 6 января" title={result}
+    control={<Adjust label="Первая оплата, январь" value={day} min={1} max={6} change={setDay}/>}>
+    <text x="32" y="40" className="projectLabel">Окно возврата · три дня после оплаты</text>
+    {Array.from({length:9},(_,i)=>i+1).map(n=><g key={n} transform={"translate("+(32+73*n-73)+",0)"}>
+      <rect x="0" y="66" width="65" height="88" rx="10" className={n===day?"fAccent":days.includes(n)?n>6?"fWarm":"fGood":"fb"}/>
+      <text x="32" y="99" textAnchor="middle" className="projectLabel">{n}</text>
+      <text x="32" y="132" textAnchor="middle" className="projectValue">{n===day?"D0":days.includes(n)?"+"+(n-day):"·"}</text>
     </g>)}
-    <text x="558" y="128" className="fSmall">6 января —</text>
-    <text x="558" y="143" className="fSmall">последний полный день</text>
-    <text x="558" y="158" className="fSmall">выгрузки</text>
-    <rect x="554" y="170" width="144" height="48" rx="9" className="fWarm"/>
-    <text x="566" y="190" className="fText">D1 не наступил</text>
-    <text x="566" y="207" className="fSmall">для старта 6 января</text>
-    <text x="24" y="238" className="fSmall">Одна строка orders — один заказ; один client — одна единица наблюдения. Знаменатель удержания не включает неполные окна.</text>
+    <path d="M466 52v125" stroke="#ad5061" strokeWidth="3" strokeDasharray="5 4"/>
+    <text x="32" y="208" className="projectValue">Выгрузка по 6 января включительно</text>
+    <text x="484" y="208" className="projectValue">Данных ещё нет</text>
   </Frame>
 }
 
+function Choices({title,options,index,onSelect}:{
+  title:string;options:string[];index:number;onSelect:(i:number)=>void
+}){
+  return <div role="group" aria-label={title} className="projectChoices">
+    {options.map((name,i)=><button type="button" key={name} aria-pressed={i===index}
+      onClick={()=>onSelect(i)}>{name}</button>)}
+  </div>
+}
+
 function Release(){
-  const id="figRel2"
-  return <Frame id={id} label="Конвейер выпуска и отката" title="Проверка кандидата, атомарное переключение current и возврат на прежнюю версию.">
-    <text x="24" y="32" className="fSmall">Проверяем кандидата до переключения</text>
-    {["v1","v2","v3","v4"].map((v,i)=>{
-      const fail=v==="v2"||v==="v4"
-      return <g key={v}>
-        <rect x={28+i*142} y="50" width="120" height="82" rx="11" className={v==="v3"?"fGood":fail?"fWarm":"fb"}/>
-        <text x={40+i*142} y="74" className="fText">releases/{v}</text>
-        <text x={40+i*142} y="94" className="fMono">{v==="v2"?"catalog=missing":v==="v4"?"check fail":"catalog=ready"}</text>
-        <text x={40+i*142} y="114" className="fSmall">{v==="v2"?"probe 503":v==="v4"?"тесты не прошли":v==="v3"?"check + probe OK":"пройдена"}</text>
-      </g>
-    })}
-    <text x="24" y="166" className="fSmall">Порядок: check → probe → временный файл → mv -Tf current → probe active</text>
-    <rect x="24" y="182" width="322" height="48" rx="10" className="fb"/>
-    <text x="38" y="202" className="fText">current → releases/v1</text>
-    <text x="38" y="219" className="fSmall">прежняя рабочая версия</text>
-    <Arrow id={id} x1={348} y1={206} x2={398} y2={206}/>
-    <rect x="400" y="182" width="294" height="48" rx="10" className="fGood"/>
-    <text x="414" y="202" className="fText">current → releases/v3</text>
-    <text x="414" y="219" className="fSmall">после check v3 и probe v3</text>
-    <path d="M 540 180 C 500 140, 360 140, 294 180" className="fLine" markerEnd={`url(#${id})`} strokeDasharray="5 4"/>
-    <text x="392" y="143" className="fSmall">ошибка после switch → вернуть сохранённую версию</text>
+  const [index,select]=useState(2)
+  const scenarios=[
+    {name:"v4",steps:["Отказ","—","—","—"],why:"Тесты v4 не прошли. Проверку каталога не запускаем."},
+    {name:"v2",steps:["Успех","503","—","—"],why:"Тесты v2 прошли, но каталог недоступен. Переключения нет."},
+    {name:"v3",steps:["Успех","200","v1 → v3","200"],why:"Кандидат v3 прошёл обе проверки. Активный каталог тоже отвечает."},
+    {name:"v3",steps:["Успех","200","v1 → v3","503"],why:"После переключения произошёл сбой. Возвращаем v1, проверяем каталог и завершаем выпуск с ошибкой."}
+  ]
+  const scenario=scenarios[index]
+  return <Frame id="figRel2" label="Решение о выпуске при исходной версии v1" title={scenario.why}
+    control={<Choices title="Сценарий выпуска" options={["v4","v2","v3","v3 со сбоем"]} index={index} onSelect={select}/>}>
+    <text x="30" y="42" className="projectLabel">Активна v1 · кандидат {scenario.name}</text>
+    {scenario.steps.map((value,i)=><g key={i} transform={"translate("+(30+168*i)+",0)"}>
+      <rect y="64" width="154" height="92" rx="10" className={value==="—"?"fb":value==="503"||value==="Отказ"?"fWarm":"fAccent"}/>
+      <text x="77" y="98" textAnchor="middle" className="projectValue">{["check","probe "+scenario.name,"switch","probe"][i]}</text>
+      <text x="77" y="132" textAnchor="middle" className="projectLabel">{value}</text>
+    </g>)}
+    <text x="30" y="212" className="projectLabel">{index===3?"Откат v3 → v1 · probe 200":index===2?"Активна v3":"Остаётся v1"}</text>
+    <text x="685" y="212" textAnchor="end" className="projectValue">{index===2?"Код выхода 0":"Ненулевой код выхода"}</text>
   </Frame>
 }
 
 function NginxProject(){
-  const id="figProj"
-  return <Frame id={id} label="Каталог за Nginx: маршруты, сервис и журнал" title="Один запрос проходит через Nginx, приложение и файл данных; журнал фиксирует request_id, status и URI.">
-    <Box x={20} y={42} w={112} h={66} title="Клиент" lines={["GET /api/orders/17"]} />
-    <Box x={174} y={34} w={190} h={104} title="Nginx :8080" lines={["/health → 200 ok","/assets/ → root .","/api/ → proxy :9000"]} tone="fAccent"/>
-    <Arrow id={id} x1={132} y1={75} x2={172} y2={75}/>
-    <Box x={420} y={34} w={150} h={66} title="Сервис :9000" lines={["/api/orders/<id>","путь и заголовки"]} tone="fGood"/>
-    <Box x={592} y={34} w={106} h={66} title="Ответ JSON" lines={["path · host"]}/>
-    <Arrow id={id} x1={364} y1={67} x2={418} y2={67}/>
-    <Arrow id={id} x1={570} y1={67} x2={590} y2={67}/>
-    <Box x={174} y={154} w={190} h={58} title="assets/" lines={["build.txt → release-17"]}/>
-    <Arrow id={id} x1={310} y1={110} x2={250} y2={152} dashed/>
-    <rect x="20" y="154" width="112" height="58" rx="9" className="fWarm"/>
-    <text x="32" y="176" className="fText">access.log</text>
-    <text x="32" y="194" className="fMono">id 200 uri</text>
-    <text x="420" y="132" className="fSmall">заголовки: Host $host</text>
-    <text x="420" y="148" className="fSmall">X-Request-ID $request_id</text>
-    <text x="420" y="164" className="fSmall">X-Real-IP $remote_addr</text>
-    <text x="24" y="238" className="fSmall">Проверка: nginx -t проверяет синтаксис, а запросы к каждому маршруту — фактическое поведение.</text>
+  const [index,select]=useState(0)
+  const parts=["","/","/v2/"]
+  const path=(index===0?"/api/":parts[index])+"orders/17?full=1"
+  const title=index===0?"После порта нет URI. Сервис получает исходный путь и параметры.":
+    "Замена префикса /api/ на "+parts[index]+" сохраняет параметр full=1."
+  return <Frame id="figProj" label="Путь запроса в префиксном location /api/" title={title}
+    control={<Choices title="URI в proxy_pass" options={["Без URI","/","/v2/"]} index={index} onSelect={select}/>}>
+    <text x="32" y="43" className="projectLabel">GET /api/orders/17?full=1</text>
+    <rect x="30" y="65" width="660" height="91" rx="10" className="fAccent"/>
+    <text x="53" y="100" className="projectValue">location /api/</text>
+    <text x="53" y="133" className="projectCode">proxy_pass http://127.0.0.1:9000{parts[index]};</text>
+    <text x="32" y="214" className="projectLabel">Сервис получает</text>
+    <text x="260" y="214" className="projectCode">{path}</text>
   </Frame>
 }
 

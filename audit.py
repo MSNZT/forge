@@ -238,6 +238,18 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
         for task in tasks.values():
             self.assertNotIn(r"\nПример\n", task["goal"], task["id"])
 
+    def test_report_and_proxy_contracts(self):
+        for uid, task in tasks.items():
+            if not uid.startswith(("148-", "150-")):
+                continue
+            with self.subTest(id=uid):
+                script = task["check"]
+                markers = ("SQL_CHECK",) if uid.startswith("148-") else (
+                    ("HTTP_CHECK","LOG_CHECK") if uid=="150-log" else ("HTTP_CHECK",))
+                for marker in markers:
+                    body = script.split("<<'" + marker + "'\n", 1)[1].split("\n" + marker, 1)[0]
+                    compile(body, uid, "exec")
+
     def test_project_contracts(self):
         for uid in ("155-windows","155-schedule","155-entry","155-exam","156-entry","156-exam"):
             check = tasks[uid]["check"]

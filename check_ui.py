@@ -693,10 +693,30 @@ window.addEventListener("load", async () => {
         expect(diagrams.length===1 && diagrams[0].querySelector('svg[role="img"]')?.getAttribute("aria-label") &&
           diagrams[0].querySelector("figcaption")?.textContent.trim(),"Схема проекта "+m.id);
         const scenarios={
+          "148":[[4,"Исключаем"],[3,"Все три дня"]],
           "147":[[250,"во время паузы"],[450,"одну границу"],[500,"50 мс"]],
           "155":[[13,"Оба варианта"],[18,"выгоднее пары"],[11,"больше, чем B"]],
           "156":[[4,"ErrShort"],[0,"Тело []"],[2,"[65, 66]"]]
         };
+        if(m.id==="148"){
+          const tables=document.querySelectorAll("#read .revenueExample table");
+          expect(tables.length===2 && tables[0].tBodies[0].rows.length===6 &&
+            Array.from(tables[1].tBodies[0].rows[0].cells,cell=>cell.textContent).join("|")==="29.12.2025|4|700|2",
+            "Группировка оплат по неделе");
+        }
+        if(m.id==="149" || m.id==="150"){
+          const choices=diagrams[0].querySelectorAll(".projectChoices button");
+          const expected=m.id==="149"?["Тесты v4","каталог недоступен","Активный каталог","Возвращаем v1"]:["/api/orders/17?full=1","/orders/17?full=1","/v2/orders/17?full=1"];
+          expect(choices.length===expected.length,"Выбор сценария "+m.id);
+          for(const [index,phrase] of expected.entries()){
+            choices[index].click();
+            await Promise.resolve();
+            expect(choices[index].getAttribute("aria-pressed")==="true" &&
+              (m.id==="149"?diagrams[0].querySelector("figcaption").textContent.includes(phrase):diagrams[0].querySelector(".projectCode:last-child").textContent===phrase),"Сценарий "+m.id+" / "+index);
+          }
+          choices[m.id==="149"?2:0].click();
+          await Promise.resolve();
+        }
         if(scenarios[m.id]){
           const slider=diagrams[0].querySelector('input[type="range"]');
           expect(slider?.labels.length,"Регулятор схемы "+m.id);
