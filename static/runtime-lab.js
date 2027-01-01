@@ -9,30 +9,16 @@ const goRuntimeLab = (() => {
     label(g,x+w/2,y+21,text,"value");
   }
   function player(title, columns, steps, draw) {
-    const view=E("forge-trace");
-    view.model={
+    return {
       title, columns, frames:steps.map(s=>[...s.values,s.note]),
       render(host,i){
         const s=steps[i];
         picture(host,{height:s.height,draw:svg=>draw(svg,s)},title+". "+s.values.join(", ")+". "+s.note);
       }
     };
-    return view;
   }
   function choices(id,title,options,make){
-    const area=E("section","","runtimeLab"),group=E("div","","runtimeChoices"),stage=E("div");
-    area.dataset.runtime=id;
-    group.setAttribute("role","group");
-    group.setAttribute("aria-label",title);
-    const buttons=options.map((name,i)=>B(name,()=>choose(i)));
-    function choose(i){
-      buttons.forEach((b,k)=>b.setAttribute("aria-pressed",String(k===i)));
-      stage.replaceChildren(make(i));
-    }
-    group.append(...buttons);
-    area.append(E("h4",title),group,stage);
-    choose(0);
-    return area;
+    return {kind:"runtime",id,title,options,make};
   }
   function scheduler(){
     return choices("schedule","Кто получит процессор во время ожидания G1?",[
@@ -124,33 +110,6 @@ const goRuntimeLab = (() => {
       });
     });
   }
-  function budget(){
-    const area=E("section","","runtimeLab"),slider=E("input"),title=E("h4","Как GOGC меняет цель размера кучи"),plot=E("div","","traceDiagram"),out=E("output");
-    area.dataset.runtime="budget";
-    slider.type="range";slider.min=25;slider.max=200;slider.step=25;slider.value=100;
-    slider.setAttribute("aria-label","GOGC в процентах");
-    out.setAttribute("aria-live","polite");
-    function paint(){
-      const pct=Number(slider.value),extra=110*pct/100,goal=100+extra;
-      const fmt=n=>n.toLocaleString("ru-RU");
-      const text="GOGC = "+pct+"%. Цель ≈ 100 + (100 + 10) × "+fmt(pct/100)+" = "+fmt(goal)+" МиБ.";
-      plot.replaceChildren();
-      picture(plot,{height:129,draw(s){
-        label(s,180,21,"Цель ≈ "+fmt(goal)+" МиБ","value");
-        node(s,"rect",{x:20,y:39,width:320,height:26,rx:4,class:"idle"});
-        node(s,"rect",{x:20,y:39,width:100,height:26,class:"known"});
-        node(s,"rect",{x:120,y:39,width:extra,height:26,class:"current"});
-        line(s,20+goal,30,20+goal,73,"cursor");
-        label(s,180,94,"Живые данные · 100 МиБ","minor");
-        label(s,180,115,"Запас роста · "+fmt(extra)+" МиБ","accent");
-      }},text);
-      out.textContent=text;
-    }
-    slider.oninput=paint;
-    area.append(title,plot,slider,out,E("p","Шкала фиксирована от 0 до 320 МиБ. Сравни 50% и 100%. При той же скорости выделений меньший запас обычно означает более частые циклы. Здесь не учитываются GOMEMLIMIT и минимальная цель runtime."));
-    paint();
-    return area;
-  }
   function channel(){
     return choices("handoff","Когда отправитель может продолжить работу?",["Без буфера","Буфер на одно число"],mode=>{
       const steps=[],add=(a,b,value,note)=>steps.push({height:148,values:[a,b,value],note});
@@ -176,36 +135,6 @@ const goRuntimeLab = (() => {
       });
     });
   }
-  function pages(){
-    const area=E("section","","runtimeLab"),plot=E("div","","traceDiagram"),out=E("output");
-    area.dataset.runtime="pages";
-    area.append(E("h4","Диапазон чтения в памяти"),E("p","В модели страница занимает 8 байтов. Каждая строка — одна страница, число в ячейке — адрес байта. Сдвинь начало с 6 на 7 при длине 2."));
-    function control(name,max,value){
-      const wrap=E("label"),range=E("input"),caption=E("span");
-      range.type="range";range.min=0;range.max=max;range.value=value;
-      range.oninput=paint;
-      wrap.append(caption,range);area.append(wrap);
-      return ()=>{caption.textContent=name+" · "+range.value;return Number(range.value)};
-    }
-    const start=control("Начальный адрес",15,6),size=control("Число байтов",8,2);
-    function paint(){
-      const a=start(),len=size(),end=a+len;
-      const count=len?Math.floor((end-1)/8)-Math.floor(a/8)+1:0;
-      const text=len?"Первый адрес "+a+", последний "+(end-1)+". Затронуто страниц — "+count+".":"Чтения нет. Затронуто страниц — 0.";
-      plot.replaceChildren();
-      picture(plot,{height:131,draw(s){
-        for(let i=0;i<24;i++){
-          const y=6+43*Math.floor(i/8);
-          if(i%8===0) label(s,24,y+21,"№"+i/8,"minor");
-          box(s,45+39*(i%8),y,35,String(i),i>=a&&i<end?"known":"idle");
-        }
-      }},text);
-      out.textContent=text;
-    }
-    out.setAttribute("aria-live","polite");area.append(plot,out);paint();
-    return area;
-  }
-
   function slots(){
     return choices("slots","Занятые места и работа процессора",["Одно место","Два места"],mode=>{
       const capacity=mode+1;
@@ -267,5 +196,5 @@ const goRuntimeLab = (() => {
     });
   }
 
-  return {scheduler,garbage,budget,channel,pages,slots,ack,prune};
+  return {scheduler,garbage,channel,slots,ack,prune};
 })();

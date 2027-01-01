@@ -312,12 +312,12 @@ window.addEventListener("load", async () => {
         expect(select.options.length===2,"Варианты "+m.id);
         for(let variant=0;variant<2;variant++){
           select.selectedIndex=variant;
-          select.dispatchEvent(new Event("change"));
+          select.dispatchEvent(new Event("change",{bubbles:true})); await Promise.resolve();
           const slider=panel.querySelector("input");
           expect(+slider.value===0 && +slider.max>0,"Начало схемы "+m.id);
           for(let index=0;index<=+slider.max;index++){
             slider.value=index;
-            slider.dispatchEvent(new Event("input"));
+            slider.dispatchEvent(new Event("input",{bubbles:true})); await Promise.resolve();
             if(m.pgLab){
               const value=k=>panel.querySelectorAll(".traceCells b")[k].textContent;
               if(m.id==="136" && index===3)expect(value(1)===(variant?"6":"5"),"Видимость версии");
@@ -349,12 +349,12 @@ window.addEventListener("load", async () => {
         }
       }
       if (m.capstone) {
-        const player=$("#read forge-trace");
+        const player=$("#read .tracePlayer");
         const slider=player.querySelector("input");
         expect($("#grafana").hidden && !$("#grafana").hasAttribute("href"),"Ссылка до запуска");
         for(let i=0;i<=+slider.max;i++){
           slider.value=i;
-          slider.dispatchEvent(new Event("input"));
+          slider.dispatchEvent(new Event("input",{bubbles:true})); await Promise.resolve();
           expect(player.querySelector("svg title")?.textContent.length>10,"Схема Checkout "+m.id);
         }
         const result={141:"booked",142:"+20",143:"100%",144:"74 мс",145:"resolved"};
@@ -364,7 +364,8 @@ window.addEventListener("load", async () => {
         const panel=$("#read [data-runtime=pages]");
         const [start,size]=panel.querySelectorAll("input");
         for(const [a,n,count] of [[6,2,1],[7,2,2],[8,0,0],[15,8,2]]){
-          start.value=a;size.value=n;size.dispatchEvent(new Event("input"));
+          start.value=a;start.dispatchEvent(new Event("input",{bubbles:true})); await Promise.resolve();
+          size.value=n;size.dispatchEvent(new Event("input",{bubbles:true})); await Promise.resolve();
           expect(panel.querySelectorAll("svg .known").length===n &&
             panel.querySelector("output").textContent.endsWith("— "+count+"."),"Страницы "+a+" + "+n);
         }
@@ -376,11 +377,11 @@ window.addEventListener("load", async () => {
           const buttons=lab.querySelectorAll(".runtimeChoices button");
           expect(buttons.length===count,"Сценарии "+key);
           for(const [n,b] of buttons.entries()){
-            b.click();
+            b.click(); await Promise.resolve();
             const slider=lab.querySelector("input");
             expect(slider.value==="0" && b.getAttribute("aria-pressed")==="true","Выбор "+key);
             for(let step=0;step<=+slider.max;step++){
-              slider.value=step;slider.dispatchEvent(new Event("input"));
+              slider.value=step;slider.dispatchEvent(new Event("input",{bubbles:true})); await Promise.resolve();
               const svg=lab.querySelector("svg");
               expect(svg?.querySelector("title") && !svg.innerHTML.includes("NaN") &&
                 lab.querySelector("output").textContent.length>10,"Шаг "+key+" "+n+" "+step);
@@ -393,13 +394,13 @@ window.addEventListener("load", async () => {
           const panel=$("#read [data-runtime=budget]");
           const slider=panel.querySelector("input");
           for(const [pct,target] of [[50,155],[100,210],[200,320]]){
-            slider.value=pct;slider.dispatchEvent(new Event("input"));
+            slider.value=pct;slider.dispatchEvent(new Event("input",{bubbles:true})); await Promise.resolve();
             expect(panel.querySelector("output").textContent.includes(target+" МиБ"),"Цель GOGC "+pct);
           }
         }
       }
       if (m.trace) {
-        const player = $("#read forge-trace");
+        const player = $("#read .tracePlayer");
         const before = Array.from(document.querySelectorAll("#read h2")).filter(
           h => h.compareDocumentPosition(player) & Node.DOCUMENT_POSITION_FOLLOWING);
         expect(before.at(-1)?.textContent===m.readingSections[m.trace.after-1][0],"Раздел схемы "+m.id);
@@ -410,12 +411,18 @@ window.addEventListener("load", async () => {
         const output = player.querySelector("output");
         expect(output.textContent===frames[0][3],"Старт модели "+m.id);
         slider.value=frames.length-1;
-        slider.dispatchEvent(new Event("input"));
+        slider.dispatchEvent(new Event("input",{bubbles:true})); await Promise.resolve();
         expect(output.textContent===frames.at(-1)[3],"Перемотка "+m.id);
-        player.querySelector('[aria-label="Шаг назад"]').click();
+        player.querySelector('[aria-label="Шаг назад"]').click(); await Promise.resolve();
         expect(output.textContent===frames.at(-2)[3],"Шаг назад "+m.id);
-        player.querySelector('[aria-label="Шаг вперёд"]').click();
+        player.querySelector('[aria-label="Шаг вперёд"]').click(); await Promise.resolve();
         expect(output.textContent===frames.at(-1)[3],"Шаг вперёд "+m.id);
+        const play=player.querySelector(".traceControls button");
+        expect(play.textContent==="Повторить","Конец схемы "+m.id);
+        play.click(); await Promise.resolve();
+        expect(play.textContent==="Пауза" && slider.value==="0","Повтор схемы "+m.id);
+        player.querySelector('[aria-label="Шаг вперёд"]').click(); await Promise.resolve();
+        expect(play.textContent!=="Пауза" && slider.value==="1","Ручной шаг останавливает показ "+m.id);
       }
       const outcomes = {"01":"3","02":"dst/main","05":"a","06":"restore/data/db","07":"410",17:"124",10:"22",38:"200",73:"Обнаружена",98:"12",101:"1100","03":"Текст","04":"Терминал","08":"2",12:"Недоступен",13:"cat /etc/hostname",
         14:"№ 42",15:"fast",18:"Ожидание",36:"Отмена",37:"1",39:"1",54:"41 пропущено",55:"Готово",66:"4",59:"Можно",72:"HTTP 200",80:"2 из 2"};

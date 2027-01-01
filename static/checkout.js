@@ -56,9 +56,7 @@ function checkoutExperiment(id) {
       ]]
   };
   const [columns,names,rows]=models[id];
-  const player=E("forge-trace");
-  player.dataset.lab=id;
-  player.model={columns,frames:rows.map(r=>r.slice(1)),render(host,index){
+  return {columns,frames:rows.map(r=>r.slice(1)),render(host,index){
     const row=rows[index];
     picture(host,{height:158,draw(svg){
       if(id==="142" || id==="143"){
@@ -89,5 +87,4 @@ function checkoutExperiment(id) {
       label(svg,58,124,"Шаг "+(index+1)+" / 5","minor");
     }},row.slice(1).join(". "));
   }};
-  return player;
 }

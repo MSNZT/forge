@@ -128,3 +128,4 @@ export function mountTheory(host:HTMLElement,props:TheoryProps){
   // Keep the highlighted code windows inside a single stable React subtree.
   flushSync(()=>next.render(<div className="lessonText"><Theory {...props}/></div>))
 }
+export {mountPlayback,clearPlayback} from "./Playback"

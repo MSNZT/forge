@@ -1,68 +1,6 @@
 "use strict";
 
-// Frames come from the lesson. This component never runs or modifies student code.
-customElements.define("forge-trace", class extends HTMLElement {
-  connectedCallback(){
-    if(this.children.length) return;
-    const {columns,frames}=this.model, last=frames.length-1;
-    const head=E("div","","traceHead"), counter=E("span");
-    head.append(E("strong",this.model.title || "Пошаговая модель"),counter);
-    const panel=E("div","","traceCells"), diagram=E("div","","traceDiagram");
-    const cells=columns.map(label=>{
-      const cell=E("div"),value=E("b");
-      cell.append(E("span",label),value);
-      panel.append(cell);
-      return value;
-    });
-    let cursor=0;
-    const readout=E("output"), controls=E("div","","traceControls");
-    readout.setAttribute("aria-live","polite");
-    const slider=E("input");
-    slider.type="range";
-    slider.min=0;
-    slider.max=last;
-    slider.setAttribute("aria-label",this.model.title ? "Шаг модели · "+this.model.title : "Шаг модели");
-    const stop=()=>{
-      clearInterval(this.timer);
-      this.timer=null;
-      play.textContent=cursor===last?"Повторить":"Пуск";
-    };
-    const seek=i=>{stop();paint(i)};
-    const back=B("←",()=>seek(cursor-1)), next=B("→",()=>seek(cursor+1));
-    back.setAttribute("aria-label","Шаг назад");
-    next.setAttribute("aria-label","Шаг вперёд");
-    const play=B("Пуск",()=>{
-      if(this.timer) return stop();
-      if(cursor===last) paint(0);
-      play.textContent="Пауза";
-      this.timer=setInterval(()=>paint(cursor+1),4300);
-    });
-    this.stopPlayback=stop;
-    slider.oninput=()=>seek(slider.valueAsNumber);
-    controls.append(play,back,slider,next);
-    this.append(head,diagram,panel,readout,controls);
-    const paint=i=>{
-      cursor=Math.max(0,Math.min(last,i));
-      const frame=frames[cursor];
-      counter.textContent=(cursor+1)+" из "+frames.length;
-      slider.value=cursor;
-      slider.setAttribute("aria-valuetext",counter.textContent);
-      back.disabled=cursor===0;
-      next.disabled=cursor===last;
-      if(cursor===last || !this.timer) stop();
-      cells.forEach((value,k)=>{
-        const changed=value.textContent!==frame[k];
-        value.parentNode.classList.toggle("changed",changed && cursor>0);
-        if(changed)value.textContent=frame[k];
-      });
-      if(this.model.render){diagram.replaceChildren();this.model.render(diagram,cursor)}
-      else this.draw(diagram,cursor,frame);
-      readout.textContent=frame[3];
-    };
-    paint(0);
-  }
-  disconnectedCallback(){this.stopPlayback?.()}
-  draw(target,i,frame){
+function drawTrace(id,target,i,frame){
     const row=(name,values,style)=>{
       const strip=E("div","","traceStrip");
       strip.append(E("span",name));
@@ -70,7 +8,7 @@ customElements.define("forge-trace", class extends HTMLElement {
       target.append(strip);
     };
     target.replaceChildren();
-    switch(this.dataset.lab){
+    switch(id){
       case "121":
         for(const offset of [0,8]){
           const bytes=Array.from({length:8},(_,k)=>offset+k);
@@ -120,5 +58,4 @@ customElements.define("forge-trace", class extends HTMLElement {
         }
         break;
     }
-  }
-});
+}

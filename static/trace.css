@@ -1,4 +1,4 @@
-forge-trace {
+.tracePlayer {
   display:block; margin:1.6rem 0; padding:clamp(14px,3vw,24px);
   border-radius:18px; border:1px solid #dcdff0; background:#f7f8fe;
   font:500 14px/1.45 system-ui,sans-serif; color:#363951; container-type:inline-size;
@@ -25,7 +25,7 @@ forge-trace {
 .traceCells span {font-size:12px;color:#585f77}
 .traceCells b {display:block;margin-top:6px;font:600 14px/1.5 ui-monospace,monospace}
 .traceCells .changed {background:#eeebff;border-color:#cfc9fa;color:#483492}
-forge-trace output {display:block;min-height:4.7em;margin:15px 0;line-height:1.55}
+.tracePlayer output {display:block;min-height:4.7em;margin:15px 0;line-height:1.55}
 .traceControls input {flex:1;min-width:32px;width:0;accent-color:#604bc7;cursor:pointer}
 .traceControls button {background:white;color:#493b9e;padding:9px 12px;border:1px solid #d6d5e9;border-radius:9px;font-size:14px;min-height:40px}
 .traceControls button:first-child {min-width:100px;background:#5846bd;color:white}
@@ -48,27 +48,27 @@ forge-trace output {display:block;min-height:4.7em;margin:15px 0;line-height:1.5
 }
 :is(.algoExperiment,.pgExperiment) {margin:24px 0}
 :is(.algoExperiment,.pgExperiment) select {width:100%;padding:11px 14px;border:1px solid #d2d4eb;border-radius:10px;font:inherit;color:#393560;background:white}
-:is(.algoExperiment,.pgExperiment) forge-trace {margin-top:10px}
-forge-trace svg {display:block;width:100%;max-width:510px;margin:auto;font:600 14px system-ui;text-anchor:middle}
-forge-trace svg text {fill:#fff}
-forge-trace svg .minor {fill:#cfd9ef;font-size:12px}
-forge-trace svg .accent {fill:#bdadff;font-size:12px}
-forge-trace svg line {stroke:#53617d;stroke-width:1.6}
-forge-trace svg .lit {stroke:#ae9efa;stroke-width:3}
-forge-trace svg .cursor {stroke:#ffcf80;stroke-width:3}
+:is(.algoExperiment,.pgExperiment) .tracePlayer {margin-top:10px}
+.tracePlayer svg {display:block;width:100%;max-width:510px;margin:auto;font:600 14px system-ui;text-anchor:middle}
+.tracePlayer svg text {fill:#fff}
+.tracePlayer svg .minor {fill:#cfd9ef;font-size:12px}
+.tracePlayer svg .accent {fill:#bdadff;font-size:12px}
+.tracePlayer svg line {stroke:#53617d;stroke-width:1.6}
+.tracePlayer svg .lit {stroke:#ae9efa;stroke-width:3}
+.tracePlayer svg .cursor {stroke:#ffcf80;stroke-width:3}
 .algoExperiment .tag {fill:#1e2539}
 .algoExperiment .weight {fill:#ffcf80;font-size:12px}
-forge-trace svg .idle {fill:#394660}
-forge-trace svg .known {fill:#99e8d1}
-forge-trace svg .current {fill:#c2b9ff;stroke:#e3ddff;stroke-width:2}
-forge-trace svg .current text {stroke:none}
-forge-trace svg :is(.known,.current) .value {fill:#1e2539}
+.tracePlayer svg .idle {fill:#394660}
+.tracePlayer svg .known {fill:#99e8d1}
+.tracePlayer svg .current {fill:#c2b9ff;stroke:#e3ddff;stroke-width:2}
+.tracePlayer svg .current text {stroke:none}
+.tracePlayer svg :is(.known,.current) .value {fill:#1e2539}
 @media(prefers-reduced-motion:no-preference){
- forge-trace svg .current {animation:algoFocus .28s ease-out;transform-origin:center;transform-box:fill-box}
+ .tracePlayer svg .current {animation:algoFocus .28s ease-out;transform-origin:center;transform-box:fill-box}
  @keyframes algoFocus {from{opacity:.6;transform:translateY(-3px)}}
 }
-forge-trace svg .cut {fill:#ffb392;font-size:23px}
-forge-trace svg .released rect {fill:none;stroke:#929fb9;stroke-dasharray:4 4}
+.tracePlayer svg .cut {fill:#ffb392;font-size:23px}
+.tracePlayer svg .released rect {fill:none;stroke:#929fb9;stroke-dasharray:4 4}
 
 #read .runtimeLab {margin:24px 0; min-width:0}
 #read .runtimeLab h4 {font-size:1.04rem;line-height:1.4;margin:0 0 12px;color:#26244a}
@@ -79,7 +79,7 @@ forge-trace svg .released rect {fill:none;stroke:#929fb9;stroke-dasharray:4 4}
 }
 #read .runtimeChoices button:hover {background:#ece9ff;color:#352277}
 #read .runtimeChoices button[aria-pressed=true] {color:white;background:#5140ae;border-color:#5140ae}
-.runtimeLab forge-trace {margin:12px 0}
+.runtimeLab .tracePlayer {margin:12px 0}
 .runtimeLab .traceCells b {font-size:13px}
 .runtimeLab .traceHead span {white-space:nowrap}
 .runtimeLab svg .stalled rect {fill:#ffce90}
@@ -99,7 +99,7 @@ forge-trace svg .released rect {fill:none;stroke:#929fb9;stroke-dasharray:4 4}
 .runtimeLab:is([data-runtime=pages],[data-runtime=budget]) input {width:100%;accent-color:#5140ae;cursor:pointer}
 .runtimeLab:is([data-runtime=pages],[data-runtime=budget]) output {display:block;margin:10px 0;font-weight:650;font-variant-numeric:tabular-nums}
 
-forge-trace svg .pathEdge { stroke:#ffce72; stroke-width:4; stroke-linecap:round }
+.tracePlayer svg .pathEdge { stroke:#ffce72; stroke-width:4; stroke-linecap:round }
 #read .searchCost { padding:18px; margin:22px 0; background:#f6f7fc; border:1px solid #dcdff0; border-radius:16px; color:#272c47 }
 #read .searchCost h3 { margin-top:0 }
 .searchCost label,.searchCost output { display:block; font-size:15px; line-height:1.55 }
@@ -109,3 +109,11 @@ forge-trace svg .pathEdge { stroke:#ffce72; stroke-width:4; stroke-linecap:round
 .costTrack { grid-column:1/-1; height:10px; background:#dedff0; border-radius:6px; overflow:hidden }
 .costTrack div { height:100%; min-width:1px; border-radius:inherit; background:#624bc8 }
 .costRow + .costRow .costTrack div { background:#087866 }
+
+.tracePlayer {font-family:var(--ui,system-ui);background:var(--wash,#f7f8fe)}
+.tracePlayer .traceHead span {white-space:nowrap;color:var(--accent-ink,#404675)}
+.tracePlayer .traceControls button:first-child,#read .runtimeChoices button[aria-pressed=true] {background:var(--accent,#495895);color:white}
+.tracePlayer .traceControls input,.runtimeLab[data-runtime] input {accent-color:var(--accent,#495895)}
+.tracePlayer :focus-visible,.runtimeLab :focus-visible {outline:3px solid var(--accent,#495895);outline-offset:3px}
+.runtimeLab[data-runtime=pages] svg .idle rect {fill:#394660}
+.runtimeLab[data-runtime=pages] svg .known rect,.runtimeLab[data-runtime=budget] svg .known {fill:#abcafa}

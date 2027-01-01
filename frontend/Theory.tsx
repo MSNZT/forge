@@ -1,3 +1,4 @@
+import {Playback,HeapBudget,MemoryPages,type Scenario,type Timeline} from "./Playback"
 import {ServiceFlow,ProxyPath,CacheCost} from "./Simulations"
 import {serviceModels} from "./serviceModels"
 import {Fragment,useLayoutEffect,useRef,useState} from "react"
@@ -22,6 +23,7 @@ export type TheoryProps={
   lesson:Lesson;coach?:{title:string;intro:string;question:string;code:string;why:string}
   deps:{title:string;open:()=>void}[];model?:GoModel
   tables:(position:number)=>DataSet|undefined
+  playback:(stage:Stage,position:number)=>Scenario|Timeline|undefined
   widgets:(stage:Stage,position:number)=>(()=>DocumentFragment)|undefined
   format:(node:HTMLElement)=>void
 }
@@ -62,7 +64,7 @@ function Paragraph({text}:{text:string}){
 }
 const servicePositions:Record<string,number>={"02":3,"03":1,"04":2,"05":5,"06":4,"07":2,17:6,10:3,38:6,73:3,98:12,101:3,"08":7,12:3,13:2,15:3,36:8,37:8,39:10,54:2,55:2,66:4,80:2,59:4,72:3}
 const commandLessons=new Set("18 31 61 63 67 72 74 115 117 118 119 120 98 99 100 101 104".split(" "))
-export function Theory({lesson:m,coach,deps,model,tables,widgets,format}:TheoryProps){
+export function Theory({lesson:m,coach,deps,model,tables,widgets,playback,format}:TheoryProps){
   const x=m.example,terms=m.intro.bridges||[],parts=m.theory.split("\n\n")
   const serviceAt=Math.min(servicePositions[m.id]||1,parts.length)
   function experiment(i:number){
@@ -70,6 +72,10 @@ export function Theory({lesson:m,coach,deps,model,tables,widgets,format}:TheoryP
       ? <ServiceFlow key={m.id} id={m.id}/> : widget("experiment",i)
   }
   function widget(stage:Stage,i:number){
+    if(stage==="opening"&&m.id==="69"&&i===7)return <HeapBudget/>
+    if(stage==="after"&&m.id==="121"&&i===12)return <MemoryPages/>
+    const source=playback(stage,i)
+    if(source)return <Playback key={m.id+stage+i} source={source} id={m.id}/>
     const create=widgets(stage,i)
     return create?<Widgets create={create}/>:null
   }

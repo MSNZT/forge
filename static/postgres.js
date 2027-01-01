@@ -181,26 +181,14 @@ const postgresExperiment=(()=>{
       }
     }
   };
-  return function mount(id){
+  return function scenario(id){
     const spec=labs[id];
-    const root=E("section","","pgExperiment");
-    root.dataset.lab=id;
-    const select=E("select");
-    select.setAttribute("aria-label","Условие опыта · "+spec.title);
-    for(const choice of spec.choices)select.add(new Option(choice));
-    const slot=E("div");
-    function refresh(){
-      const alt=select.selectedIndex===1,frames=spec.frames(alt);
-      const player=E("forge-trace");
-      player.model={columns:spec.columns,frames,render(host,i){
+    return {kind:"pg",id,title:spec.title,options:spec.choices,make(variant){
+      const alt=variant===1,frames=spec.frames(alt);
+      return {columns:spec.columns,frames,render(host,i){
         picture(host,{height:180,draw:s=>spec.draw(s,i,alt,frames[i])},frames[i].join(". "));
       }};
-      slot.replaceChildren(player);
-    }
-    select.onchange=refresh;
-    root.append(E("h3",spec.title),select,slot);
-    refresh();
-    return root;
+    }};
   };
 })();
 

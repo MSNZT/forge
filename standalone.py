@@ -49,12 +49,12 @@ courseData.forEach((m,i)=>nav.add(new Option((i+1)+' / '+courseData.length+' · 
 const chapter=make('div','');
 book.append(make('small','GO  /  '+courseData.length+' ГЛАВ  /  '+taskCount+' ЗАДАЧ'),make('h2','От идеи к коду'),make('p','Прочитай разбор и проследи изменения данных по шагам на схеме. Напиши решение на Go и проверь крайние случаи. Для запуска тестов нужен полный проект Forge. Отметки в этом файле служат только для самопроверки.'),nav,chapter);
 function showChapter(i){
- const m=courseData[i];nav.value=i;chapter.replaceChildren(make('h2',m.title),make('strong',m.summary));
+ ForgeTask.clearPlayback();const m=courseData[i];nav.value=i;chapter.replaceChildren(make('h2',m.title),make('strong',m.summary));
  if(m.opening)chapter.append(lessonOpening(m.opening));
  const explain=position=>{
    if(m.exampleAfter===position)chapter.append(make('pre',m.example.code),make('p',m.example.why));
    if(m.traceAfter===position){
-     algorithmLab(chapter,m.id);
+     const host=make("div","");chapter.append(host);ForgeTask.mountPlayback(host,algorithmLab(m.id));
      if(m.algorithmReason)chapter.append(detail(...m.algorithmReason));
    }
    for(const [title,body,sample,walk,after] of m.guide||[]){
@@ -94,7 +94,7 @@ showChapter(Math.max(0,courseData.findIndex(m=>m.items.some(t=>t.visual===locati
         + "\n" + read("atlas-intro.js")
         + "\n"
         + read("atlas.js")
-        + "\n" + read("trace.js")
+        + "\n" + read("lab.js").replace("</script", "<\\/script")
         + "\n" + read("algorithm.js")
         + "\n</script><script>"
         + js

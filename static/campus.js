@@ -226,22 +226,14 @@ function writingProps(mode,m){
 }
 
 function lessonExperiment(m){
-  if(m.capstone)return checkoutExperiment(m.id);
-  if(m.pgLab)return postgresExperiment(m.id);
-  if(m.trace){
-    const player=E("forge-trace");
-    player.dataset.lab=m.id;
-    player.model=m.trace;
-    return player;
-  }
   return m.section==="Git"?gitDemo(m.id):rentalDemo(m.id);
 }
 
 // Adapters for interactive diagrams that still own their DOM.
 function lessonBody(root,m){
   const experiments={
-    opening:{"69:3":goRuntimeLab.scheduler,"69:6":goRuntimeLab.garbage,"69:7":goRuntimeLab.budget},
-    before:{"81:0":hostDiagram,"93:0":frameDemo,"94:0":snapshotDemo,"36:4":goRuntimeLab.channel},
+    opening:{},
+    before:{"81:0":hostDiagram,"93:0":frameDemo,"94:0":snapshotDemo},
     explain:{
       "146:8":gitIntegrationDemo,"58:2":percentileDemo,"145:3":checkoutAlertDemo,
       "85:1":()=>loadExperiment(m.id),"86:1":()=>loadExperiment(m.id),"96:3":sagaDemo,
@@ -249,8 +241,7 @@ function lessonBody(root,m){
       "97:3":outboxDemo,"75:5":accessDemo,"42:2":searchCostDemo,"91:2":metricDemo,"92:4":cohortDemo
     },
     after:{
-      "121:12":goRuntimeLab.pages,"125:12":goRuntimeLab.slots,"126:8":goRuntimeLab.ack,
-      "127:11":goRuntimeLab.prune,"94:4":saleRace,
+      "94:4":saleRace,
       "102:3":queryDemo,"103:5":joinDemo
     }
   };
@@ -258,15 +249,28 @@ function lessonBody(root,m){
     lesson:m,coach:state.school.coaching[m.id],model:goExamples[m.id],format:formatLessonText,
     deps:(session?[]:missing(m)).map(pre=>({title:trackFor(pre).name+" / "+pre.title,open:()=>learn(pre)})),
     tables:position=>dataExample(m.id,position),
+    playback(stage,position){
+      if(stage==="algorithm")return algorithmLab(m.id);
+      if(stage==="experiment"){
+        if(m.capstone)return checkoutExperiment(m.id);
+        if(m.pgLab)return postgresExperiment(m.id);
+        if(m.trace)return {...m.trace,render:(host,i)=>drawTrace(m.id,host,i,m.trace.frames[i])};
+      }
+      const make={
+        "opening:69:3":goRuntimeLab.scheduler,"opening:69:6":goRuntimeLab.garbage,
+        "before:36:4":goRuntimeLab.channel,"after:125:12":goRuntimeLab.slots,
+        "after:126:8":goRuntimeLab.ack,"after:127:11":goRuntimeLab.prune
+      }[stage+":"+m.id+":"+position];
+      return make?.();
+    },
     widgets(stage,position){
       const create=experiments[stage]?.[m.id+":"+position];
       const ranking=stage==="explain" && m.id==="21" && position===7;
       const experiment=stage==="experiment";
-      if(!create && !ranking && !experiment && stage!=="algorithm")return;
+      if(!create && !ranking && !experiment)return;
       return ()=>{
         const slot=document.createDocumentFragment();
         if(create)slot.append(create());
-        if(stage==="algorithm")algorithmLab(slot,m.id);
         if(ranking)rankingDemo(slot);
         if(experiment)slot.append(lessonExperiment(m));
         return slot;

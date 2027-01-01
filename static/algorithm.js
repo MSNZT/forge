@@ -424,26 +424,14 @@ const algorithmLab = (() => {
         head<q.length?"У всех соседей уже есть расстояние. Повторно их не ставим.":"Очередь пуста. Знак ∞ остаётся только у недостижимых вершин.");
     }
   }
-  return function mount(root,id){
-    const config=experiments[id];
-    if(!config)return;
-    const [title,options,columns,build]=config;
-    const section=E("section","","algoExperiment"),select=E("select");
-    select.setAttribute("aria-label","Исходные данные · "+title);
-    options.forEach(text=>select.add(new Option(text)));
-    const slot=E("div");
-    function refresh(){
+  return function scenario(id){
+    const [title,options,columns,build]=experiments[id];
+    return {kind:"algo",id,title,options,make(variant){
       const frames=[],scenes=[];
-      build(select.selectedIndex===1,(a,b,c,why,scene)=>{
+      build(variant===1,(a,b,c,why,scene)=>{
         frames.push([String(a),String(b),String(c),why]);scenes.push(scene);
       });
-      const player=E("forge-trace");
-      player.model={columns,frames,render:(host,i)=>picture(host,scenes[i],frames[i].join(". "))};
-      slot.replaceChildren(player);
-    }
-    section.append(E("h3",title),select,slot);
-    root.append(section);
-    select.onchange=refresh;
-    refresh();
+      return {columns,frames,render:(host,i)=>picture(host,scenes[i],frames[i].join(". "))};
+    }};
   };
 })();

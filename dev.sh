@@ -7,10 +7,14 @@ mode=${1:-audit}
 if (( $# ));then shift;fi
 if [[ $mode == check ]]; then
   if [[ ${1:-} == -* ]]; then
-    echo 'Использование: bash dev.sh check [changed | направление ... | номер урока | ID задания]' >&2
+    echo 'Использование: bash dev.sh check [ui [номера уроков] | changed | направление ... | номер урока | ID задания]' >&2
     exit 2
   fi
   unset FORGE_MODULES
+  if [[ ${1:-} == ui ]]; then
+    shift
+    exec "$PY" check_ui.py "$@"
+  fi
   exec "$PY" check_scope.py "$@"
 fi
 for arg in "$@"; do
