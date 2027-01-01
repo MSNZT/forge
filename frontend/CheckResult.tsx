@@ -21,8 +21,8 @@ function CheckResult({passed,detail,origin,outdated,diagnostics,next}:Verdict){
   },[detail,outdated,diagnostics])
   const Icon=outdated?FilePenLine:passed?CircleCheck:CircleAlert
   return <section className="verdict">
-    <strong><Icon size={19} aria-hidden/>{outdated?"Код изменён после проверки":passed?"Задание выполнено":"Проверка не пройдена"}</strong>
-    <small>{outdated?"Результат относится к предыдущей версии. Проверь изменения ещё раз.":origin}</small>
+    <strong><Icon size={19} aria-hidden/>{outdated?"Результат может устареть":passed?"Задание выполнено":"Проверка не пройдена"}</strong>
+    <small>{outdated?"После отправки решения был ввод в терминале или редакторе. Проверь текущую версию ещё раз.":origin}</small>
     {detail && !(outdated && passed) && <pre ref={output}/>}
     {!outdated && next && <button className="advance" onClick={next.go}>{next.label}</button>}
   </section>

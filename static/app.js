@@ -58,7 +58,7 @@ let state,
   expanded,
   run,
   dashboard = null,
-  fileRevision = "",
+  activity = 0,
   passedRun = null,
   busy = false;
 const preferredFont=Number(draftStore.getItem("forge:workFont"));
@@ -69,7 +69,11 @@ const {refreshSource,linkGoDiagnostics}=ForgeTask.mountEditor($("#editor"),{
 });
 const shellSession=ForgeTask.mountTerminal($("#terminal"),{
   Terminal,FitAddon:FitAddon.FitAddon,fontSize:workFont,
-  onInput:()=>{passedRun=null},
+  onInput:()=>{
+    activity++;
+    passedRun=null;
+    ForgeTask.markEdited($("#result"));
+  },
   onOpen(){
     update();
     if(item.file)showCode(true);
@@ -355,7 +359,7 @@ async function select(t, restore = false, mode = "task") {
   item = t;
   if (changed) {
     $("#search").value = "";
-    fileRevision = "";
+    lab.revision = "";
     $("#source").value = draftStore.getItem(codeKey()) ?? item.starter ?? "";
     refreshSource(item.file || "");
     setFileStatus("Черновик");
@@ -395,64 +399,6 @@ function draft() {
   draftStore.setItem(codeKey(), $("#source").value);
   setFileStatus("Черновик");
 }
-async function reply(res) {
-  if (res.status === 413)
-    throw Error("Файл слишком большой. Лимит редактора — 48 000 байт.");
-  if (res.status === 403) throw Error("Сервер перезапущен. Обнови страницу.");
-  if (res.status === 404) throw Error("Обнови страницу после перезапуска сервера Forge.");
-  const data = await res.json();
-  if (data.expired) {
-    shellSession.disconnect();
-    run = null;
-  }
-  if (!res.ok && !data.conflict)
-    throw Error(data.error || "Ошибка сервера " + res.status);
-  return data;
-}
-// Keep only the baseline for this tab's current lab. A new container or
-// a different practice round must never inherit overwrite permission.
-function rememberRevision(value) {
-  fileRevision = value || "";
-  roundStore.setItem("forge-file-base", JSON.stringify([run, codeKey(), fileRevision]));
-}
-function restoredRevision() {
-  try {
-    const [instance, key, value] = JSON.parse(roundStore.getItem("forge-file-base") || "[]");
-    if (run && instance === run && key === codeKey() && typeof value === "string") return value;
-  } catch {}
-  return "";
-}
-async function fileRequest(op, expected = fileRevision, text = $("#source").value) {
-  const res = await fetch("/" + op + "/" + item.id, {
-    method: "POST",
-    headers: {
-      "X-Forge": state.token,
-      "X-Run": run || "",
-      "X-Revision": expected,
-    },
-    body: op === "load" ? null : text,
-  });
-  const data = await reply(res);
-  if (data.conflict) {
-    if (
-      !confirm(
-        "Файл в контейнере отличается от последней версии редактора. Заменить его текстом из редактора? Отмена сохранит обе версии.",
-      )
-    )
-      throw Error(
-        "Запись отменена. Скачай черновик, затем выбери «Из контейнера» для просмотра другой версии.",
-      );
-    return fileRequest(op, data.revision, text);
-  }
-  rememberRevision(data.revision);
-  if (op === "load") {
-    $("#source").value = data.text;
-    refreshSource();
-    draft();
-  }
-  setFileStatus("В контейнере");
-  return data;
-}
 function restoreTemplate(){
   if (!busy && confirm("Заменить черновик исходным шаблоном?")) {
     $("#source").value = item.starter;
@@ -460,74 +406,46 @@ function restoreTemplate(){
     draft();
   }
 };
-async function action(op) {
-  if (busy) return false;
-  const preparing = op === "start" || op === "reset";
-  if(preparing && routing.hasParked()){
-    busy=true;
-    try {
-      if(!await routing.releaseParked())return false;
-    } catch(err) {
-      result(err.message);return false;
-    } finally {busy=false;routing.flush()}
-  }
-  const editorOpen = !$("#editor").hidden;
-  if (preparing || op === "stop") {
-    $("#editor").hidden = true;
-    refreshSource(item.file || "");
+const lab=ForgeTask.laboratory({
+  target:()=>({id:item?.id,key:item?codeKey():"",run,token:state.token}),
+  busy:()=>busy, lock:value=>{busy=value},
+  release:()=>!routing.hasParked() || routing.releaseParked(),
+  flush:()=>routing.flush(),
+  file:()=>item.file,editing:()=>!$("#editor").hidden,source:()=>$("#source").value,
+  hasDraft:()=>draftStore.getItem(codeKey())!==null,
+  load(text){
+    $("#source").value=text;
+    refreshSource();
+    draft();
+  },
+  saved:()=>setFileStatus("В контейнере"),
+  preparing(){
+    $("#editor").hidden=true;
+    refreshSource(item.file||"");
     setFileStatus("Черновик");
-  }
-  let polling = preparing && !run,
-    pending = false;
-  const report = async () => {
-    if (!polling || pending) return;
-    pending = true;
-    try {
-      const data = await (await fetch("/preparation")).json();
-      if (polling && data.stage) {
-        $("#desc").textContent = data.stage;
-        renderTools(data.stage);
-      }
-    } catch {
-    } finally {
-      pending = false;
-    }
-  };
-  const timer = polling ? setInterval(report, 800) : null;
-  let switched = false;
-  busy = true;
-  result("");
-  update();
-  try {
-    if (["load", "save"].includes(op)) {
-      await fileRequest(op);
-      return true;
-    }
-    const checkedFile = op === "check" && editorOpen && item.file;
-    const checkedText = checkedFile ? $("#source").value : null;
-    let data;
-    if (checkedFile) {
-      data = await fileRequest("submit", fileRevision, checkedText);
-    } else {
-      const headers = { "X-Forge": state.token, "X-Run": run || "" };
-      const request = () =>
-        fetch("/" + op + "/" + item.id, { method: "POST", headers });
-      let res = await request();
-      if (res.status === 428) {
-        const permission = await res.json();
-        if (!confirm(permission.message)) {
-          result("Запуск отменён. Текущее окружение не изменилось.");
-          return false;
-        }
-        headers["X-Approval"] = permission.approval;
-        res = await request();
-        if (res.status === 428)
-          throw Error("Окружение изменилось. Повтори запуск.");
-      }
-      data = await reply(res);
-    }
-    if (op === "check") {
-      passedRun = data.ok && (!checkedFile || checkedText === $("#source").value) ? run : null;
+  },
+  stage(text){
+    $("#desc").textContent=text;
+    renderTools(text);
+  },
+  message:result,
+  switched(data,fresh){
+    shellSession.disconnect();
+    run=data.run;
+    if(fresh)passedRun=null;
+    dashboard=data.dashboard?{run,url:data.dashboard}:null;
+    if(!run)term.reset();
+  },
+  expired(){
+    shellSession.disconnect();
+    run=passedRun=dashboard=null;
+    term.reset();
+  },
+  connect,update,
+  restoreEditor(){if(shellSession.live)$("#editor").hidden=false},
+  activity:()=>activity,
+  checked(data,checkedFile,outdated){
+      passedRun=data.ok && !outdated ? run : null;
       markCheck(data.ok, data.solution);
       const prev = state.progress[item.id] || [0, 0];
       state.progress[item.id] = data.progress ?? [prev[0] + 1, prev[1] || Number(data.ok)];
@@ -536,53 +454,20 @@ async function action(op) {
       ForgeTask.displayCheck($("#result"),{
         passed:!!data.ok,
         origin:checkedFile ? "Редактор · "+checkedFile : "Состояние контейнера · /lab",
-        outdated:!!checkedFile && checkedText!==$("#source").value,
+        outdated,
         detail:data.ok ? (another ? "При переходе дальше временные файлы будут удалены." : "") :
           data.detail || "Сверь результат в /lab с условием задания.",
         diagnostics:!data.ok && checkedFile ? node=>linkGoDiagnostics(node,checkedFile) : undefined,
-        next:data.ok ? {label:session ? "Далее →" : nextCaption(),go:()=>move(1)} : undefined
+        next:data.ok && !outdated ? {label:session ? "Далее →" : nextCaption(),go:()=>move(1)} : undefined
       });
       if(data.ok){
         if (!session && item.id === "60-reserve" && data.solution)
           draftStore.setItem("forge-passed-" + item.id, data.solution);
         if ($("#task").classList.contains("selected")) read();
       }
-    } else {
-      switched = true;
-      shellSession.disconnect();
-      const fresh = data.run !== run;
-      run = data.run;
-      if (fresh) passedRun = null;
-      dashboard = data.dashboard ? {run,url:data.dashboard} : null;
-      if (run) {
-        if (item.file) {
-          if (fresh) rememberRevision(data.revision);
-          else fileRevision = restoredRevision();
-        }
-        if (item.file && !fresh && draftStore.getItem(codeKey()) === null) {
-          try {
-            await fileRequest("load");
-          } catch (err) {
-            result(err.message);
-          }
-        }
-        connect();
-      } else term.reset();
-    }
-    return true;
-  } catch (err) {
-    result(err.message);
-    return false;
-  } finally {
-    polling = false;
-    clearInterval(timer);
-    if (!switched && editorOpen && shellSession.live)
-      $("#editor").hidden = false;
-    busy = false;
-    update();
-    routing.flush();
   }
-}
+},roundStore);
+const {action}=lab;
 const wideOutline=matchMedia("(min-width: 1360px)");
 const docked=()=>wideOutline.matches && !document.body.matches(".preview,.full");
 function syncOutline(){

@@ -345,3 +345,14 @@ body:not(.portal) main .console #codebar button.selected {background:#254353;col
 #read .resetModel:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 #read .cacheCost .meanFormula{display:block;padding:10px 12px;margin:9px 0;white-space:normal;overflow-wrap:anywhere;background:var(--tint);color:var(--accent-ink)}
 #read .cacheCost input,#read .serviceFlow input{accent-color:var(--accent)}
+
+.labOverview .overviewBar,.labOverview button{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.labOverview .overviewBar{justify-content:space-between;margin:18px 0;color:var(--muted)}
+.labOverview .overviewBar button{padding:10px 15px;border-radius:10px;color:var(--accent-ink);background:var(--tint)}
+.labOverview .overviewBar button:enabled:hover{background:#dce5fc}
+.labOverview article{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 12px;padding:14px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.labOverview article small{grid-column:1/-1;color:var(--muted);font:13px/1.5 var(--mono)}
+.labOverview article span{border-radius:8px;padding:5px 10px;font:600 13px var(--mono);background:#fff1df;color:#874411}
+.labOverview article span[data-running=true]{background:var(--tint);color:var(--accent-ink)}
+.labOverview [role=alert]{color:#963f28}
+.labOverview pre.commands{overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}

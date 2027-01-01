@@ -51,6 +51,7 @@ $("#back").onclick = () => $("#viewer").close();
 $("#atlas").onclick = () => watch(item?.visual);
 $("#closeMap").onclick = () => modal.close();
 function show(title, description) {
+  ForgeTask.clearOverview();
   ForgeTask.clearRound();
   panel.replaceChildren(
     element("h1", title),
@@ -370,71 +371,12 @@ function cases() {
     panel.append(d);
   }
 }
-const probes = {
-  keycloak:
-    "curl -fsS http://127.0.0.1:8080/realms/forge/.well-known/openid-configuration | jq '{issuer,token_endpoint,introspection_endpoint}'",
-  kafka:
-    "127.0.0.1:9092 · Kafka API\nВ кодовых задачах — go test -v. В дежурстве — ./inspect",
-  rabbit:
-    "127.0.0.1:5672 · AMQP\ncurl -su guest:guest http://127.0.0.1:15672/api/queues | jq '.[ ] | {name, messages_ready, messages_unacknowledged}'",
-  signals: "curl -s http://127.0.0.1:9090/api/v1/alerts | jq .",
-  alerts: "curl -s http://127.0.0.1:9193/api/v2/alerts | jq .",
-  loki: "curl -s http://127.0.0.1:3100/loki/api/v1/labels | jq .",
-  prom: "curl -s http://127.0.0.1:8088/metrics\ncurl -sG http://127.0.0.1:9090/api/v1/query --data-urlencode 'query=up' | jq .",
-  grafana: "curl -su admin:localforge http://127.0.0.1:3000/api/search | jq .",
-  k6: "/tmp/k6 run --no-usage-report load.js\ntail access.log",
-  jaeger: "go test -v\ncurl -s http://127.0.0.1:16686/api/services | jq .",
-};
-async function inspectLab() {
-  if (!run || busy) return;
-  const key = run;
-  show("Стенд", "Читаю состояние контейнеров…");
-  try {
-    const res = await fetch("/overview/" + item.id, {
-      method: "POST",
-      headers: { "X-Forge": state.token, "X-Run": key },
-    });
-    const data = await res.json();
-    if (!res.ok) throw Error(data.error || "Стенд недоступен");
-    if (key !== run || !modal.open) return;
-    show(
-      "Стенд · " + item.title,
-      "Снимок Docker на " +
-        new Date().toLocaleTimeString("ru-RU") +
-        ". Статус процесса не гарантирует готовность сервиса. Команды для дополнительной проверки выполняй в терминале этой задачи.",
-    );
-    for (let c of data.containers) {
-      let card = element("div", "", "unit");
-      card.append(
-        element("strong", c.image || c.name),
-        element("span", c.status, c.status === "running" ? "ok" : "off"),
-        element(
-          "small",
-          c.name +
-            (c.started
-              ? " · " + new Date(c.started).toLocaleTimeString("ru-RU")
-              : ""),
-        ),
-      );
-      panel.append(card);
-    }
-    if (item.services?.includes("k6"))
-      panel.append(
-        element(
-          "p",
-          "Исполняемый файл k6 взят из образа grafana/k6 и работает внутри основного контейнера.",
-        ),
-      );
-    let cmds = moduleNow.capstone ? ["./inspect", "curl -s http://127.0.0.1:8088/metrics | grep ^checkout_",probes.signals,probes.alerts,probes.loki] :
-      (item.services || []).map((k) => probes[k]);
-    if (moduleNow.env === "pg" || moduleNow.env === "both")
-      cmds.push("pg_isready");
-    if (item.kind) cmds.push("kubectl get deploy,rs,pods,svc");
-    if (cmds.length)
-      panel.append(element("pre", cmds.join("\n\n"), "commands"));
-    panel.append(button("Обновить", inspectLab, "primary"));
-  } catch (e) {
-    if (key === run && modal.open) show("Стенд", e.message);
-  }
+modal.addEventListener("close",()=>{if(!modal.open)ForgeTask.clearOverview()});
+function inspectLab(){
+  if(!run||busy)return;
+  show("Стенд · "+item.title,"Статус running означает, что процесс запущен. Готовность сервиса проверь отдельно из терминала.");
+  ForgeTask.renderOverview(panel,{
+    load:lab.overview,services:item.services||[],kind:item.kind,
+    capstone:moduleNow.capstone,env:moduleNow.env
+  });
 }
-

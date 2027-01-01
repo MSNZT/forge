@@ -58,10 +58,8 @@ const routing = (() => {
     if(!parked)return true;
     const old=parked;
     if(!confirm("В другом задании работает лаборатория «"+(byID(old.id)?.title||old.id)+"». Остановить её и удалить временные файлы перед запуском новой?"))return false;
-    const res=await fetch("/stop/"+encodeURIComponent(old.id),{
-      method:"POST",headers:{"X-Forge":state.token,"X-Run":old.run}
-    });
-    await reply(res);
+    await ForgeTask.stopParked(old.id,old.run,state.token);
+    if(parked!==old)return false;
     parked=null;
     return true;
   }

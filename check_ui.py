@@ -52,6 +52,51 @@ window.addEventListener("load", async () => {
   const finish = msg => {document.body.replaceChildren(document.createTextNode(msg))};
   try {
     expect(item?.id==="01-pwd" && $("#read").dataset.mode==="notes" && career?.key==="backend","Вход по прямой ссылке");
+    // Exercise the session controller without changing a real container or user drafts.
+    {
+      const originalFetch=window.fetch, originalConfirm=window.confirm;
+      const noOp=()=>{}, requests=[], responses=[], messages=[];
+      let locked=false,instance=null,connected=0,activity=0,stale=false,hasDraft=true;
+      const target=()=>({id:"test",key:"test-draft",run:instance,token:"fixture"});
+      const controller=ForgeTask.laboratory({
+        target,busy:()=>locked,lock:v=>{locked=v},release:()=>true,flush:noOp,
+        file:()=>"solution.go",editing:()=>false,source:()=>"original",hasDraft:()=>hasDraft,
+        load:()=>{throw Error("Загрузка поверх черновика")},saved:noOp,
+        preparing:noOp,stage:noOp,message:text=>messages.push(text),
+        switched:data=>{instance=data.run},connect:()=>connected++,expired:()=>{instance=null},
+        restoreEditor:noOp,update:noOp,activity:()=>activity,
+        checked:(data,file,outdated)=>{stale=outdated}
+      },{getItem:()=>null,setItem:noOp});
+      try{
+        window.fetch=async (url,options)=>{
+          requests.push([url,options.headers]);
+          const [status,data]=responses.shift();
+          return new Response(JSON.stringify(data),{status});
+        };
+        window.confirm=()=>false;
+        responses.push([428,{message:"VM",approval:"first"}]);
+        expect(!await controller.action("start") && !locked && !connected,"Отмена запуска стенда");
+        window.confirm=()=>true;
+        responses.push([428,{message:"VM",approval:"second"}],[200,{run:"A",revision:"one"}]);
+        const start=controller.action("start");
+        expect(!await controller.action("start"),"Двойное нажатие запуска");
+        expect(await start && requests.length===3 && requests[2][1]["X-Approval"]==="second" &&
+          connected===1 && controller.revision==="one","Повтор запроса с подтверждением");
+        responses.push([200,{ok:true}]);
+        const check=controller.action("check");
+        activity++;
+        expect(await check && stale,"Ввод в терминале во время проверки");
+        responses.push([200,{run:"A"}]);
+        expect(await controller.action("start") && connected===2 && !responses.length,"Возврат с черновиком");
+        hasDraft=false;
+        responses.push([200,{run:"A"}],[409,{expired:true,error:"expired"}]);
+        expect(!await controller.action("start") && connected===2 && !instance && !locked &&
+          messages.at(-1)==="expired","Просроченная среда не открывает терминал");
+      }finally{
+        window.fetch=originalFetch;
+        window.confirm=originalConfirm;
+      }
+    }
     const outlineSearch=$("#outline #search");
     const outlineTitle=$("#outline .unitTitle.current");
     expect(outlineTitle?.getAttribute("aria-expanded")==="true","Открыт текущий урок");
@@ -727,27 +772,43 @@ window.addEventListener("load", async () => {
         document.body.classList.toggle("full",fullBefore);
         expect($("#start").closest("#draftDock"), "Запуск из черновика");
         const original=source.value, feedback=$("#result");
-        const oldRun=run, oldRevision=fileRevision, oldFetch=window.fetch;
+        const oldRun=run, oldRevision=lab.revision, oldFetch=window.fetch;
         const oldBase=roundStore.getItem("forge-file-base");
         try {
           run="test-lab";
-          rememberRevision("before");
-          fileRevision="";
-          expect(restoredRevision()==="before","Возврат к черновику после перезагрузки");
+          lab.rememberRevision("before");
+          lab.revision="";
+          expect(lab.restoredRevision()==="before","Возврат к черновику после перезагрузки");
           run="different-lab";
-          expect(restoredRevision()==="","После сброса версия старого файла не подходит");
+          expect(lab.restoredRevision()==="","После сброса версия старого файла не подходит");
           run="test-lab";
           window.fetch=async (url,options)=>{
             expect(url==="/submit/"+item.id && options.body===original,"Проверка из редактора");
             expect(options.headers["X-Revision"]==="before","Версия проверяемого файла");
             return new Response(JSON.stringify({ok:true,revision:"after",progress:[1,1]}));
           };
-          const checked=await fileRequest("submit",restoredRevision());
-          expect(checked.ok && restoredRevision()==="after","Обновление версии после проверки");
+          const checked=await lab.fileRequest("submit",lab.restoredRevision());
+          expect(checked.ok && lab.restoredRevision()==="after","Обновление версии после проверки");
+          window.fetch=async ()=>{
+            run="new-lab";
+            return new Response(JSON.stringify({text:"stale",revision:"wrong"}));
+          };
+          let ignored=false;
+          try{await lab.fileRequest("load")}catch{ignored=true}
+          expect(ignored && source.value===original && lab.revision==="after","Ответ старого контейнера не заменяет файл");
+          run="test-lab";
+          window.fetch=async ()=>{
+            source.value=original+" ";
+            return new Response(JSON.stringify({text:"remote",revision:"other"}));
+          };
+          ignored=false;
+          try{await lab.fileRequest("load")}catch{ignored=true}
+          expect(ignored && source.value===original+" " && lab.revision==="after","Правка во время загрузки сохранена");
+          source.value=original;
         } finally {
           window.fetch=oldFetch;
           run=oldRun;
-          fileRevision=oldRevision;
+          lab.revision=oldRevision;
           if(oldBase===null)roundStore.removeItem("forge-file-base");
           else roundStore.setItem("forge-file-base",oldBase);
           setFileStatus("Черновик");
