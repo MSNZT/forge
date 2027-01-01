@@ -158,6 +158,8 @@ requirements = [
     "21 22 39 94 134 135 136 137 138",
     "09 31 62 80 112 113 114 146",
     "59 72 15 18",
+    "42 47 51 133 88",
+    "121 122 123 124 127 128 129 88",
 ]
 routes = [(name, ids, goal) for _, name, _, goal, ids in tracks]
 
@@ -296,6 +298,16 @@ def apply(modules, tasks):
             "https://kubernetes.io/docs/concepts/services-networking/service/",
             "https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/",
             "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/",
+        ],
+        155: [
+            "https://pkg.go.dev/sort",
+            "https://pkg.go.dev/encoding/json",
+            "https://go.dev/doc/modules/layout",
+        ],
+        156: [
+            "https://pkg.go.dev/bytes",
+            "https://pkg.go.dev/encoding/binary",
+            "https://go.dev/blog/slices-intro",
         ],
     }
     for title, ids, goal in routes:

@@ -217,6 +217,47 @@ function KubeShift(){
   </Frame>
 }
 
+
+function AlgorithmProject(){
+  const id="figAlgoProj"
+  return <Frame id={id} label="Проект планировщика смен" title="Входные работы проходят объединение окон, взвешенное расписание и сводку, затем CLI печатает JSON.">
+    <Box x={20} y={42} w={150} h={72} title="jobs JSON" lines={["start · end · value","[0,3) · [3,5)"]} />
+    <Box x={202} y={42} w={148} h={72} title="windows.Merge" lines={["сортировка копии","[0,5)"]} tone="fAccent"/>
+    <Box x={382} y={42} w={160} h={72} title="schedule.Best" lines={["dp по End","p(i) двоичным поиском"]} tone="fGood"/>
+    <Box x={574} y={42} w={126} h={72} title="CLI JSON" lines={["best · by_start"]} tone="fWarm"/>
+    <Arrow id={id} x1={172} y1={78} x2={200} y2={78}/>
+    <Arrow id={id} x1={352} y1={78} x2={380} y2={78}/>
+    <Arrow id={id} x1={544} y1={78} x2={572} y2={78}/>
+    <text x="24" y="148" className="fSmall">dp[i] = max(dp[i-1], value[i] + dp[p(i)])</text>
+    <rect x="24" y="162" width="672" height="60" rx="10" className="fb"/>
+    <text x="38" y="184" className="fText">Границы, которые проверяет проект</text>
+    <text x="38" y="202" className="fSmall">start ≥ end отбрасывается · соприкасающиеся окна объединяются · пустой вход → [] и пустой объект</text>
+    <text x="24" y="246" className="fSmall">Пакеты не зависят от CLI: windows, schedule, summary проверяются отдельно, CLI связывает их через JSON.</text>
+  </Frame>
+}
+
+function SystemsProject(){
+  const id="figSysProj"
+  return <Frame id={id} label="Проект разборщика бинарного журнала" title="Кадр Kind + длина + payload разбирается с проверкой границ, затем сводка попадает в JSON.">
+    <rect x="24" y="42" width="222" height="76" rx="11" className="fAccent"/>
+    <text x="38" y="64" className="fText">Бинарный кадр</text>
+    <text x="38" y="84" className="fMono">Kind | Len (2 байта) | Payload</text>
+    <text x="38" y="103" className="fSmall">Kind=0 → ErrKind · Len&gt;1024 → ErrSize</text>
+    <Box x={286} y={42} w={162} h={76} title="frame.Decode" lines={["Packet{Kind,Payload}","остаток потока"]} tone="fGood"/>
+    <Box x={482} y={42} w={214} h={76} title="report.Summarize" lines={["map Kind → байты","пустой объект для пустого входа"]} tone="fWarm"/>
+    <Arrow id={id} x1={248} y1={80} x2={284} y2={80}/>
+    <Arrow id={id} x1={450} y1={80} x2={480} y2={80}/>
+    <text x="24" y="154" className="fSmall">Проверка границ до нарезки data[3:3+n]:</text>
+    <rect x="24" y="166" width="318" height="54" rx="10" className="fb"/>
+    <text x="38" y="188" className="fMono">len(data) &lt; 3+n → ErrShort</text>
+    <text x="38" y="206" className="fSmall">payload и rest копируются, не делят память с data</text>
+    <rect x="372" y="166" width="324" height="54" rx="10" className="fGood"/>
+    <text x="386" y="188" className="fText">CLI cmd/audit</text>
+    <text x="386" y="206" className="fSmall">packets · bytes · by_kind → JSON; ошибка → stderr + ненулевой код</text>
+    <text x="24" y="246" className="fSmall">pool.Collect заранее считает total и собирает части в один буфер; AppendInt не создаёт промежуточную строку.</text>
+  </Frame>
+}
+
 const figures:Record<string,()=>JSX.Element>={
   reliability:Reliability,
   analytics:Analytics,
@@ -226,6 +267,8 @@ const figures:Record<string,()=>JSX.Element>={
   pgShift:PgShift,
   gitShift:GitShift,
   kubeShift:KubeShift,
+  algorithmProject:AlgorithmProject,
+  systemsProject:SystemsProject,
 }
 
 export function LessonFigure({kind}:Props){

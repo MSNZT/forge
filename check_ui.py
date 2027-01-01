@@ -663,7 +663,7 @@ window.addEventListener("load", async () => {
             "Сравнения поиска "+power);
         }
       }
-      if (trackFor(m).key==="algo" || m.pgLab) {
+      if ((trackFor(m).key==="algo" && m.id!=="155") || m.pgLab) {
         const panel=$("#read "+(m.pgLab?".pgExperiment":".algoExperiment"));
         const select=panel.querySelector("select");
         expect(select.options.length===2,"Варианты "+m.id);

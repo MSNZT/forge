@@ -1469,3 +1469,814 @@ lesson147["figure"] = {"kind": "reliability", "after": 3}
 lesson148["figure"] = {"kind": "analytics", "after": 3}
 lesson149["figure"] = {"kind": "release", "after": 3}
 lesson150["figure"] = {"kind": "nginxProject", "after": 3}
+
+
+# ---------------------------------------------------------------------------
+# 155 · Проект по алгоритмам «Планировщик смен»
+# ---------------------------------------------------------------------------
+PLANNER_SETUP = """mkdir -p internal/windows internal/schedule internal/summary cmd/planner
+cat > go.mod <<'FORGE_EOF'
+module example.test/planner
+
+go 1.24
+FORGE_EOF"""
+
+lesson155 = add_lesson(
+    155,
+    "Алгоритмы · проект",
+    "Проект · планировщик смен",
+    "Собери многопакетный планировщик: объединение окон, взвешенное расписание, сводка и CLI.",
+    [
+        "Проект собирает знакомые алгоритмы в один инструмент планирования смен. На вход приходит список работ: начало, конец и ценность. Полуинтервал [start,end) включает начало и не включает конец. Работы с end <= start не имеют длительности и отбрасываются. Сначала нужно уметь объединять занятые окна, затем выбирать совместимые работы с максимальной суммой ценности, а в конце — показывать сводку по времени начала.",
+        "Объединение окон требует сортировки по началу. Если следующее окно начинается позже текущего конца, оно образует новую группу. Если начало совпадает с концом, окна соприкасаются и дают один непрерывный участок. При перекрытии правый конец расширяется до максимума. Исходный срез менять нельзя: сортируй копию. Пустой вход возвращает пустой срез, а не nil, чтобы вызывающий код мог единообразно сравнивать результат.",
+        "Взвешенное расписание решается динамикой после сортировки по окончанию. Для первых i работ dp[i] хранит лучшую сумму. Взять i-ю работу можно только после всех работ, закончившихся не позже её начала. Это число p(i) ищется бинарным поиском по массиву окончаний. Тогда dp[i] = max(dp[i-1], value[i] + dp[p(i)]). Отрицательная ценность не должна попадать в расписание, поэтому такие работы лучше отбросить до сортировки. При равных окончаниях порядок начала не меняет ответ, но делает результат воспроизводимым.",
+        "Сводка по началу — отдельный пакет, который зависит от schedule.Job, но не наоборот. Функция ByStart возвращает map[int]int, где ключ — Start, значение — сумма Value всех переданных работ с этим началом. Нулевые и отрицательные значения складываются по общему правилу. Map не упорядочена, поэтому CLI сериализует её через encoding/json: JSON превращает целочисленные ключи в строки. Это нормальный формат для отчёта, и тест должен разбирать JSON, а не сравнивать строку целиком.",
+        "CLI cmd/planner принимает путь к JSON-файлу первым аргументом. В документе поле jobs содержит массив объектов с полями start, end, value. Программа читает файл, разбирает его, считает лучшую ценность и сводку по началам и печатает один JSON-объект с полями best и by_start. При отсутствии аргумента, ошибке чтения или разбора верни ненулевой код и короткое сообщение в stderr. Успешный запуск не печатает ничего лишнего в stderr.",
+        "Проверь каждую границу отдельно: пустой список, пересекающиеся и соприкасающиеся окна, работу с отрицательной ценностью, одинаковые окончания и пустой JSON-массив. Затем собери проект целиком через go test ./... и запусти CLI на подготовленном файле. Команда go run ./cmd/planner input.json должна выдавать JSON с best и by_start.",
+    ],
+    [
+        "Границы и единицы времени",
+        "Объединение окон",
+        "Взвешенное расписание",
+        "Сводка и формат JSON",
+        "CLI и проверка проекта",
+        "Проверка проекта",
+    ],
+    [
+        opening_item(
+            "Расписание из разрозненных заявок",
+            "Координатор получает заявки на смены. Некоторые пересекаются, у каждой своя ценность. Нужно показать занятые периоды, выбрать совместимый набор с максимальной ценностью и отдать сводку в удобном для программы виде.",
+            "Одна и та же модель должна работать в пакетах и в командной строке. Поэтому алгоритмы разделены по пакетам, а CLI только связывает их и JSON.",
+        ),
+        opening_item(
+            "Подготовка",
+            "Понадобятся уроки 42–51 и 130–133: интервалы, сортировка, бинарный поиск и динамическое программирование. Go-модуль и работу с несколькими файлами напомнит урок 88.",
+        ),
+    ],
+    prediction(
+        "Соприкасающиеся окна",
+        "Работы [0,2) и [2,4) не пересекаются по времени.",
+        "Merge([][2]int{{1,3},{0,2},{3,5}})",
+        "Получается один непрерывный участок [0,5): [0,2) и [1,3) перекрываются, а [2,4) продолжает его без разрыва.",
+        "Что вернёт объединение [0,2) и [1,3)?",
+        "[0,3)",
+        "[0,2), [1,3)",
+        "Отрезки перекрываются на [1,2), поэтому объединение непрерывно.",
+        0,
+    ),
+    (
+        "sort.Slice(clean, func(i, j int) bool {\n    return clean[i][0] < clean[j][0]\n})\nfor _, s := range clean {\n    if len(out) == 0 || s[0] > out[len(out)-1][1] {\n        out = append(out, s)\n    }\n}",
+        "После сортировки достаточно хранить только последний интервал результата. Условие s[0] > последний.конец начинает новую группу; равенство означает соприкосновение.",
+        "Почему объединение должно сортировать копию, а не исходный срез?",
+        "Иначе функция изменит порядок входных данных, которым может пользоваться вызывающий код.",
+    ),
+    case_study(
+        "Две одинаковые ценности",
+        "Две работы не пересекаются и имеют одинаковую ценность. Как динамика выбирает набор?",
+        "Если ценность одинакова, dp[i] может сохранить пропуск i-й работы. Важен размер выгоды, а не число работ. Для проверки добавь третью работу, которая перекрывает обе.",
+    ),
+    env="linux",
+    setup=PLANNER_SETUP,
+)
+
+lesson155["guide"] = [[
+    "Почему нужен p(i)",
+    "Если работы отсортированы по окончанию, все совместимые с i-й работы находятся слева. Бинарный поиск по концам находит их количество за O(log n). Это превращает перебор подмножеств в динамику за O(n log n).",
+    "i := sort.Search(i-1, func(k int) bool {\n    return clean[k].End > clean[i-1].Start\n})",
+    "Индекс i здесь — число работ, которые успевают завершиться до начала текущей.",
+    2,
+], [
+    "Проверка границ проекта",
+    "Пустой срез должен возвращать пустой результат, а не nil: так вызывающий код сравнивает срезы и печатает JSON без null. Для работ с end <= start не создавай фиктивных интервалов.",
+    "got := Merge(nil)\nif got == nil { /* ошибка контракта */ }",
+    "Проверь CLI на файле с пустым массивом jobs: best=0, by_start={}.",
+    3,
+]]
+
+windows_answer = """package windows
+
+import "sort"
+
+func Merge(spans [][2]int) [][2]int {
+    if len(spans) == 0 { return [][2]int{} }
+    clean := make([][2]int, 0, len(spans))
+    for _, s := range spans {
+        if s[0] < s[1] { clean = append(clean, s) }
+    }
+    sort.Slice(clean, func(i, j int) bool {
+        if clean[i][0] != clean[j][0] { return clean[i][0] < clean[j][0] }
+        return clean[i][1] < clean[j][1]
+    })
+    out := [][2]int{}
+    for _, s := range clean {
+        if len(out) == 0 || s[0] > out[len(out)-1][1] {
+            out = append(out, s)
+        } else if s[1] > out[len(out)-1][1] {
+            out[len(out)-1][1] = s[1]
+        }
+    }
+    return out
+}"""
+
+go_task(
+    "windows",
+    "Объединение окон",
+    "Создай пакет internal/windows с функцией Merge(spans [][2]int) [][2]int. Верни объединение полуоткрытых интервалов [start,end) по возрастанию начала. Перекрывающиеся и соприкасающиеся интервалы объединяй. Пары с start >= end игнорируй. Пустой вход даёт пустой не-nil срез. Исходный срез не меняй. Используй сортировку копии.\nПример\n{{0,2},{2,5},{1,3}} → {{0,5}}\n{{3,5},{0,2}} → {{0,2},{3,5}}\nnil → []",
+    "Сортировка по началу и один проход по отсортированной копии.",
+    "Скопируй валидные интервалы, отсортируй и расширяй правый конец последнего.",
+    windows_answer,
+    "\n".join([
+        "set -e",
+        write("internal/windows/forge_test.go", '''package windows_test
+
+import (
+    "reflect"
+    "testing"
+    "example.test/planner/internal/windows"
+)
+
+func TestMerge(t *testing.T) {
+    eq := func(got, want [][2]int) {
+        t.Helper()
+        if !reflect.DeepEqual(got, want) { t.Fatalf("получено %v, нужно %v", got, want) }
+    }
+    eq(windows.Merge([][2]int{{0,2},{2,5},{1,3}}), [][2]int{{0,5}})
+    eq(windows.Merge([][2]int{{3,5},{0,2}}), [][2]int{{0,2},{3,5}})
+    eq(windows.Merge([][2]int{{2,2},{-1,-1}}), [][2]int{})
+    eq(windows.Merge(nil), [][2]int{})
+    src := [][2]int{{4,6},{0,1}}
+    got := windows.Merge(src)
+    eq(got, [][2]int{{0,1},{4,6}})
+    eq(src, [][2]int{{4,6},{0,1}})
+    if windows.Merge(nil) == nil { t.Fatal("nil вместо пустого среза") }
+}'''),
+        "go test -count=1 ./internal/windows",
+    ]),
+    PLANNER_SETUP,
+    path="internal/windows/windows.go",
+)
+
+schedule_answer = """package schedule
+
+import "sort"
+
+type Job struct {
+    Start int
+    End   int
+    Value int
+}
+
+func Best(jobs []Job) int {
+    clean := make([]Job, 0, len(jobs))
+    for _, j := range jobs {
+        if j.Start < j.End && j.Value > 0 { clean = append(clean, j) }
+    }
+    sort.Slice(clean, func(i, j int) bool {
+        if clean[i].End != clean[j].End { return clean[i].End < clean[j].End }
+        return clean[i].Start < clean[j].Start
+    })
+    n := len(clean)
+    dp := make([]int, n+1)
+    for i := 1; i <= n; i++ {
+        p := sort.Search(i-1, func(k int) bool {
+            return clean[k].End > clean[i-1].Start
+        })
+        take := clean[i-1].Value + dp[p]
+        if take > dp[i-1] { dp[i] = take } else { dp[i] = dp[i-1] }
+    }
+    return dp[n]
+}"""
+
+go_task(
+    "schedule",
+    "Взвешенное расписание",
+    "Создай пакет internal/schedule. Объяви структуру Job с полями Start int, End int, Value int. Функция Best(jobs []Job) int возвращает максимальную сумму Value среди непересекающихся работ. Работа занимает [Start,End); две работы совместимы, если End одной не больше Start другой. Работы с Start >= End или Value <= 0 игнорируй. Равные окончания допустимы. Вход не меняй.\nПример\n{0,3,5}, {3,5,7}, {2,4,20} → best=20: выбрать {2,4,20}",
+    "Динамика после сортировки по окончанию и бинарный поиск предыдущей совместимой работы.",
+    "Для i-й работы найди p = число работ с End <= Start. dp[i] = max(dp[i-1], Value + dp[p]).",
+    schedule_answer,
+    "\n".join([
+        "set -e",
+        write("internal/schedule/forge_test.go", '''package schedule_test
+
+import (
+    "testing"
+    "example.test/planner/internal/schedule"
+)
+
+func TestBest(t *testing.T) {
+    jobs := []schedule.Job{{0,3,5},{3,5,7},{2,4,20}}
+    if got := schedule.Best(jobs); got != 20 { t.Fatal("пример", got) }
+    if got := schedule.Best(nil); got != 0 { t.Fatal("nil", got) }
+    if got := schedule.Best([]schedule.Job{{0,0,9},{2,1,9},{-1,-2,4}}); got != 0 { t.Fatal("невалидные", got) }
+    if got := schedule.Best([]schedule.Job{{0,2,10},{0,2,10}}); got != 10 { t.Fatal("перекрытие", got) }
+    if got := schedule.Best([]schedule.Job{{0,2,-5},{0,1,3}}); got != 3 { t.Fatal("отрицательная", got) }
+    if got := schedule.Best([]schedule.Job{{0,5,4},{0,5,4},{0,5,4}}); got != 4 { t.Fatal("равные окончания", got) }
+}'''),
+        "go test -count=1 ./internal/schedule",
+    ]),
+    PLANNER_SETUP,
+    path="internal/schedule/schedule.go",
+)
+
+summary_answer = """package summary
+
+import "example.test/planner/internal/schedule"
+
+func ByStart(jobs []schedule.Job) map[int]int {
+    out := map[int]int{}
+    for _, j := range jobs {
+        out[j.Start] += j.Value
+    }
+    return out
+}"""
+
+go_task(
+    "summary",
+    "Сводка по началу",
+    "Создай пакет internal/summary. Функция ByStart(jobs []schedule.Job) map[int]int возвращает сумму Value всех работ по каждому значению Start. Работы с одинаковым Start складываются, включая отрицательные и нулевые значения. Для пустого входа верни пустую не-nil map. Вход не меняй.\nПример\nStart=0: 5 и 7, Start=2: 4 → {0:12, 2:4}",
+    "Сводка не зависит от выбора лучшего расписания: складывай все переданные работы.",
+    "Импортируй internal/schedule и обновляй map по полю Start.",
+    summary_answer,
+    "\n".join([
+        "set -e",
+        write("internal/windows/windows.go", windows_answer.replace("package windows", "package windows")),
+        write("internal/schedule/schedule.go", schedule_answer),
+        write("internal/summary/forge_test.go", '''package summary_test
+
+import (
+    "reflect"
+    "testing"
+    "example.test/planner/internal/schedule"
+    "example.test/planner/internal/summary"
+)
+
+func TestByStart(t *testing.T) {
+    got := summary.ByStart([]schedule.Job{{Start:0,End:1,Value:5},{Start:0,End:2,Value:7},{Start:2,End:3,Value:4}})
+    if !reflect.DeepEqual(got, map[int]int{0:12,2:4}) { t.Fatal(got) }
+    empty := summary.ByStart(nil)
+    if empty == nil || len(empty) != 0 { t.Fatal("nil map") }
+    if got := summary.ByStart([]schedule.Job{{Start:-1,Value:-2}}); !reflect.DeepEqual(got,map[int]int{-1:-2}) { t.Fatal(got) }
+}'''),
+        "go test -count=1 ./internal/summary",
+    ]),
+    PLANNER_SETUP + "\n" + "mkdir -p internal/summary\n" + write("internal/schedule/schedule.go", schedule_answer),
+    path="internal/summary/summary.go",
+)
+
+planner_main = """package main
+
+import (
+    "encoding/json"
+    "fmt"
+    "os"
+
+    "example.test/planner/internal/schedule"
+    "example.test/planner/internal/summary"
+)
+
+type input struct {
+    Jobs []schedule.Job `json:"jobs"`
+}
+
+type output struct {
+    Best    int         `json:"best"`
+    ByStart map[int]int `json:"by_start"`
+}
+
+func main() {
+    if len(os.Args) != 2 {
+        fmt.Fprintln(os.Stderr, "usage: planner <input.json>")
+        os.Exit(2)
+    }
+    raw, err := os.ReadFile(os.Args[1])
+    if err != nil {
+        fmt.Fprintln(os.Stderr, err)
+        os.Exit(1)
+    }
+    var in input
+    if err := json.Unmarshal(raw, &in); err != nil {
+        fmt.Fprintln(os.Stderr, err)
+        os.Exit(1)
+    }
+    enc := json.NewEncoder(os.Stdout)
+    if err := enc.Encode(output{Best: schedule.Best(in.Jobs), ByStart: summary.ByStart(in.Jobs)}); err != nil {
+        fmt.Fprintln(os.Stderr, err)
+        os.Exit(1)
+    }
+}"""
+
+go_task(
+    "cli",
+    "Командная строка",
+    "Создай исполняемую программу cmd/planner/main.go. Она принимает первым аргументом путь к JSON-файлу вида {\"jobs\":[{\"start\":0,\"end\":3,\"value\":5},...]}. Выведи один JSON-объект с полями best и by_start. best — результат schedule.Best, by_start — summary.ByStart по всем работам. При отсутствии аргумента, ошибке чтения или JSON верни ненулевой код и сообщение в stderr. Ничего кроме JSON в stdout не печатай.\nПример\nФайл с работами {0,3,5}, {3,5,7}, {2,4,20} → {\"best\":20,\"by_start\":{\"0\":5,\"2\":20,\"3\":7}}",
+    "Проверка запускает go run ./cmd/planner на подготовленном файле и разбирает JSON.",
+    "Используй encoding/json и os.Args[1]; ошибку выводи в os.Stderr и вызывай os.Exit(1).",
+    planner_main,
+    "\n".join([
+        "set -e",
+        write("internal/windows/windows.go", windows_answer),
+        write("internal/schedule/schedule.go", schedule_answer),
+        write("internal/summary/summary.go", summary_answer),
+        "printf '%s' '{\"jobs\":[{\"start\":0,\"end\":3,\"value\":5},{\"start\":3,\"end\":5,\"value\":7},{\"start\":2,\"end\":4,\"value\":20}]}' > /tmp/planner-input.json",
+        """out=$(go run ./cmd/planner /tmp/planner-input.json)
+python3 - "$out" <<'CHECK'
+import json,sys
+data=json.loads(sys.argv[1])
+assert data["best"]==20, data
+assert data["by_start"]=={"0":5,"2":20,"3":7}, data
+CHECK""",
+        "printf '%s' '{\"jobs\":[]}' > /tmp/planner-empty.json",
+        """out=$(go run ./cmd/planner /tmp/planner-empty.json)
+python3 - "$out" <<'CHECK'
+import json,sys
+data=json.loads(sys.argv[1])
+assert data["best"]==0 and data["by_start"]=={}, data
+CHECK""",
+    ]),
+    PLANNER_SETUP + "\n" + "mkdir -p internal/summary cmd/planner\n" + write("internal/windows/windows.go", windows_answer) + "\n" + write("internal/schedule/schedule.go", schedule_answer) + "\n" + write("internal/summary/summary.go", summary_answer),
+    path="cmd/planner/main.go",
+)
+
+go_task(
+    "entry",
+    "Длина объединённых окон",
+    "Создай пакет internal/windows с функцией TotalCovered(spans [][2]int) int. Верни суммарную длину объединения полуоткрытых интервалов [start,end). Перекрывающиеся и соприкасающиеся интервалы считаются одним покрытием. Пустые интервалы start >= end игнорируй. Вход не меняй.\nПример\n{{0,3},{2,5}} → 5\n{{0,2},{2,4}} → 4",
+    "Сначала объедини интервалы, затем сложи длины.",
+    "Можно переиспользовать логику сортировки и слияния; суммируй правый минус левый.",
+    """package windows
+
+import "sort"
+
+func TotalCovered(spans [][2]int) int {
+    if len(spans) == 0 { return 0 }
+    clean := make([][2]int, 0, len(spans))
+    for _, s := range spans { if s[0] < s[1] { clean = append(clean, s) } }
+    sort.Slice(clean, func(i, j int) bool {
+        if clean[i][0] != clean[j][0] { return clean[i][0] < clean[j][0] }
+        return clean[i][1] < clean[j][1]
+    })
+    total := 0
+    curL, curR := 0, 0
+    for i, s := range clean {
+        if i == 0 || s[0] > curR {
+            if i > 0 { total += curR - curL }
+            curL, curR = s[0], s[1]
+        } else if s[1] > curR { curR = s[1] }
+    }
+    return total + curR - curL
+}""",
+    "\n".join([
+        "set -e",
+        write("internal/windows/forge_test.go", '''package windows_test
+
+import (
+    "testing"
+    "example.test/planner/internal/windows"
+)
+
+func TestTotalCovered(t *testing.T) {
+    if got := windows.TotalCovered([][2]int{{0,3},{2,5}}); got != 5 { t.Fatal(got) }
+    if got := windows.TotalCovered([][2]int{{0,2},{2,4}}); got != 4 { t.Fatal(got) }
+    if got := windows.TotalCovered([][2]int{{2,2},{5,1}}); got != 0 { t.Fatal(got) }
+    if got := windows.TotalCovered(nil); got != 0 { t.Fatal(got) }
+    src := [][2]int{{3,5},{0,1}}
+    if got := windows.TotalCovered(src); got != 3 { t.Fatal(got) }
+    if src[0] != [2]int{3,5} { t.Fatal("вход изменён") }
+}'''),
+        "go test -count=1 ./internal/windows",
+    ]),
+    PLANNER_SETUP,
+    path="internal/windows/total.go",
+)
+
+go_task(
+    "exam",
+    "Максимум непересекающихся работ",
+    "Создай пакет internal/schedule с функцией MaxCount(slots [][2]int) int. Работа занимает [start,end). Выбери максимальное число попарно непересекающихся работ. Соприкасающиеся работы совместимы. Пустые и перевёрнутые интервалы start >= end игнорируй. Вход не меняй.\nПример\n{{0,2},{2,4},{1,3}} → 2\n{{0,5},{0,1},{2,3}} → 2",
+    "Жадный выбор по самому раннему окончанию даёт максимальное число работ.",
+    "Отсортируй по окончанию и бери работу, если её начало не меньше конца последней выбранной.",
+    """package schedule
+
+import "sort"
+
+func MaxCount(slots [][2]int) int {
+    clean := make([][2]int, 0, len(slots))
+    for _, s := range slots { if s[0] < s[1] { clean = append(clean, s) } }
+    sort.Slice(clean, func(i, j int) bool {
+        if clean[i][1] != clean[j][1] { return clean[i][1] < clean[j][1] }
+        return clean[i][0] < clean[j][0]
+    })
+    count, last := 0, 0
+    for i, s := range clean {
+        if i == 0 || s[0] >= last { count++; last = s[1] }
+    }
+    return count
+}""",
+    "\n".join([
+        "set -e",
+        write("internal/schedule/forge_test.go", '''package schedule_test
+
+import (
+    "testing"
+    "example.test/planner/internal/schedule"
+)
+
+func TestMaxCount(t *testing.T) {
+    if got := schedule.MaxCount([][2]int{{0,2},{2,4},{1,3}}); got != 2 { t.Fatal(got) }
+    if got := schedule.MaxCount([][2]int{{0,5},{0,1},{2,3}}); got != 2 { t.Fatal(got) }
+    if got := schedule.MaxCount([][2]int{{0,0},{3,2}}); got != 0 { t.Fatal(got) }
+    if got := schedule.MaxCount(nil); got != 0 { t.Fatal(got) }
+}'''),
+        "go test -count=1 ./internal/schedule",
+    ]),
+    PLANNER_SETUP,
+    path="internal/schedule/count.go",
+)
+
+lesson155["figure"] = {"kind": "algorithmProject", "after": 2}
+lesson155["go"] = True
+
+
+# ---------------------------------------------------------------------------
+# 156 · Проект по системным урокам «Разбор бинарного журнала»
+# ---------------------------------------------------------------------------
+AUDIT_SETUP = """mkdir -p internal/frame internal/pool internal/report cmd/audit
+cat > go.mod <<'FORGE_EOF'
+module example.test/audit
+
+go 1.24
+FORGE_EOF"""
+
+lesson156 = add_lesson(
+    156,
+    "Системы · проект",
+    "Проект · разбор бинарного журнала",
+    "Собери многопакетный разборщик бинарных кадров: декодирование, копии буферов, сводка и CLI.",
+    [
+        "Проект читает поток бинарных кадров из файла. Кадр начинается с одного байта вида Kind, затем идут два байта длины от старшего к младшему, затем сама полезная нагрузка. Длина может быть от 0 до 1024 байтов включительно. Вид 0 зарезервирован и считается ошибкой. Такой формат требует явно проверять границы до чтения тела и не доверять длине из входных данных.",
+        "Декодер получает срез data и возвращает первый кадр, остаток после него и ошибку. Если заголовка меньше трёх байтов или тело не помещается целиком, верни ошибку короткого кадра. Если Kind равен нулю — ошибку вида, если длина больше 1024 — ошибку размера. Полезная нагрузка и остаток должны быть независимы от исходного среза: изменив результат, нельзя менять data. Это та же граница владения памятью, что и в уроках о срезах.",
+        "Сборка буфера Collect получает несколько частей и возвращает один новый срез со всеми байтами по порядку. Длину будущего результата можно посчитать заранее и выделить один буфер нужной ёмкости: так меньше лишних копирований и перераспределений. Пустой набор частей даёт пустой не-nil срез. Исходные части не должны разделять память с результатом: иначе последующее изменение одной части неожиданно испортит собранный кадр.",
+        "Пакет report не знает о файлах и потоках. Он получает уже разобранные Packet и возвращает map[uint8]int, где ключ — Kind, а значение — суммарное число байтов полезной нагрузки этого вида. Для пустого потока возвращается пустая не-nil map. Сводка нужна для журнала: количество кадров и общий объём байтов помогут заметить резкий рост трафика или появление неизвестного вида.",
+        "CLI cmd/audit принимает путь к бинарному файлу. Он читает файл целиком, в цикле вызывает frame.Decode до исчерпания данных и печатает JSON с полями packets, bytes и by_kind. При ошибке декодирования или аргументах программа завершается с ненулевым кодом и сообщением в stderr, не печатая частичный JSON в stdout. Для пустого файла результат содержит нули и пустой объект by_kind.",
+        "Проверь отдельно короткий заголовок, нулевой Kind, длину больше 1024, точное попадание тела в границу, несколько кадров подряд и пустой файл. Команда go test ./... проверяет пакеты, а go run ./cmd/audit /tmp/log.bin — сквозной сценарий. В решении не используй unsafe: все границы должны быть видны в обычном коде.",
+    ],
+    [
+        "Формат кадра и границы",
+        "Декодер и владение памятью",
+        "Сборка одного буфера",
+        "Сводка по видам",
+        "CLI и сквозная проверка",
+        "Проверка проекта",
+    ],
+    [
+        opening_item(
+            "Журнал состоит из кадров",
+            "Сервис пишет поток бинарных записей. Один сбой в длине может сдвинуть весь остаток файла. Разборщик должен остановиться на первой ошибке и не отдавать частично испорченный кадр.",
+            "Формат фиксирован: Kind, длина в двух байтах, тело. Проект разделяет разбор, сборку буфера, сводку и CLI, поэтому каждую границу можно проверить отдельно.",
+        ),
+        opening_item(
+            "Подготовка",
+            "Нужны уроки 121–124 и 127–129: байты, чтение потока, срезы, владение памятью и интерфейсы ошибок. Модуль из нескольких пакетов напомнит урок 88.",
+        ),
+    ],
+    prediction(
+        "Длина из двух байтов",
+        "В заголовке идут байты 0x04 и 0x00 после вида.",
+        "n := int(data[1])*256 + int(data[2])",
+        "Старший байт умножается на 256. Значение 0x04*256 = 1024, а не 4. Для байтов 0x00, 0x04 получится 4.",
+        "Какой длины будет кадр с заголовком Kind=1, length=[0x00,0x04]?",
+        "Полезная нагрузка 4 байта",
+        "Полезная нагрузка 1024 байта",
+        "Первый байт длины старший. 0x00*256 + 0x04 = 4.",
+        0,
+    ),
+    (
+        "kind := data[0]\nn := int(data[1])*256 + int(data[2])\nif n > 1024 { return Packet{}, nil, ErrSize }\nif len(data) < 3+n { return Packet{}, nil, ErrShort }",
+        "Проверяй длину до нарезки тела. Иначе короткий вход вызовет панику среза. После проверки можно безопасно взять data[3:3+n].",
+        "Почему payload копируется, а не возвращается куском data?",
+        "Иначе изменение исходного буфера чтения изменит уже разобранный пакет, который хранится в сводке.",
+    ),
+    case_study(
+        "Один лишний байт",
+        "В файле осталось два байта заголовка и один байт тела, а длина равна двум.",
+        "Декодер должен вернуть ошибку короткого кадра и не возвращать частичный Packet. Следующий вызов не должен начинаться с середины повреждённого кадра.",
+    ),
+    env="linux",
+    setup=AUDIT_SETUP,
+)
+
+lesson156["guide"] = [[
+    "Один буфер вместо append",
+    "Если заранее известна суммарная длина частей, выдели make([]byte, 0, total) и добавляй части через append. Это уменьшает число перераспределений и копирований на больших журналах. Ёмкость результата может быть больше длины — это нормально.",
+    "total := 0\nfor _, p := range parts { total += len(p) }\nout := make([]byte, 0, total)\nfor _, p := range parts { out = append(out, p...) }",
+    "Проверь, что изменение out[0] не меняет первый байт parts[0].",
+    2,
+]]
+
+frame_answer = """package frame
+
+import "errors"
+
+var (
+    ErrShort = errors.New("short frame")
+    ErrSize  = errors.New("bad length")
+    ErrKind  = errors.New("bad kind")
+)
+
+type Packet struct {
+    Kind    uint8
+    Payload []byte
+}
+
+func Decode(data []byte) (Packet, []byte, error) {
+    if len(data) < 3 { return Packet{}, nil, ErrShort }
+    kind := data[0]
+    n := int(data[1])*256 + int(data[2])
+    if kind == 0 { return Packet{}, nil, ErrKind }
+    if n > 1024 { return Packet{}, nil, ErrSize }
+    if len(data) < 3+n { return Packet{}, nil, ErrShort }
+    payload := append([]byte(nil), data[3:3+n]...)
+    rest := append([]byte(nil), data[3+n:]...)
+    return Packet{Kind: kind, Payload: payload}, rest, nil
+}"""
+
+go_task(
+    "frame",
+    "Декодер кадра",
+    "Создай пакет internal/frame. Объяви тип Packet с полями Kind uint8 и Payload []byte, а также ошибки ErrShort, ErrSize, ErrKind. Функция Decode(data []byte) (Packet, []byte, error) читает первый кадр: Kind — data[0], длина — два байта от старшего к младшему, тело — следующие n байтов. Проверь: len(data) < 3 → ErrShort; Kind == 0 → ErrKind; n > 1024 → ErrSize; не хватает тела → ErrShort. При успехе верни Packet, остаток после кадра и nil. Тело и остаток не должны разделять память с data.\nПример\n[1,0,2,65,66,9] → Packet{1,\"AB\"}, остаток [9], nil\n[0,0,0] → ErrKind",
+    "Проверяй границы до нарезки среза и копируй результат.",
+    "Сначала разбери заголовок, проверь Kind и длину, только потом проверь len(data) >= 3+n.",
+    frame_answer,
+    "\n".join([
+        "set -e",
+        write("internal/frame/forge_test.go", '''package frame_test
+
+import (
+    "bytes"
+    "reflect"
+    "testing"
+    "example.test/audit/internal/frame"
+)
+
+func TestDecode(t *testing.T) {
+    src := []byte{1,0,2,'A','B',9}
+    p, rest, err := frame.Decode(src)
+    if err != nil || p.Kind != 1 || string(p.Payload) != "AB" || !bytes.Equal(rest, []byte{9}) {
+        t.Fatalf("получено %+v %v %v", p, rest, err)
+    }
+    p.Payload[0] = 'X'
+    src[3] = 'A'
+    if string(src[3:5]) != "AB" { t.Fatal("payload разделяет память с data") }
+    if _, _, err := frame.Decode([]byte{1,0}); err != frame.ErrShort { t.Fatal("короткий заголовок", err) }
+    if _, _, err := frame.Decode([]byte{0,0,0}); err != frame.ErrKind { t.Fatal("нулевой Kind", err) }
+    if _, _, err := frame.Decode([]byte{1,4,1}); err != frame.ErrSize { t.Fatal("длина > 1024", err) }
+    if _, _, err := frame.Decode([]byte{1,0,3,65}); err != frame.ErrShort { t.Fatal("короткое тело", err) }
+    p, rest, err = frame.Decode([]byte{2,0,0})
+    if err != nil || p.Kind != 2 || len(p.Payload) != 0 || len(rest) != 0 { t.Fatal("пустое тело", p, rest, err) }
+    _ = reflect.DeepEqual
+}'''),
+        "go test -count=1 ./internal/frame",
+    ]),
+    AUDIT_SETUP,
+    path="internal/frame/frame.go",
+)
+
+pool_answer = """package pool
+
+func Collect(parts [][]byte) []byte {
+    total := 0
+    for _, p := range parts { total += len(p) }
+    out := make([]byte, 0, total)
+    for _, p := range parts { out = append(out, p...) }
+    return out
+}"""
+
+go_task(
+    "pool",
+    "Сборка одного буфера",
+    "Создай пакет internal/pool с функцией Collect(parts [][]byte) []byte. Верни один новый срез со всеми байтами parts по порядку. Для пустого набора верни пустой не-nil срез. Результат не должен разделять память с исходными частями. Заранее выдели буфер суммарной длины.\nПример\n[[\"ab\"],[\"c\"],[]] → \"abc\"\n[] → []",
+    "Посчитай total, выдели make([]byte,0,total) и дописывай части.",
+    "Функция append(out, p...) копирует байты в буфер out.",
+    pool_answer,
+    "\n".join([
+        "set -e",
+        write("internal/pool/forge_test.go", '''package pool_test
+
+import (
+    "bytes"
+    "testing"
+    "example.test/audit/internal/pool"
+)
+
+func TestCollect(t *testing.T) {
+    a, b := []byte("ab"), []byte("c")
+    got := pool.Collect([][]byte{a, b, nil})
+    if string(got) != "abc" { t.Fatalf("%q", got) }
+    got[0] = 'X'
+    if a[0] != 'a' { t.Fatal("результат разделяет память с частью") }
+    empty := pool.Collect(nil)
+    if empty == nil || len(empty) != 0 { t.Fatal("пустой результат") }
+    if !bytes.Equal(pool.Collect([][]byte{}), []byte{}) { t.Fatal("пустой набор") }
+}'''),
+        "go test -count=1 ./internal/pool",
+    ]),
+    AUDIT_SETUP,
+    path="internal/pool/pool.go",
+)
+
+report_answer = """package report
+
+import "example.test/audit/internal/frame"
+
+func Summarize(packets []frame.Packet) map[uint8]int {
+    out := map[uint8]int{}
+    for _, p := range packets {
+        out[p.Kind] += len(p.Payload)
+    }
+    return out
+}"""
+
+go_task(
+    "report",
+    "Сводка по видам",
+    "Создай пакет internal/report с функцией Summarize(packets []frame.Packet) map[uint8]int. Для каждого вида Kind просуммируй длину Payload всех пакетов этого вида. Пустой вход даёт пустую не-nil map. Вход не меняй.\nПример\nPacket{Kind:1,Payload:[]byte(\"AB\")} и Packet{Kind:1,Payload:[]byte(\"C\")} → {1:3}",
+    "Импортируй internal/frame и складывай длины в map по Kind.",
+    "out[p.Kind] += len(p.Payload)",
+    report_answer,
+    "\n".join([
+        "set -e",
+        write("internal/frame/frame.go", frame_answer),
+        write("internal/report/forge_test.go", '''package report_test
+
+import (
+    "reflect"
+    "testing"
+    "example.test/audit/internal/frame"
+    "example.test/audit/internal/report"
+)
+
+func TestSummarize(t *testing.T) {
+    packets := []frame.Packet{{Kind:1,Payload:[]byte("AB")},{Kind:1,Payload:[]byte("C")},{Kind:2,Payload:nil}}
+    got := report.Summarize(packets)
+    if !reflect.DeepEqual(got, map[uint8]int{1:3,2:0}) { t.Fatal(got) }
+    empty := report.Summarize(nil)
+    if empty == nil || len(empty) != 0 { t.Fatal("nil map") }
+}'''),
+        "go test -count=1 ./internal/report",
+    ]),
+    AUDIT_SETUP + "\n" + "mkdir -p internal/report\n" + write("internal/frame/frame.go", frame_answer),
+    path="internal/report/report.go",
+)
+
+audit_main = """package main
+
+import (
+    "encoding/json"
+    "fmt"
+    "os"
+
+    "example.test/audit/internal/frame"
+    "example.test/audit/internal/report"
+)
+
+type output struct {
+    Packets int            `json:"packets"`
+    Bytes   int            `json:"bytes"`
+    ByKind  map[uint8]int  `json:"by_kind"`
+}
+
+func main() {
+    if len(os.Args) != 2 {
+        fmt.Fprintln(os.Stderr, "usage: audit <file>")
+        os.Exit(2)
+    }
+    data, err := os.ReadFile(os.Args[1])
+    if err != nil {
+        fmt.Fprintln(os.Stderr, err)
+        os.Exit(1)
+    }
+    rest := data
+    var packets []frame.Packet
+    for len(rest) > 0 {
+        var p frame.Packet
+        p, rest, err = frame.Decode(rest)
+        if err != nil {
+            fmt.Fprintln(os.Stderr, err)
+            os.Exit(1)
+        }
+        packets = append(packets, p)
+    }
+    total := 0
+    for _, p := range packets { total += len(p.Payload) }
+    enc := json.NewEncoder(os.Stdout)
+    if err := enc.Encode(output{Packets: len(packets), Bytes: total, ByKind: report.Summarize(packets)}); err != nil {
+        fmt.Fprintln(os.Stderr, err)
+        os.Exit(1)
+    }
+}"""
+
+go_task(
+    "cli",
+    "Командная строка разборщика",
+    "Создай исполняемую программу cmd/audit/main.go. Она принимает путь к бинарному файлу первым аргументом, разбирает все кадры через frame.Decode и печатает JSON с полями packets (число кадров), bytes (сумма длин Payload) и by_kind (результат report.Summarize). При ошибке чтения или декодирования верни ненулевой код и сообщение в stderr без частичного JSON. Для пустого файла выведи packets=0, bytes=0 и by_kind={}.\nПример\nФайл из кадров [1,0,2,'A','B'] и [2,0,1,'C'] → {\"packets\":2,\"bytes\":3,\"by_kind\":{\"1\":2,\"2\":1}}",
+    "Разбирай в цикле, пока остаток не пуст; итог собери в структуру и закодируй encoding/json.",
+    "Не теряй ошибку Decode: выведи её в os.Stderr и заверши программу.",
+    audit_main,
+    "\n".join([
+        "set -e",
+        write("internal/frame/frame.go", frame_answer),
+        write("internal/pool/pool.go", pool_answer),
+        write("internal/report/report.go", report_answer),
+        "printf '\\001\\000\\002AB\\002\\000\\001C' > /tmp/audit.bin",
+        """out=$(go run ./cmd/audit /tmp/audit.bin)
+python3 - "$out" <<'CHECK'
+import json,sys
+data=json.loads(sys.argv[1])
+assert data=={"packets":2,"bytes":3,"by_kind":{"1":2,"2":1}}, data
+CHECK""",
+        "printf '' > /tmp/audit-empty.bin",
+        """out=$(go run ./cmd/audit /tmp/audit-empty.bin)
+python3 - "$out" <<'CHECK'
+import json,sys
+data=json.loads(sys.argv[1])
+assert data=={"packets":0,"bytes":0,"by_kind":{}}, data
+CHECK""",
+        "printf '\\001\\000\\005A' > /tmp/audit-bad.bin",
+        "if go run ./cmd/audit /tmp/audit-bad.bin >/tmp/audit-bad.out 2>/dev/null; then echo 'Ожидалась ошибка'; exit 1; fi",
+    ]),
+    AUDIT_SETUP + "\n" + "mkdir -p internal/report cmd/audit\n" + write("internal/frame/frame.go", frame_answer) + "\n" + write("internal/pool/pool.go", pool_answer) + "\n" + write("internal/report/report.go", report_answer),
+    path="cmd/audit/main.go",
+)
+
+go_task(
+    "entry",
+    "Разбор заголовка без тела",
+    "Создай пакет internal/frame с функцией Header(data []byte) (uint8, int, bool). Разбери первые три байта: верни Kind, длину из двух байтов от старшего к младшему и true. Если байтов меньше трёх, Kind равен 0 или длина больше 1024, верни 0, 0, false. Тело не читай и вход не меняй.\nПример\n[1,0,4,99] → 1, 4, true\n[0,0,1] → 0, 0, false",
+    "Проверь количество байтов до чтения.",
+    "Собери длину как int(data[1])*256+int(data[2]) и проверь границы.",
+    """package frame
+
+func Header(data []byte) (uint8, int, bool) {
+    if len(data) < 3 { return 0, 0, false }
+    kind := data[0]
+    n := int(data[1])*256 + int(data[2])
+    if kind == 0 || n > 1024 { return 0, 0, false }
+    return kind, n, true
+}""",
+    "\n".join([
+        "set -e",
+        write("internal/frame/forge_test.go", '''package frame_test
+
+import (
+    "testing"
+    "example.test/audit/internal/frame"
+)
+
+func TestHeader(t *testing.T) {
+    if k,n,ok:=frame.Header([]byte{1,0,4,99}); !ok || k!=1 || n!=4 { t.Fatal(k,n,ok) }
+    if _,_,ok:=frame.Header([]byte{0,0,1}); ok { t.Fatal("Kind 0") }
+    if _,_,ok:=frame.Header([]byte{1,4,1}); ok { t.Fatal("Длина > 1024") }
+    if _,_,ok:=frame.Header([]byte{1,0}); ok { t.Fatal("Короткий заголовок") }
+    if k,n,ok:=frame.Header([]byte{2,0,0}); !ok || k!=2 || n!=0 { t.Fatal(k,n,ok) }
+}'''),
+        "go test -count=1 ./internal/frame",
+    ]),
+    AUDIT_SETUP,
+    path="internal/frame/header.go",
+)
+
+go_task(
+    "exam",
+    "Дописать целое в буфер",
+    "Создай пакет internal/pool с функцией AppendInt(dst []byte, v int) []byte. Допиши десятичную запись v в конец dst без пробелов и перевода строки. Префикс dst сохрани. Отрицательные значения начинаются со знака минус. Используй strconv.AppendInt.\nПример\ndst=[]byte(\"n=\"), v=42 → \"n=42\"\ndst=nil, v=-7 → \"-7\"",
+    "Не выделяй промежуточную строку: append к dst.",
+    "return strconv.AppendInt(dst, int64(v), 10)",
+    """package pool
+
+import "strconv"
+
+func AppendInt(dst []byte, v int) []byte {
+    return strconv.AppendInt(dst, int64(v), 10)
+}""",
+    "\n".join([
+        "set -e",
+        write("internal/pool/forge_test.go", '''package pool_test
+
+import (
+    "testing"
+    "example.test/audit/internal/pool"
+)
+
+func TestAppendInt(t *testing.T) {
+    if got:=pool.AppendInt([]byte("n="),42); string(got)!="n=42" { t.Fatal(string(got)) }
+    if got:=pool.AppendInt(nil,-7); string(got)!="-7" { t.Fatal(string(got)) }
+    if got:=pool.AppendInt([]byte("x"),0); string(got)!="x0" { t.Fatal(string(got)) }
+}'''),
+        "go test -count=1 ./internal/pool",
+    ]),
+    AUDIT_SETUP,
+    path="internal/pool/append.go",
+)
+
+lesson156["figure"] = {"kind": "systemsProject", "after": 2}
+lesson156["go"] = True
