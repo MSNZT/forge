@@ -55,12 +55,12 @@ function Guidance({task,solved,decorate}:Props) {
     <div aria-live="polite">
       {hints.slice(0,count).map((text,i)=><p key={i} className={i?"taskHint":"taskReason"}>{text}</p>)}
     </div>
-    {!solved && count<hints.length && <button className="thinkAction" onClick={()=>setCount(n=>n+1)}>
+    {!solved && count<hints.length && <button data-help="hint" className="thinkAction" onClick={()=>setCount(n=>n+1)}>
       {["Подсказка","Показать подход","Разобрать пример"][count]}
     </button>}
     {visible ? <section className="workedAnswer">
       <h3>Эталонное решение</h3><Snippet data-solution={task.file||""}>{task.answer}</Snippet>
-    </section> : <button className="thinkAction" onClick={()=>setVisible(true)}>Показать эталон</button>}
+    </section> : <button data-help="solution" className="thinkAction" onClick={()=>setVisible(true)}>Показать эталон</button>}
   </div>
 }
 

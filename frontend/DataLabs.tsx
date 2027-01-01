@@ -39,10 +39,10 @@ function Access(){
   })
   return <section className="hostDemo accessDemo">
     <b>Доступ к /orders</b>
-    <label>Клиент <select value={id} onChange={e=>select(e.target.value)}>
+    <label>Клиент <select name="apiClient" value={id} onChange={e=>select(e.target.value)}>
       <option>reports</option><option>billing</option><option>audit</option><option value="none">Без токена</option>
     </select></label>
-    <label>Токен <select disabled={id==="none"} value={active} onChange={e=>set(e.target.value)}>
+    <label>Токен <select name="tokenState" disabled={id==="none"} value={active} onChange={e=>set(e.target.value)}>
       <option value="yes">Активен</option><option value="no">Неактивен</option>
     </select></label>
     <Table caption="Запросы к /orders" columns={["Метод","HTTP","Причина"]} rows={rows}/>
@@ -124,8 +124,8 @@ function Isolation(){
   return <section className="hostDemo metricDemo snapshotDemo">
     <b>Два снимка одной продажи</b>
     <div aria-live="polite">
-      <output>Read Committed · {["5","5 → ?","5 → 4","5 → 4 → 4"][step]}</output>
-      <output>Repeatable Read · {["5","5 → ?","5 → 5","5 → 5 → 4"][step]}</output>
+      <output data-isolation="rc">Read Committed · {["5","5 → ?","5 → 4","5 → 4 → 4"][step]}</output>
+      <output data-isolation="rr">Repeatable Read · {["5","5 → ?","5 → 5","5 → 5 → 4"][step]}</output>
       <div>{notes[step]}</div>
     </div>
     <button onClick={()=>set(i=>(i+1)%4)}>{labels[step]}</button>

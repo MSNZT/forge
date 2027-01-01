@@ -136,14 +136,14 @@ function Broker({kafka}:{kafka:boolean}){
       "Очередь invoices привязана по ключу paid. Других маршрутов нет. Подтверждения публикации включены. Потребителей пока нет. Сравни отправку по ключу void с включённым и выключенным mandatory."}</p>
     <div className="brokerInputs">
       <label>{kafka?"Что успел обработчик":"Ключ публикации"}
-        <select value={action} onChange={e=>pick(e.target.value)}>
+        <select name="brokerAction" value={action} onChange={e=>pick(e.target.value)}>
           {kafka?<><option value="failed">Ошибка сохранения</option><option value="saved">Сохранить без commit</option>
           <option value="committed">Сохранить и зафиксировать позицию</option></>:
           <><option>paid</option><option>void</option></>}
         </select>
       </label>
       <label>{kafka?"Кто читает дальше":"Обязательная маршрутизация"}
-        <select value={mode} onChange={e=>choose(e.target.value)}>
+        <select name="brokerMode" value={mode} onChange={e=>choose(e.target.value)}>
           {kafka?<><option value="new">Новый клиент той же группы</option><option value="same">Тот же клиент</option></>:
           <><option value="yes">mandatory = true</option><option value="no">mandatory = false</option></>}
         </select>
@@ -208,8 +208,8 @@ function Saga(){
     <p>Банк не ответил вовремя. Выбери «Время вышло», затем дважды подтверди оплату. Сколько команд отгрузки сформирует координатор?</p>
     <output aria-live="polite">{states[model.state]} · {model.state} · Команд отгрузки за весь опыт — {model.ships}</output>
     <div>{(Object.keys(events) as Signal[]).map(event=>
-      <button key={event} onClick={()=>apply(event)}>{events[event]}</button>)}
-      <button onClick={()=>set({state:"pending",history:[],ships:0})}>Сначала</button>
+      <button key={event} data-event={event} onClick={()=>apply(event)}>{events[event]}</button>)}
+      <button data-event="reset" onClick={()=>set({state:"pending",history:[],ships:0})}>Сначала</button>
     </div>
     <ol>{model.history.map((entry,i)=><li key={i}>{entry}</li>)}</ol>
     <small>Показаны последние шесть событий. Попробуй отказ, снятие резерва и запоздалую оплату. После снятия резерва товар уже может быть недоступен. Поэтому здесь нужна ручная сверка.</small>

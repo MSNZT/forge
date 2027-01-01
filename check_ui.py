@@ -31,8 +31,10 @@ if not browser:
 script = """
 <script>
 const errors = [];
-window.addEventListener("error", e => errors.push(e.message));
-window.addEventListener("unhandledrejection", e => errors.push(String(e.reason)));
+let checking="Общие сценарии";
+const runtimeError=message=>errors.push(checking+" · "+location.pathname+" · "+message);
+window.addEventListener("error", e => runtimeError(e.message));
+window.addEventListener("unhandledrejection", e => runtimeError(String(e.reason)));
 window.addEventListener("load", async () => {
   const expect = (ok, msg) => {if (!ok) throw Error(msg)};
   // These controls have opaque sRGB backgrounds in the lesson theme.
@@ -49,7 +51,42 @@ window.addEventListener("load", async () => {
     expect((Math.max(f,b)+.05)/(Math.min(f,b)+.05)>=4.5 && css.opacity==="1",
       "Контраст кнопки «"+el.textContent+"» "+css.color+" / "+css.backgroundColor);
   };
-  const finish = msg => {document.body.replaceChildren(document.createTextNode(msg))};
+  const failedLessons=new Set();
+  const finish=()=>{
+    if(!errors.length){
+      document.body.replaceChildren(document.createTextNode("FORGE_UI_OK"));
+      return;
+    }
+    const retry=failedLessons.size ? "\\nПовтор страниц с ошибками · bash dev.sh check ui "+[...failedLessons].join(" ") : "";
+    document.body.replaceChildren(document.createTextNode("UI_ERROR Ошибок при проверке интерфейса — "+errors.length+"\\n"+errors.join("\\n\\n")+retry));
+  };
+  async function checkPart(id,label,fn){
+    checking=id+" · "+label;
+    const before=errors.length;
+    try{await fn()}
+    catch(e){runtimeError(e.stack||String(e))}
+    if(errors.length===before)return true;
+    failedLessons.add(id);
+    return false;
+  }
+  async function press(panel,label){
+    const button=[...panel.querySelectorAll("button")].find(b=>b.textContent.trim()===label);
+    expect(button && !button.disabled,"Нет доступной кнопки «"+label+"»");
+    button.click();
+    await Promise.resolve();
+  }
+  function snapshot(panel,key,expected){
+    const row=[...panel.querySelectorAll("tbody tr")].find(r=>r.querySelector("th[scope=row]")?.textContent===key);
+    const actual=row?.querySelector("td")?.textContent;
+    expect(actual===expected,key+" · ожидалось "+expected+", получено "+(actual??"строка отсутствует"));
+  }
+  async function selectValue(field,value){
+    expect(field && !field.disabled,"Недоступно поле для выбора "+value);
+    field.value=value;
+    field.dispatchEvent(new Event("change",{bubbles:true}));
+    await Promise.resolve();
+    expect(field.value===value,"Выбор "+value+" · получено "+field.value);
+  }
   try {
     expect(item?.id==="01-pwd" && $("#read").dataset.mode==="notes" && career?.key==="backend","Вход по прямой ссылке");
     // Exercise the session controller without changing a real container or user drafts.
@@ -436,7 +473,15 @@ window.addEventListener("load", async () => {
     const lessons = state.modules.filter(m => requestedLessons.has(m.id));
     expect(lessons.length === requestedLessons.size && lessons.length, "Выбор уроков для Chrome");
     for (const m of lessons) {
-      await learn(m);
+      const title=m.title;
+      if(!await checkPart(m.id,title+" · открытие",async()=>{
+        await learn(m);
+        expect(moduleNow===m && item,"Не удалось открыть урок");
+      }))continue;
+      await checkPart(m.id,title+" · теория",async()=>checkTheory(m));
+      await checkPart(m.id,title+" · задание и вкладки",async()=>checkTabs(m));
+    }
+    async function checkTheory(m){
       expect($("#read").dataset.mode === "theory" && moduleNow === m, m.id);
       const indexLinks=$("#outline .unitTitle.current")?.nextElementSibling.querySelectorAll(".readingIndex button");
       expect(indexLinks?.length && indexLinks[0].textContent==="Начало урока","Оглавление "+m.id);
@@ -491,16 +536,10 @@ window.addEventListener("load", async () => {
           ["api.test/health","200 · ready"],["admin.test/health","200 · admin-ready"],
           ["api.test/orders","503 · busy"],["api.test/empty","204 ·"]
         ]);
-        async function chooseRoute(field,value){
-          field.value=value;
-          field.dispatchEvent(new Event("change",{bubbles:true}));
-          await Promise.resolve();
-          expect(field.value===value,"HTTP · недоступно значение "+value);
-        }
         for(const name of ["admin.test","api.test","127.0.0.1"]){
-          await chooseRoute(host,name);
+          await selectValue(host,name);
           for(const url of ["/health","/orders","/empty","/missing"]){
-            await chooseRoute(path,url);
+            await selectValue(path,url);
             const route=name+url;
             const expectedRequest="GET "+url+" HTTP/1.1\\nHost: "+name+":8080";
             const actualRequest=model.querySelector("[data-http-request]")?.textContent;
@@ -514,13 +553,12 @@ window.addEventListener("load", async () => {
       if(m.id==="75"){
         const model=$("#read .accessDemo");
         expect(model,"Модель доступа к заказам");
-        const [client,state]=model.querySelectorAll("select");
+        const client=model.querySelector('[name="apiClient"]');
+        const state=model.querySelector('[name="tokenState"]');
         for(const [id,active,codes] of [["reports","yes","204,403,403"],["billing","yes","204,204,403"],
             ["audit","yes","401,401,401"],["none","yes","401,401,401"],["billing","no","401,401,401"]]){
-          client.value=id;
-          client.dispatchEvent(new Event("change",{bubbles:true})); await Promise.resolve();
-          state.value=active;
-          state.dispatchEvent(new Event("change",{bubbles:true})); await Promise.resolve();
+          await selectValue(client,id);
+          if(id!=="none")await selectValue(state,active);
           expect(state.disabled===(id==="none") &&
             [...model.querySelectorAll("tbody tr")].map(r=>r.cells[1].textContent).join(",")===codes,
             "Права клиента "+id+" "+active);
@@ -755,23 +793,24 @@ window.addEventListener("load", async () => {
       }
       if (m.id === "146") {
         const graph=$("#read .integrationGraph");
-        const actions=graph.querySelectorAll("button");
-        actions[1].click();
-        await Promise.resolve();
-        expect(graph.querySelectorAll("svg line").length===2 && graph.querySelector("svg").textContent.includes("B′"),"Перенос поверх коммита коллеги");
-        actions[2].click();
-        await Promise.resolve();
-        expect(graph.querySelectorAll("svg line").length===4 && graph.querySelector("svg").textContent.includes("M"),"Два родителя слияния");
-        actions[0].click();
-        await Promise.resolve();
-        const steps=document.querySelectorAll("#read .gitDemo button");
-        const file=()=>$("#read .gitLane:last-child span").textContent;
-        steps[2].click();
-        await Promise.resolve();
-        expect(file()==="120","fetch сохраняет рабочий файл");
-        steps[3].click();
-        await Promise.resolve();
-        expect(file()==="150","fast-forward обновляет файл");
+        for(const [label,edges,head] of [["rebase",2,"B′"],["merge",4,"M"],["До объединения",2,"B"]]){
+          await press(graph,label);
+          const svg=graph.querySelector("svg");
+          expect(svg.querySelectorAll("line").length===edges &&
+            [...svg.querySelectorAll("g")].some(g=>g.textContent===head+"main"),"История main · "+label);
+        }
+        const panel=$("#read .gitDemo");
+        const last=name=>[...panel.querySelectorAll(".gitLane")].find(lane=>
+          lane.querySelector("strong").textContent===name)?.querySelector("span:last-child")?.textContent;
+        for(const [operation,remote,local,file] of [
+          ["Коллега сделал push","A · 120","A · 120","120"],
+          ["git fetch origin","B · 150","A · 120","120"],
+          ["git merge --ff-only origin/main","B · 150","B · 150","150"]
+        ]){
+          await press(panel,operation);
+          expect(last("Общая main")==="B · 150" && last("origin/main")===remote &&
+            last("Твоя main")===local && last("cat rate")===file,"Ссылки и рабочий файл · "+operation);
+        }
       }
       if (m.id === "114") {
         const nextStep = $("#read .gitDemo button");
@@ -838,26 +877,37 @@ window.addEventListener("load", async () => {
           outcome.dispatchEvent(new Event("change",{bubbles:true})); await Promise.resolve();
           expect($("#read .saleRace output").textContent.includes("— "+remaining+"."),"Две кассы "+stock+" "+op);
         }
-        const advance = $("#read .snapshotDemo button");
-        advance.click(); await Promise.resolve();
-        advance.click(); await Promise.resolve();
-        const outputs = document.querySelectorAll("#read .snapshotDemo output");
-        expect(outputs[0].textContent.endsWith("4") && outputs[1].textContent.endsWith("5"),"Видимость продажи");
+        const panel=$("#read .snapshotDemo");
+        const advance=panel.querySelector("button");
+        for(const [rc,rr] of [["5 → ?","5 → ?"],["5 → 4","5 → 5"],["5 → 4 → 4","5 → 5 → 4"],["5","5"]]){
+          advance.click(); await Promise.resolve();
+          const actual=panel.querySelector("[data-isolation=rc]").textContent;
+          const repeat=panel.querySelector("[data-isolation=rr]").textContent;
+          expect(actual==="Read Committed · "+rc && repeat==="Repeatable Read · "+rr,
+            "Видимость продажи · ожидалось "+rc+" / "+rr+", получено "+actual+" / "+repeat);
+        }
       }
       if (m.id === "64" || m.id === "65") {
         const panel=$("#read .brokerDemo");
-        const [action,mode]=panel.querySelectorAll("select");
-        const scenarios=m.id==="64" ?
-          [["failed","new","7","7 · pay"],["saved","same","7","8 · ship"],["saved","new","7","7 · pay"],["committed","new","8","8 · ship"]] :
-          [["paid","yes","Нет","1 сообщение"],["void","yes","Да","Пуста"],["void","no","Нет","Пуста"]];
+        const kafka=m.id==="64";
+        const action=panel.querySelector('[name="brokerAction"]');
+        const mode=panel.querySelector('[name="brokerMode"]');
+        const scenarios=kafka ?
+          [["failed","new","7","7 · pay"],["failed","same","7","8 · ship"],
+           ["saved","same","7","8 · ship"],["saved","new","7","7 · pay"],
+           ["committed","new","8","8 · ship"],["committed","same","8","8 · ship"]] :
+          [["paid","yes","Нет","1 сообщение"],["paid","no","Нет","1 сообщение"],
+           ["void","yes","Да","Пуста"],["void","no","Нет","Пуста"]];
         for(const [a,b,signal,next] of scenarios){
-          action.value=a;
-          action.dispatchEvent(new Event("change",{bubbles:true})); await Promise.resolve();
-          mode.value=b;
-          mode.dispatchEvent(new Event("change",{bubbles:true})); await Promise.resolve();
-          const cells=[...panel.querySelectorAll("tbody td")].map(el=>el.textContent);
-          expect(cells.at(-2)===signal && cells.at(-1)===next && panel.querySelector("output").textContent,
-            "Доставка "+m.id+" "+a+" "+b);
+          await selectValue(action,a);
+          await selectValue(mode,b);
+          snapshot(panel,kafka?"Позиция группы":"Возврат basic.return",signal);
+          snapshot(panel,kafka?"Следующая запись":"Очередь invoices",next);
+          if(kafka){
+            snapshot(panel,"Результат pay",a==="failed"?"Не сохранён":"Сохранён");
+            snapshot(panel,"Позиция после чтения","8");
+          }else snapshot(panel,"Publisher confirm","Ack");
+          expect(panel.querySelector("output").textContent,"Доставка "+m.id+" "+a+" "+b);
         }
       }
       if (m.id === "58") {
@@ -888,25 +938,34 @@ window.addEventListener("load", async () => {
       }
       if (m.id === "97") {
         const panel=$("#read .outboxDemo"),scenario=panel.querySelector("select"),slider=panel.querySelector("input");
-        for(const [choice,step,state,action] of [["commit",2,"pending","пусто"],["commit",3,"confirmed","(42, ship)"],
-            ["rollback",3,"pending","пусто"],["rollback",4,"confirmed","(42, ship)"]]){
-          slider.value=step+1;
-          slider.dispatchEvent(new Event("input",{bubbles:true})); await Promise.resolve();
-          scenario.value=choice;
-          scenario.dispatchEvent(new Event("change",{bubbles:true})); await Promise.resolve();
-          const rows=panel.querySelectorAll("tbody td");
-          expect(rows[2].textContent===state && rows[3].textContent===action,"Видимость outbox "+choice+" "+step);
+        for(const choice of ["commit","rollback"]){
+          await selectValue(scenario,choice);
+          for(let step=1;step<=5;step++){
+            slider.value=step;
+            slider.dispatchEvent(new Event("input",{bubbles:true})); await Promise.resolve();
+            const visible=step>=(choice==="commit"?4:5);
+            snapshot(panel,"deliveries",visible?"confirmed":"pending");
+            snapshot(panel,"dispatch_outbox",visible?"(42, ship)":"пусто");
+          }
         }
       }
       if (m.id === "96") {
-        const controls = document.querySelectorAll("#read .sagaDemo button");
-        for (const i of [0,1,1]) controls[i].click();
-        await Promise.resolve();
-        expect($("#read .sagaDemo li:last-child").textContent.includes("без изменений"),"Дубликат платежа");
-        expect($("#read .sagaDemo output").textContent.endsWith("— 1"),"Одна отгрузка при повторе");
-        for (const i of [4,2,3,1]) controls[i].click();
-        await Promise.resolve();
-        expect($("#read .sagaDemo output").textContent.includes("review"),"Поздняя оплата");
+        const panel=$("#read .sagaDemo");
+        async function signal(event,expected,ships){
+          panel.querySelector('[data-event="'+event+'"]').click();
+          await Promise.resolve();
+          const result=panel.querySelector("output").textContent;
+          expect(result.includes(" · "+expected+" · ") && result.endsWith("— "+ships),
+            "Событие "+event+" · ожидалось "+expected+" / "+ships+", получено "+result);
+        }
+        await signal("timeout","unknown",0);
+        await signal("paid","confirmed",1);
+        await signal("paid","confirmed",1);
+        expect(panel.querySelector("li:last-child").textContent.includes("без изменений"),"Дубликат платежа");
+        await signal("reset","pending",0);
+        await signal("declined","releasing",0);
+        await signal("released","cancelled",0);
+        await signal("paid","review",0);
       }
       const left = $("article").getBoundingClientRect();
       const right = consoleNode.getBoundingClientRect();
@@ -1027,6 +1086,21 @@ window.addEventListener("load", async () => {
         $("#lineNumber").value="2";
         $("#jumpLine").requestSubmit();
         expect($("#jumpLine").hidden && source.selectionStart===source.value.indexOf("я"),"Переход к строке редактора");
+        for(const [file,detail,title] of [
+          ["solution.go","./solution.go:3:7: undefined: total","Неизвестное имя · строка 3"],
+          ["solution.go","solution.go:5: missing return","Отсутствует return · строка 5"],
+          ["solution.go","/lab/solution.go:8:4: no new variables on left side of :=","Повторное объявление · строка 8"],
+          ["solution.go","panic: runtime error: index out of range [2] with length 2","Индекс за границами"],
+          ["solution.go","contract_test.go:3:7: undefined: total",null],
+          ["query.sql","panic: assignment to entry in nil map",null],
+          ["solution.go","неожиданное сообщение",null]
+        ]){
+          ForgeTask.displayCheck(feedback,{passed:false,file,origin:"Редактор",outdated:false,detail});
+          const advice=feedback.querySelector(".goAdvice b")?.textContent??null;
+          expect(advice===title && feedback.querySelector("pre").textContent===detail,"Пояснение Go · "+detail+" · "+advice);
+          ForgeTask.markEdited(feedback);
+          expect(!feedback.querySelector(".goAdvice") && feedback.querySelector("pre").textContent===detail,"Устаревшая диагностика Go");
+        }
         ForgeTask.displayCheck(feedback,{passed:true,origin:"Редактор",detail:"",outdated:false,
           next:{label:"Далее",go:()=>{}}});
         expect(feedback.classList.contains("ok") && feedback.querySelector(".advance"),"Успешная проверка");
@@ -1126,19 +1200,30 @@ window.addEventListener("load", async () => {
         expect($("#start").closest("#welcome"), "Запуск Bash");
       }
       if (m.id === "09") {
-        const controls = document.querySelectorAll("#read .indexLab button");
-        controls[1].click(); await Promise.resolve();
-        controls[0].click(); await Promise.resolve();
-        controls[2].click(); await Promise.resolve();
-        const values = Array.from(document.querySelectorAll("#read .snapshots strong"), x=>x.textContent);
-        expect(values.join(",")==="v2,v2,v3","Снимок индекса");
+        const panel=$("#read .indexLab");
+        for(const [command,versions,status] of [
+          ["git add version","v1,v2,v2","M "],
+          ["Изменить файл","v1,v2,v3","MM"],
+          ["git commit -m update","v2,v2,v3"," M"],
+          ["git add version","v2,v3,v3","M "],
+          ["git restore --staged version","v2,v2,v3"," M"],
+          ["Сначала","v1,v1,v2"," M"]
+        ]){
+          await press(panel,command);
+          const actual=[...panel.querySelectorAll(".snapshots strong")].map(x=>x.textContent).join(",");
+          expect(actual===versions,"Git · "+command+" · ожидалось "+versions+", получено "+actual);
+          expect(panel.querySelector("output").textContent.includes("→ "+status+" version"),"git status после "+command);
+        }
       }
       for(const control of document.querySelectorAll("#read .traceControls button, #read .thinkAction, #read .copyCode")) readable(control);
+    }
+    async function checkTabs(m){
       const selectedTask = item;
       for (const tab of ["task","notes","theory"]) {
         $("#" + tab).click();
         if (tab==="task") {
-          const [help,reveal]=document.querySelectorAll("#read .clues button");
+          const help=$("#read .clues [data-help=hint]");
+          const reveal=$("#read .clues [data-help=solution]");
           expect(help && reveal && !$("#read .workedAnswer") && !$("#read .taskHint"),"Самостоятельная попытка "+m.id);
           reveal.click(); await Promise.resolve();
           expect(!$("#read .taskHint"),"Эталон доступен отдельно "+m.id);
@@ -1158,6 +1243,7 @@ window.addEventListener("load", async () => {
         expect($("#read").dataset.mode === tab && selectedTask === item && $(".console") === consoleNode, m.id + tab);
       }
     }
+    checking="111 · ER-проект";
     await transition(byID("111-press"),null);
     const draft=$("#read .designProject textarea");
     expect(draft && $("#read .designProject").textContent.includes("invoice_totals"),"Условие проекта");
@@ -1180,9 +1266,8 @@ window.addEventListener("load", async () => {
     expect($("#read .designProject output").textContent.includes("books.absent"),"Несуществующее поле ER-модели");
     expect($("#source").value===item.starter,"Эскиз не изменяет SQL");
     await new Promise(resolve => setTimeout(resolve, 50));
-    expect(!errors.length,errors.join(", "));
-    finish("FORGE_UI_OK");
-  } catch(e) {finish("UI_ERROR " + location.pathname + " · " + (e.stack || String(e)))}
+  } catch(e) {runtimeError(e.stack || String(e))}
+  finish();
 });
 </script>
 """

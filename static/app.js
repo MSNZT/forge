@@ -386,6 +386,7 @@ const lab=ForgeTask.laboratory({
       const another=session ? session.pos+1 < session.ids.length : moduleNow.items.at(-1)!==item;
       ForgeTask.displayCheck($("#result"),{
         passed:!!data.ok,
+        file:checkedFile,
         origin:checkedFile ? "Редактор · "+checkedFile : "Состояние контейнера · /lab",
         outdated,
         detail:data.ok ? (another ? "При переходе дальше временные файлы будут удалены." : "") :

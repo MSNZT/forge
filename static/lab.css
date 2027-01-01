@@ -403,3 +403,6 @@ body:not(.portal) main .console #codebar button.selected {background:#254353;col
   #helpDialog dl {grid-template-columns:1fr;gap:3px}
   #helpDialog dd:not(:last-child) {margin-bottom:8px}
 }
+
+#result .goAdvice {margin-top:10px;padding:10px 12px;border-radius:8px;background:#f2f4fc;color:#27364e;font:14px/1.5 var(--ui)}
+#result .goAdvice b {display:block;margin-bottom:3px;color:#354779}
