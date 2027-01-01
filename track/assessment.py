@@ -1923,3 +1923,36 @@ variant(97, "exam", "Текущее состояние доставки",
     if got,err:=ReadState(context.Background(),tx,999); err==nil || got!="" {t.Fatalf("нет строки: %q %v",got,err)}""",
         types='import (\n    "context"\n    "database/sql"\n)',
         test_imports='\n    "context"\n    "database/sql"\n    _ "github.com/lib/pq"')
+
+
+# Independent entry and exit tasks for Kubernetes lesson 59 (without a cluster).
+variant(59, "entry", "Имя образа и тег",
+        "Разбери строку образа image на имя и тег. Допустим формат name:tag без пробелов, где name и tag непустые, а tag не равен latest. При ошибке верни пустые строки и false. Регистр тега сохраняй.\\nПример\\nSplitImage(\"busybox:1.36\") → \"busybox\", \"1.36\", true\\nSplitImage(\"api:latest\") → \"\", \"\", false\\nSplitImage(\"api\") → \"\", \"\", false",
+        "SplitImage(image string) (string, string, bool)",
+        """i:=strings.LastIndexByte(image,':')
+    if i<=0 || i==len(image)-1 || strings.ContainsAny(image," \\t") { return "","",false }
+    name,tag:=image[:i],image[i+1:]
+    if strings.Contains(name,":") || tag=="latest" { return "","",false }
+    return name,tag,true""",
+        """    for _,c:=range []struct{img,n,t string; ok bool}{
+        {"busybox:1.36","busybox","1.36",true},{"api:latest","","",false},
+        {"api","","",false},{":1.36","","",false},{"api:","","",false},{"a:b:c","","",false},
+    } {
+        name,tag,ok:=SplitImage(c.img)
+        if name!=c.n || tag!=c.t || ok!=c.ok {t.Fatalf("%q: %q %q %v",c.img,name,tag,ok)}
+    }""",
+        types='import "strings"')
+
+variant(59, "exam", "Допустимый запас реплик",
+        "В окне обновления n реплик должны оставаться доступны не меньше minAvailable и не больше maxSurge? Верни true, если ready находится в диапазоне [desired-surge, desired+surge] и desired, ready, surge неотрицательны, surge <= desired. Если desired <= 0 или surge < 0, верни false.\\nПример\\nWithinWindow(4, 4, 0) → true\\nWithinWindow(4, 5, 1) → true\\nWithinWindow(4, 6, 1) → false",
+        "WithinWindow(desired, ready, surge int) bool",
+        """if desired<=0 || ready<0 || surge<0 || surge>desired { return false }
+    low:=desired-surge
+    high:=desired+surge
+    return ready>=low && ready<=high""",
+        """    for _,c:=range []struct{d,r,s int; w bool}{
+        {4,4,0,true},{4,5,1,true},{4,3,1,true},{4,6,1,false},
+        {4,2,1,false},{0,0,0,false},{3,3,-1,false},{2,2,3,false},
+    } {
+        if got:=WithinWindow(c.d,c.r,c.s); got!=c.w {t.Fatalf("%+v: %v",c,got)}
+    }""")

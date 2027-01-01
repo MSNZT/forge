@@ -454,6 +454,29 @@ docker exec shop wget -qO- http://catalog:8080/ > after""",
     alias_check("green","blue","v2")+'test "$(cat candidate)" = v2\ntest "$(cat after)" = v2',
     "docker network connect --alias catalog edge blue")
 
+task("entry","Свой псевдоним в новой сети",
+     "Создай сеть labnet. Запусти в ней контейнер store из busybox:1.36 с командой sleep 3600 и сетевым псевдонимом store. Дополнительно задай псевдоним cache. Оставь контейнер работающим, порты не публикуй.\nПример\nВ сети labnet у контейнера store два псевдонима: store и cache.",
+     "Создание сети не запускает контейнеры. Псевдонимы задаются при подключении.",
+     "Используй docker network create и docker run -d --network labnet --network-alias ...",
+     """docker network create labnet
+docker run -d --name store --network labnet --network-alias store --network-alias cache busybox:1.36 sleep 3600""",
+     '''set -eu
+test "$(docker inspect -f '{{.State.Running}}' store)" = true
+for a in store cache; do
+  docker inspect -f '{{range .NetworkSettings.Networks.labnet.Aliases}}{{println .}}{{end}}' store | grep -qx "$a"
+done
+test -z "$(docker port store)"''')
+
+task("exam","Резервный адрес в edge",
+     "Сервер green уже работает в сети private. Подключи его к сети edge с псевдонимом backup. Из контейнера shop запроси http://backup:8080/ и сохрани тело в /lab/backup.txt. Сохрани blue, shop и исходные процессы; порты не публикуй.\nПример\nshop получает v2 по имени backup; у green два подключения, у blue только private.",
+     "Проверь ответ через клиент shop, а не из самого green.",
+     "Сначала network connect --alias backup edge green, затем wget из shop.",
+     """docker network connect --alias backup edge green
+docker exec shop wget -T 3 -qO- http://backup:8080/ > backup.txt""",
+     network_check+"""docker inspect -f '{{range .NetworkSettings.Networks.edge.Aliases}}{{println .}}{{end}}' green | grep -qx backup
+test "$(docker inspect -f '{{len .NetworkSettings.Networks}}' blue)" = 1
+test "$(cat backup.txt)" = v2""")
+
 volume="""docker volume create source
 docker run --rm -v source:/data busybox:1.36 sh -ec '
 mkdir -p /data/orders /data/empty
@@ -503,3 +526,27 @@ docker run --rm -v source:/data:ro busybox:1.36 sh -ec 'test "$(cat /data/orders
     archive+"""
 cp backup.tar /tmp/original.tar
 docker run --rm -v source:/data busybox:1.36 sh -c 'echo 99 > /data/orders/current'""")
+
+task("entry","Архив только заказов",
+     "Создай /lab/audit.tar из тома source, включив только каталог orders из корня тома. Не добавляй .schema и другие файлы. Не изменяй том source.\nПример\nВ архиве есть orders/current и orders/previous, но нет .schema и внешнего каталога data.",
+     "Укажи tar один каталог orders вместо точки.",
+     "Подключи source только для чтения и передай orders как аргумент tar.",
+     "docker run --rm -v source:/data:ro busybox:1.36 tar -C /data -cf - orders > audit.tar",
+     """set -eu
+test -s audit.tar
+docker run --rm -v source:/data:ro busybox:1.36 sh -ec 'test "$(cat /data/orders/current)" = 42 && test "$(cat /data/.schema)" = 2 && test -d /data/empty'
+docker run --rm -i busybox:1.36 sh -ec 'mkdir /out; tar -C /out -xf -; test "$(cat /out/orders/current)" = 42 && test "$(cat /out/orders/previous)" = 180 && test ! -e /out/.schema && test ! -d /out/empty' < audit.tar""")
+
+task("exam","Восстановление в новый том",
+     "Создай /lab/restore.tar из всего содержимого тома source и восстанови его в новый именованный том restored2. Сохрани исходный том без изменений.\nПример\nВ restored2 есть .schema=2, orders/current=42, orders/previous=180 и пустой каталог orders? Проверь каталог empty.",
+     "Создание и распаковка архива разделены: сначала tar, затем новый том.",
+     "Создай том restored2 и распакуй в него поток архива через docker run -i.",
+     """docker run --rm -v source:/data:ro busybox:1.36 tar -C /data -cf - . > restore.tar
+docker volume create restored2
+docker run --rm -i -v restored2:/data busybox:1.36 tar -C /data -xf - < restore.tar""",
+     """set -eu
+test -s restore.tar
+docker volume inspect restored2 >/dev/null
+check='test "$(cat /data/.schema)" = 2 && test "$(cat /data/orders/current)" = 42 && test "$(cat /data/orders/previous)" = 180 && test -d /data/empty'
+docker run --rm -v restored2:/data:ro busybox:1.36 sh -ec "$check"
+docker run --rm -v source:/data:ro busybox:1.36 sh -ec 'test "$(cat /data/orders/current)" = 42 && test "$(cat /data/.schema)" = 2'""")

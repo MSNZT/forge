@@ -121,3 +121,37 @@ k(
 kubectl patch deploy api --type=json -p '[{"op":"replace","path":"/spec/template/spec/containers/0/command","value":["sh","-c","exit 1"]}]'
 for i in {1..30}; do test "$(kubectl get rs -l app=api -o name|wc -l)" -ge 2 && break;sleep 1;done""",
 )
+
+from .authoring import flag as _flag
+
+def _kassessment(slug, title, goal, note, hint, answer, check, setup=":"):
+    k(slug, title, goal, note, hint, answer, check, setup)
+    _flag("72-" + slug, kind=True, backend=False, stack="Kubernetes · kind")
+
+_kassessment(
+    "entry",
+    "Deployment кеша",
+    "Создай Deployment cache с одной репликой busybox:1.36. В command передай sleep 3600. Дождись готовности реплики.\\nПример\\nkubectl get deployment cache показывает READY 1/1, command равен [sleep 3600].",
+    "Аргументы контейнера идут после имени образа.",
+    "kubectl create deployment cache --image=busybox:1.36 -- sleep 3600",
+    "kubectl create deployment cache --image=busybox:1.36 -- sleep 3600\nkubectl rollout status deployment/cache --timeout=85s",
+    """kubectl rollout status deployment/cache --timeout=85s
+kubectl get deploy cache -o json | jq -e '.spec.replicas==1 and .status.readyReplicas==1 and .spec.template.spec.containers[0].image=="busybox:1.36" and .spec.template.spec.containers[0].command==["sleep","3600"]'""",
+)
+
+_web = "kubectl create deployment web --image=busybox:1.36 -- httpd -f -p 8080\nkubectl rollout status deployment/web --timeout=85s"
+_kassessment(
+    "exam",
+    "Service для web",
+    "Для работающего Deployment web создай Service web типа ClusterIP. Селектор app=web, порт 80, targetPort 8080. Дождись готового адреса в EndpointSlice.\\nПример\\nService web выбирает Pod web и содержит готовый адрес.",
+    "ClusterIP не требует NodePort.",
+    "kubectl expose deployment web --port=80 --target-port=8080",
+    "kubectl expose deployment web --port=80 --target-port=8080",
+    """kubectl get svc web -o json | jq -e '.spec.type=="ClusterIP" and .spec.selector.app=="web" and any(.spec.ports[]; .port==80 and .targetPort==8080)'
+for i in {1..25}; do
+  if kubectl get endpointslices -l kubernetes.io/service-name=web -o json | jq -e 'any(.items[].endpoints[]?; .conditions.ready==true)'; then exit 0; fi
+  sleep 1
+done
+exit 1""",
+    _web,
+)

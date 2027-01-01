@@ -152,3 +152,27 @@ for slug,title,goal,extra,check in [
          {"env":"Добавь environment под api.","service":"У worker укажи profiles: [debug]. Активируй профиль через --profile debug.","readonly":"Параметр read_only принимает логическое значение.","verify":"Синтаксис значения по умолчанию — ${TAG:-1.36}."}[slug],
          write("compose.yaml",config)+("\ndocker compose up -d" if slug=="readonly" else "\ndocker compose --profile debug up -d" if slug=="service" else ""),
          "docker compose config -q && docker compose config --services | grep -qx api && docker compose config --format json | tr -d '[:space:]' | grep -Fq '\"command\":[\"sleep\",\"60\"]' && "+check)
+
+task("entry","Отладка и только чтение",
+    "В compose.yaml опиши сервис api на busybox:1.36 с командой sleep 60, переменной DEBUG со значением false, окружением MODE=prod и корневой файловой системой только для чтения. Контейнеры не запускай, проверь конфигурацию через docker compose config.\nПример\nВ нормализованной конфигурации есть DEBUG=\"false\", MODE=prod и read_only=true.",
+    "Для строкового false нужны кавычки; read_only принимает логическое значение.",
+    "Запиши compose.yaml и выполни docker compose config --format json.",
+    write("compose.yaml", "services:\n  api:\n    image: busybox:1.36\n    command: [\"sleep\", \"60\"]\n    read_only: true\n    environment:\n      DEBUG: \"false\"\n      MODE: prod\n"),
+    """set -eu
+docker compose config -q
+test "$(docker compose config --services)" = api
+docker compose config --format json | tr -d '[:space:]' | grep -Fq '"DEBUG":"false"'
+docker compose config --format json | tr -d '[:space:]' | grep -Fq '"MODE":"prod"'
+docker compose config --format json | tr -d '[:space:]' | grep -Fq '"read_only":true'""")
+
+task("exam","Профиль задач",
+    "В compose.yaml сохрани сервис api на busybox:1.36 с командой sleep 60. Добавь сервис worker на busybox:1.36 с командой sleep 90, доступный только в профиле jobs. Запускать контейнеры не требуется.\nПример\ndocker compose config --services содержит только api. С --profile jobs видны api и worker.",
+    "Профиль задаётся списком внутри сервиса worker.",
+    "Добавь profiles: [jobs] и проверь с docker compose --profile jobs config --services.",
+    write("compose.yaml", "services:\n  api:\n    image: busybox:1.36\n    command: [\"sleep\", \"60\"]\n  worker:\n    profiles: [jobs]\n    image: busybox:1.36\n    command: [\"sleep\", \"90\"]\n"),
+    """set -eu
+docker compose config -q
+test "$(docker compose config --services)" = api
+docker compose --profile jobs config --services | grep -qx worker
+test "$(docker compose --profile jobs config --images | sort | tr '\n' ' ')" = 'busybox:1.36 busybox:1.36 '
+docker compose --profile jobs config --format json | tr -d '[:space:]' | grep -Fq '"command":["sleep","60"]'""")
