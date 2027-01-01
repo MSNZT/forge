@@ -7,11 +7,6 @@ const element = (tag, text, cls = "") => {
   e.textContent = text;
   return e;
 };
-const button = (text, fn, cls) => {
-  let b = element("button", text, cls);
-  b.onclick = fn;
-  return b;
-};
 // Blocked storage and quota failures should not make a lesson inaccessible.
 function safeStorage(name) {
   const changes = new Map();
@@ -53,7 +48,6 @@ function safeStorage(name) {
 const draftStore = safeStorage("localStorage"),
   roundStore = safeStorage("sessionStorage");
 let state,
-  all,
   moduleNow,
   item,
   expanded,
@@ -444,7 +438,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   try {
     const data = window.forgeBook || (await (await fetch("/data")).json());
     state = data;
-    all = data.modules.flatMap(m => m.items.concat(m.assessments || []));
+    loadCourse(data.modules);
     restoreSession(data.current);
     await bootCampus(data);
   } catch (err) {

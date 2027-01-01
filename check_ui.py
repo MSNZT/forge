@@ -262,7 +262,14 @@ window.addEventListener("load", async () => {
     modal.close();
     $("#professions").click();
     expect(document.querySelectorAll(".roleCard").length === 2, "Профессии");
+    for(const lesson of state.modules){
+      expect(moduleBy(lesson.id)===lesson,"Индекс уроков "+lesson.id);
+      for(const task of [...lesson.items,...(lesson.assessments||[])]){
+        expect(byID(task.id)===task && locate(task)===lesson,"Индекс заданий "+task.id);
+      }
+    }
     for (const role of professions) {
+      expect(new Set(role.blocks.map(b=>blockKey(role,b))).size===role.blocks.length,"Ключи зачётов "+role.key);
       showRole(role);
       expect(!$("#campus details") && document.querySelectorAll(".phase").length === role.blocks.length,role.key);
       const resumeLesson=role.blocks.flatMap(blockModules).find(m=>!m.items.every(done));
@@ -363,6 +370,23 @@ window.addEventListener("load", async () => {
       const savedRound=ForgeTask.practice.restore(roundStore,ids[0],byID);
       expect(savedRound?.checks[ids[0]]===1 && savedRound.assessment.exam===exam,"Восстановление проверки после обновления");
       expect(!ForgeTask.practice.restore(roundStore,ids[1],byID),"Серия не открывается на чужой задаче");
+      const valid=roundStore.getItem("forge-round-3");
+      try{
+        for(const changed of [
+          {...savedRound,assessment:{...savedRound.assessment,exam:!exam}},
+          {...savedRound,assessment:{...savedRound.assessment,key:"removed-block"}},
+          {...savedRound,ids:ids.slice(0,-1)},
+          {...savedRound,assessment:undefined}
+        ]){
+          roundStore.setItem("forge-round-3",JSON.stringify(changed));
+          restoreSession(ids[0]);
+          expect(session===null,"Нельзя восстановить изменённый состав проверки "+exam);
+        }
+      }finally{
+        roundStore.setItem("forge-round-3",valid);
+        restoreSession(ids[0]);
+      }
+      expect(session?.checks[ids[0]]===1 && session.assessment.exam===exam,"Возврат к действующей проверке");
       expect($("#read #clock")?.textContent.split(":").length===3,"Часы серии");
       summary();
       expect($("#hub .roundSummary [data-state=retry]") && document.querySelectorAll("#hub .roundSummary [data-state=pending]").length===ids.length-1,"Ошибки и задачи без попыток");

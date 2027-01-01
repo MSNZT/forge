@@ -1,7 +1,12 @@
-"use strict";
-
+export type Block=[name:string,goal:string,lessons:number[]]
+export type Role={key:string;name:string;result:string;blocks:Block[]}
+export type Task={id:string;title:string;assessmentOnly?:string;services?:string[];kind?:boolean;visual?:string}
+export type Lesson={
+  id:string;title:string;items:Task[];assessments?:Task[];route:string;routeGoal:string
+  requires:string[];engine?:boolean;kind?:boolean;capstone?:boolean;env:string
+}
 // Blocks reference canonical lessons. A task has the same ID across both paths.
-const professions = [
+export const professions:Role[] = [
   {
     key:"backend", name:"Go-бэкенд", result:"Собери API бронирования и проверь, что два клиента не купят последнее место.",
     blocks:[
@@ -55,89 +60,13 @@ const professions = [
     ]
   }
 ];
-const blockModules = block => block[2].map(n=>moduleBy(String(n).padStart(2,"0")));
 // Keep earned exam credits when an existing block gains more lessons.
-const blockKey = (role,block) => role.key + "-" +
+export const blockKey = (role:Role,block:Block) => role.key + "-" +
   (block[2].includes(89) ? 89 : block[2].includes(21) ? 11 : block[2][0]) +
   (block[2].includes(83) ? "-methods" : "");
-const examPassed = (role,block) => draftStore.getItem("exam:"+blockKey(role,block)) === "passed";
-const roleBy = key => professions.find(p=>p.key===key);
-let career = null;
-
-function careerBlock(m) {
-  return career?.blocks.find(b=>b[2].includes(Number(m.id)));
-}
-
-function returnToOutline() {
-  const block=careerBlock(moduleNow);
-  if(block) showRole(career,career.blocks.indexOf(block));
-  else catalog(scope);
-}
-function roleNavigation() {
-  $("#topics").classList.remove("current");
-  $("#professions").classList.add("current");
-}
-function careerView(role){
-  return {
-    key:role.key,name:role.name,result:role.result,path:routing.rolePath(role),
-    blocks:role.blocks.map((block,index)=>{
-      const modules=blockModules(block);
-      return {
-        name:block[0],goal:block[1],path:routing.rolePath(role,index),
-        passed:examPassed(role,block),vm:modules.some(m=>m.engine||m.kind),
-        lessons:modules.map(m=>({
-          title:m.title,path:routing.lessonPath(m,role),
-          solved:m.items.filter(done).length,total:m.items.length
-        }))
-      };
-    })
-  };
-}
-
-function showProfessions() {
-  career=null;
-  openPage("professions");
-  routing.record("/careers","Профессии");
-  roleNavigation();
-  ForgeTask.renderCareers(campus,{careers:professions.map(careerView)});
-}
-
-function showRole(role,index) {
-  openPage("program");
-  routing.record(routing.rolePath(role,index),role.name);
-  roleNavigation();
-  career=role;
-  ForgeTask.renderCareers(campus,{
-    role:careerView(role),index,remember:path=>routing.record(path,role.name),
-    assess:state.reading ? undefined : (i,exam)=>assessment(role,role.blocks[i],exam)
-  });
-}
-
-function enterLesson(m) {
-  return learn(m);
-}
-
-function assessment(role,block,exam) {
-  if(session) {
-    summary();
-    return;
-  }
-  const ids=assessmentIds(block,exam);
-  const kind=exam?"Экзамен":"Проверка уровня";
-  show(kind+" · "+block[0], "Заданий без подсказок — "+ids.length+". "+(exam ?
-    "Для зачёта реши все за одну серию. Можно повторять проверки." :
-    "В конце увидишь, какие уроки стоит повторить. Зачёт экзамена не выставляется."));
-  ForgeTask.renderRound(panel,{
-    type:"assessment",exam,reading:!!state.reading,
-    tasks:ids.map(id=>({id,title:byID(id).title,independent:!!byID(id).assessmentOnly})),
-    start:()=>transition(byID(ids[0]),practiceSession.create(kind,ids,true,{
-      role:role.key,key:blockKey(role,block),exam
-    }))
-  });
-}
-
+export const roleBy=(key:string|null)=>professions.find(p=>p.key===key)
 // Entry probes and exit tasks are intentionally different. Never pick by list order.
-const assessmentPairs = {
+const assessmentPairs:Record<number,string> = {
   1:"pwd append",2:"copy find",3:"exec audit",4:"count status",5:"port tsv",6:"list compare",
   7:"pid env",8:"default pipeline",9:"stage revert",10:"body probe",11:"pick join",
   12:"once log",13:"cmd script",14:"read http",15:"config scale",16:"logs atomic",
@@ -166,8 +95,8 @@ const assessmentPairs = {
   121:"decode pages",122:"count header",123:"counter reuse",124:"window clone",
   125:"admit join",126:"publish handoff",127:"mark prune",128:"format label",129:"normalize unwrap"
 };
-function assessmentIds(block,exam) {
-  return blockModules(block).flatMap(m => {
+export function assessmentTasks(lessons:Lesson[],exam:boolean) {
+  return lessons.flatMap(m => {
     if(m.assessments){
       const phase=exam?"exam":"entry";
       return m.assessments.filter(t=>t.assessmentOnly===phase).map(t=>t.id);
@@ -177,4 +106,25 @@ function assessmentIds(block,exam) {
     const slug=assessmentPairs[Number(m.id)].split(" ")[Number(exam)];
     return [m.id+"-"+slug];
   });
+}
+
+// The same lesson and task objects must be used by navigation, progress and drafts.
+export function indexCourse(modules:Lesson[]){
+  const lessons=new Map<string,Lesson>()
+  const tasks=new Map<string,Task>()
+  const parents=new Map<Task,Lesson>()
+  for(const lesson of modules){
+    if(lessons.has(lesson.id))throw Error("Повтор урока "+lesson.id)
+    lessons.set(lesson.id,lesson)
+    for(const task of [...lesson.items,...(lesson.assessments??[])]){
+      if(tasks.has(task.id))throw Error("Повтор задания "+task.id)
+      tasks.set(task.id,task)
+      parents.set(task,lesson)
+    }
+  }
+  return {
+    lesson:(id:string)=>lessons.get(id),
+    task:(id:string)=>tasks.get(id),
+    parent:(task:Task)=>parents.get(task)
+  }
 }

@@ -1,4 +1,4 @@
-import {href} from "./Navigation"
+import {href,link} from "./Navigation"
 import {Course as Syllabus,type TrackProps} from "./Course"
 import {StudyPlan,type Career} from "./Careers"
 import {useState} from "react"
@@ -9,7 +9,8 @@ import {CodeXml,Cpu,Terminal,Database,Boxes,Workflow,Globe,Network,Table2,
 
 type Track={key:string;name:string;description:string;lessons:number;total:number;passed:number}
 export type Hit={href:string;title:string;kind:"lessonLink"|"searchLesson"|"hit";track?:string;excerpt?:[string,string,string]}
-type Props={query?:string;plan?:Career;courses:Track[];reading:boolean;search:(query:string)=>Hit[];remember:(query:string)=>void}
+type Banner={first:string}|{title:string;description:string;track:string;label:string;resume:()=>void}
+type Props={art:string;banner?:Banner;query?:string;plan?:Career;courses:Track[];reading:boolean;search:(query:string)=>Hit[];remember:(query:string)=>void}
 const icons:Record<string,typeof CodeXml>={
   go:CodeXml,systems:Cpu,linux:Terminal,data:Database,containers:Boxes,algo:Workflow,
   web:Globe,design:Network,model:Table2,analytics:ChartColumn,reliability:Activity,
@@ -37,6 +38,24 @@ function Course({course:c,reading}:{course:Track;reading:boolean}){
     </div>
     {!reading && <progress max={c.total} value={c.passed} aria-label={c.name}/>}
   </a>
+}
+
+function Welcome({banner,art}:{banner:Banner;art:string}){
+  return <section className="resumeCard">
+    <div>{"first" in banner ? <>
+      <small>Рекомендуемый маршрут · Go-бэкенд</small>
+      <h1>Начни с первой функции на Go</h1>
+      <p>Посчитай стоимость билетов в редакторе справа. Параллельно осваивай терминал Linux и Git. Базы данных понадобятся, когда начнёшь сохранять заказы.</p>
+      <a className="routeLink cta" {...link(banner.first)}>Начать первый урок →</a>
+      <a className="routeLink back" {...link("/careers/backend")}>Программа Go-бэкенда</a>
+    </> : <>
+      <small>{banner.track}</small>
+      <h1>{banner.title}</h1>
+      <p>{banner.description}</p>
+      <button className="cta" onClick={banner.resume}>{banner.label}</button>
+    </>}</div>
+    <img src={art} alt=""/>
+  </section>
 }
 
 function Library({query:initial="",plan,courses,reading,search,remember}:Props){
@@ -73,7 +92,10 @@ export function unmountLibrary(){root?.unmount();root=undefined}
 export function mountLibrary(host:HTMLElement,props:Props){
   const next=createRoot(host)
   root=next
-  flushSync(()=>next.render(<Library {...props}/>))
+  flushSync(()=>next.render(<>
+    {props.banner && <Welcome banner={props.banner} art={props.art}/>}
+    <section className="courseLibrary"><Library {...props}/></section>
+  </>))
 }
 
 export function mountCourse(host:HTMLElement,props:TrackProps){

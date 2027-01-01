@@ -148,3 +148,5 @@ export {config as visuals} from "../static/atlas.js"
 import {mountAtlas} from "./Atlas"
 const atlasHost=document.getElementById("forgeAtlas")
 if(atlasHost)mountAtlas(atlasHost,atlasHost.dataset.initial||location.hash.slice(1))
+
+export {mountStudy} from "./Study"

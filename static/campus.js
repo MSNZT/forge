@@ -1,10 +1,8 @@
 "use strict";
 const campus = $("#campus"),
-  E = element,
-  B = button;
+  E = element;
 let tracks, scope, routing, lessonText;
 const tasksFor = m => m.items;
-const locate = t => state.modules.find(m => m.items.includes(t) || m.assessments?.includes(t));
 const trackFor = (m) => tracks.find((t) => t.ids.includes(m.id));
 const missing = (m) =>
   m.requires
@@ -82,14 +80,14 @@ function bootCampus(data) {
   };
   return routing.init(data);
 }
-function mountCatalogue(host,plan,query){
+function mountCatalogue(host,plan,query,banner){
   const courses=tracks.map(t=>{
     const tasks=t.ids.flatMap(moduleByItems);
     return {key:t.key,name:t.name,description:t.description,lessons:t.ids.length,
       total:tasks.length,passed:tasks.filter(done).length};
   });
   ForgeTask.mountLibrary(host,{
-    plan,courses,query,reading:!!state.reading,remember:value=>routing.rememberSearch(value),
+    plan,courses,query,banner,art:"/static/workshop.svg",reading:!!state.reading,remember:value=>routing.rememberSearch(value),
     search:lessonText.search
   });
 }
@@ -116,35 +114,21 @@ function catalog(key,query="") {
     const active = session ? byID(session.ids[session.pos]) : run ? item : routing.parkedTask();
     const current = active || focusTask;
     const lesson = current ? locate(current) : start;
-    if (lesson) {
-      const banner = E("section","","resumeCard");
-      const info = E("div");
-      const t = trackFor(lesson);
-      if (!current && !selected && !session && !state.modules.some(m=>m.items.some(done))) {
-        info.append(E("small","Рекомендуемый маршрут · Go-бэкенд"),
-          E("h1","Начни с первой функции на Go"),
-          E("p","Посчитай стоимость билетов в редакторе справа. Параллельно осваивай терминал Linux и Git. Базы данных понадобятся, когда начнёшь сохранять заказы."),
-          routing.link("Начать первый урок →",routing.lessonPath(moduleBy("76"),roleBy("backend")),"cta"),
-          routing.link("Программа Go-бэкенда","/careers/backend","back"));
-      } else info.append(E("small", t.name),
-        E("h1",current ? current.title : lesson.title),
-        E("p",current ? lesson.title : lesson.summary),
-        B(active ? "Вернуться в лабораторию →" : selected ? "Продолжить →" : "Начать урок →",
-          () => {
-            const target=current || lesson.items.find(t=>!done(t));
-            career=roleBy(session?.assessment?.role) || (savedRole?.blocks.some(b=>b[2].includes(Number(lesson.id))) ? savedRole : roleBy(draftStore.getItem("career:"+target?.id))) || null;
-            if(active) return active===item ? read($("#read").dataset.mode || "task") : select(active);
-            return focusTask ? launch(focusTask) : enterLesson(lesson);
-          }, "cta"));
-      const art = E("img");
-      art.src = "/static/workshop.svg";
-      art.alt = "";
-      banner.append(info,art);
-      campus.append(banner);
-    }
-    const library=E("section","","courseLibrary");
-    campus.append(library);
-    mountCatalogue(library,session ? undefined : careerView(savedRole || roleBy("backend")),query);
+    const first=!current && !selected && !session && !state.modules.some(m=>m.items.some(done));
+    const banner=first ? {first:routing.lessonPath(moduleBy("76"),roleBy("backend"))} :
+      lesson ? {
+        track:trackFor(lesson).name,title:current?.title || lesson.title,
+        description:current ? lesson.title : lesson.summary,
+        label:active ? "Вернуться в лабораторию →" : selected ? "Продолжить →" : "Начать урок →",
+        resume(){
+          const target=current || lesson.items.find(t=>!done(t));
+          career=roleBy(session?.assessment?.role) || (savedRole?.blocks.some(b=>b[2].includes(Number(lesson.id))) ?
+            savedRole : roleBy(draftStore.getItem("career:"+target?.id))) || null;
+          if(active) return active===item ? read($("#read").dataset.mode || "task") : select(active);
+          return focusTask ? launch(focusTask) : enterLesson(lesson);
+        }
+      } : undefined;
+    mountCatalogue(campus,session ? undefined : careerView(savedRole || roleBy("backend")),query,banner);
     return;
   }
   const [last,step,tid]=saved(g.key);
@@ -247,3 +231,21 @@ const introductions = {
   ops:["Эксплуатация и выпуск","DevOps объединяет разработку и эксплуатацию вокруг общего процесса выпуска. Команда делает сборки воспроизводимыми, проверяет изменения до публикации и наблюдает за работой сервиса после неё. Для диагностики понадобятся Linux, HTTP и контейнеры."],
   git:["История изменений и совместная работа","Git сохраняет версии проекта и отношения между ними. Сначала научись видеть разницу между сохранённым файлом и подготовленным коммитом. Затем разбери независимую работу в ветках, объединение изменений и обмен с удалённым репозиторием."],
 };
+
+// Live accessors keep the router, editor and study controller on the same session.
+let session=null, career=null;
+const {
+  modal,loadCourse,locate,byID,moduleBy,roleBy,blockModules,blockKey,professions,careerView,careerBlock,
+  assessmentIds,assessment,showRole,showProfessions,enterLesson,returnToOutline,restoreSession,
+  watch,codeKey,transition,markCheck,openRoundTask,move,summary,setup,inspectLab,roadmap
+}=ForgeTask.mountStudy({
+  draftStore,roundStore,openPage,done,trackFor,catalog,courseMove,learn,action,select,
+  overview:lab.overview,localAtlas:window.localAtlas,
+  get state(){return state}, get tracks(){return tracks}, get routing(){return routing},
+  get moduleNow(){return moduleNow}, get item(){return item}, resetItem(){item=null},
+  get run(){return run}, get passedRun(){return passedRun},
+  get session(){return session}, set session(value){session=value},
+  get career(){return career}, set career(value){career=value},
+  get scope(){return scope}, set scope(value){scope=value},
+  get busy(){return busy}, set busy(value){busy=value}
+});
