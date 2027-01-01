@@ -4,11 +4,11 @@
 #campus .routeLink:is(.back,.hit,.lessonLink,.bankTask,.openLesson):hover,nav a.sub:hover {background:#f0edff;color:#4633a1}
 #campus .routeLink.bankTask {padding:12px 20px}
 nav a.sub {display:flex;align-items:center;font-size:13px;width:100%;padding:10px 12px 10px 18px}
-forge-trail {display:flex;align-items:center;min-width:0;gap:3px}
-forge-trail a {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:7px 9px;color:#433478;font-weight:600}
-forge-trail a:hover {background:#f0edff}
-forge-trail span {color:#b4afc8}
-forge-trail b {font-weight:500;margin-left:6px}
+#crumb {display:flex;align-items:center;min-width:0;gap:3px}
+#crumb a {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:7px 9px;color:#433478;font-weight:600}
+#crumb a:hover {background:#f0edff}
+#crumb span {color:#b4afc8}
+#crumb b {font-weight:500;margin-left:6px}
 .courseLibrary {display:block}
 #campus .courseGroups>section {margin:24px 0 34px}
 #campus .courseGroups>section>h3 {font-size:14px;letter-spacing:.04em;text-transform:uppercase;color:#68647b;display:flex;align-items:center;gap:16px}
@@ -24,7 +24,7 @@ forge-trail b {font-weight:500;margin-left:6px}
 #campus .results:empty {display:none}
 #campus .results .hit {padding-left:34px}
 @media(min-width:741px) and (max-width:1160px) {
-  forge-trail b,forge-trail span:last-of-type {display:none}
+  #crumb b,#crumb span:last-of-type {display:none}
 }
 @media(prefers-reduced-motion:no-preference) {
   @keyframes forgeEnter {from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
@@ -64,3 +64,11 @@ forge-trail b {font-weight:500;margin-left:6px}
   display:block; width:100%; max-width:490px; height:auto;
   margin:12px auto; font:13px system-ui,sans-serif;
 }
+
+#modeMenu,#modeMenu>div {display:contents}
+#bar #more {display:inline-flex;align-items:center;justify-content:center}
+#bar #drawer {z-index:20;max-width:calc(100vw - 24px);max-height:calc(100dvh - 90px);overflow:auto}
+#bar #drawer button {display:flex;align-items:center;gap:12px;padding:12px;color:var(--ink);background:white}
+#bar #drawer button:is(:hover,:focus-visible) {background:var(--tint);color:var(--accent-ink)}
+#bar #drawer button svg {flex:none;color:var(--accent)}
+#bar #modeMenu button:focus-visible {outline:2px solid var(--accent);outline-offset:1px}

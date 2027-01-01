@@ -1,3 +1,4 @@
+import {link} from "./Navigation"
 import {useLayoutEffect,useRef,useState} from "react"
 import {BookOpen,Check,ArrowLeft} from "lucide-react"
 
@@ -7,7 +8,6 @@ export type TrackProps={
   name:string;title:string;description:string;intro:[string,string];model:boolean
   lessons:Lesson[];resume?:{id:string;label:string;path:string}
 }
-const link=(path:string)=>({href:(location.protocol==="file:"?"#":"")+path,"data-forge":path})
 const fold=(s:string)=>s.toLowerCase().replaceAll("ё","е").trim()
 function Mark({done}:{done:boolean}){
   return <span className="unitMark" aria-label={done?"Решено":"Не решено"}>{done&&<Check size={14} aria-hidden/>}</span>

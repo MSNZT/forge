@@ -1,3 +1,4 @@
+import {href} from "./Navigation"
 import {Course as Syllabus,type TrackProps} from "./Course"
 import {StudyPlan,type Career} from "./Careers"
 import {useState} from "react"
@@ -7,8 +8,8 @@ import {CodeXml,Cpu,Terminal,Database,Boxes,Workflow,Globe,Network,Table2,
   ChartColumn,Activity,MessagesSquare,Server,GitBranch,BookOpen,ArrowUpRight,Search} from "lucide-react"
 
 type Track={key:string;name:string;description:string;lessons:number;total:number;passed:number}
-type Hit={href:string;title:string;kind:"lessonLink"|"searchLesson"|"hit";track?:string;excerpt?:[string,string,string]}
-type Props={plan?:Career;courses:Track[];reading:boolean;search:(query:string)=>Hit[];remember:(query:string)=>void}
+export type Hit={href:string;title:string;kind:"lessonLink"|"searchLesson"|"hit";track?:string;excerpt?:[string,string,string]}
+type Props={query?:string;plan?:Career;courses:Track[];reading:boolean;search:(query:string)=>Hit[];remember:(query:string)=>void}
 const icons:Record<string,typeof CodeXml>={
   go:CodeXml,systems:Cpu,linux:Terminal,data:Database,containers:Boxes,algo:Workflow,
   web:Globe,design:Network,model:Table2,analytics:ChartColumn,reliability:Activity,
@@ -21,7 +22,6 @@ const groups:[string,string[]][]=[
   ["Архитектура и очереди",["design","events"]]
 ]
 const planned=new Set(groups.flatMap(([,keys])=>keys))
-const href=(path:string)=>location.protocol==="file:"?"#"+path:path
 
 function Course({course:c,reading}:{course:Track;reading:boolean}){
   const Icon=icons[c.key]||BookOpen
@@ -39,8 +39,8 @@ function Course({course:c,reading}:{course:Track;reading:boolean}){
   </a>
 }
 
-function Library({plan,courses,reading,search,remember}:Props){
-  const [query,setQuery]=useState("")
+function Library({query:initial="",plan,courses,reading,search,remember}:Props){
+  const [query,setQuery]=useState(initial)
   const hits=query.trim()?search(query):null
   const extra=courses.filter(c=>!planned.has(c.key)).map(c=>c.key)
   const sections:[string,string[]][]=[...groups,["Другие направления",extra]]
@@ -49,7 +49,7 @@ function Library({plan,courses,reading,search,remember}:Props){
     <div className="sectionTitle">
       <h2>Направления</h2>
       <label className="librarySearch"><Search size={18} aria-hidden/>
-        <input type="search" placeholder="Урок, термин или задача" aria-label="Урок, термин или задача"
+        <input type="search" defaultValue={initial} placeholder="Урок, термин или задача" aria-label="Урок, термин или задача"
           onInput={e=>{const value=e.currentTarget.value;setQuery(value);remember(value)}}/>
       </label>
     </div>

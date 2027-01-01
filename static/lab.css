@@ -60,8 +60,8 @@ body,#bar button,#campus :is(button,input,select),#read :is(button,h1,h2,h3,.eye
 #bar #brand {letter-spacing:-.05em;color:#142838}
 #bar {box-shadow:0 2px 6px #163c4905}
 #bar button,body:not(.portal) .tabs button {border-radius:9px}
-#bar forge-trail a,#campus .routeLink.back {color:var(--accent)}
-#bar forge-trail a:hover,#campus .routeLink:is(.back,.hit,.lessonLink,.bankTask,.openLesson):hover {background:var(--tint);color:var(--accent-ink)}
+#bar #crumb a,#campus .routeLink.back {color:var(--accent)}
+#bar #crumb a:hover,#campus .routeLink:is(.back,.hit,.lessonLink,.bankTask,.openLesson):hover {background:var(--tint);color:var(--accent-ink)}
 #bar :focus-visible,#campus .routeLink:focus-visible,#read button:focus-visible {outline:3px solid var(--accent-line);outline-offset:3px}
 #campus progress,#bar progress {accent-color:var(--accent-line)}
 #campus progress::-webkit-progress-bar,#bar progress::-webkit-progress-bar {background:#e6e9f2;border-radius:8px}

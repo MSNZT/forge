@@ -1,3 +1,4 @@
+import {link} from "./Navigation"
 import {useState} from "react"
 import {createRoot,type Root} from "react-dom/client"
 import {flushSync} from "react-dom"
@@ -7,9 +8,6 @@ type Lesson={title:string;path:string;solved:number;total:number}
 type Block={name:string;goal:string;passed:boolean;vm:boolean;lessons:Lesson[];path:string}
 export type Career={key:string;name:string;result:string;path:string;blocks:Block[]}
 type Page={careers:Career[]}|{role:Career;index?:number;remember:(path:string)=>void;assess?:(index:number,exam:boolean)=>void}
-function link(path:string){
-  return {href:(location.protocol==="file:"?"#":"")+path,"data-forge":path}
-}
 function totals(lessons:Lesson[]){
   return lessons.reduce((sum,l)=>({solved:sum.solved+l.solved,total:sum.total+l.total}),{solved:0,total:0})
 }

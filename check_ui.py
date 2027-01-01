@@ -97,6 +97,15 @@ window.addEventListener("load", async () => {
         window.confirm=originalConfirm;
       }
     }
+    expect($("#crumb [aria-current=page]")?.textContent==="Заметки" &&
+      $("#crumb a")?.dataset.forge.startsWith("/careers/backend"),"Путь к уроку с профессией");
+    const more=$("#more");
+    more.focus();
+    more.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowDown",bubbles:true,cancelable:true}));
+    expect(!$("#drawer").hidden && document.activeElement===$("#drawer button"),"Клавиатура открывает режимы");
+    document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}));
+    await Promise.resolve();
+    expect($("#drawer").hidden && document.activeElement===more,"Возврат фокуса из меню");
     const outlineSearch=$("#outline #search");
     const outlineTitle=$("#outline .unitTitle.current");
     expect(outlineTitle?.getAttribute("aria-expanded")==="true","Открыт текущий урок");
@@ -147,6 +156,11 @@ window.addEventListener("load", async () => {
     jumpToTheory.click();
     await idle();
     expect($("#read .foundPassage")?.textContent.includes("CompareAndSwap"),"Переход к совпадению");
+    await jump(-1);
+    expect($(".courseLibrary input")?.value==="compareandswap" && $(".courseLibrary .searchLesson mark"),
+      "Назад восстанавливает запрос и результаты");
+    await jump(1);
+    expect($("#read .foundPassage")?.textContent.includes("CompareAndSwap"),"Вперёд возвращает совпадение");
     catalog();
     document.querySelector('a[href="/tracks/linux"]').click();
     await idle();

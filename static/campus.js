@@ -2,7 +2,7 @@
 const campus = $("#campus"),
   E = element,
   B = button;
-let tracks, scope;
+let tracks, scope, routing, lessonText;
 const tasksFor = m => m.items;
 const locate = t => state.modules.find(m => m.items.includes(t) || m.assessments?.includes(t));
 const trackFor = (m) => tracks.find((t) => t.ids.includes(m.id));
@@ -16,8 +16,7 @@ const heading = (label, title, desc) => {
   return d;
 };
 function closeDrawer() {
-  $("#drawer").hidden = true;
-  $("#more").setAttribute("aria-expanded", "false");
+  $("#modeMenu").dispatchEvent(new Event("dismiss"));
 }
 function openPage(kind) {
   document.body.classList.remove("full", "show", "reading");
@@ -61,32 +60,20 @@ function saved(key) {
 }
 function bootCampus(data) {
   tracks = data.school.tracks;
-  const menu = $("#drawer");
-  for (const [id, title] of [
-    ["practice", "Практика"],
-    ["shift", "Дежурство"],
-    ["interview", "Собеседование"],
-    ["atlas", "Анимации алгоритмов"],
-    ["path", "Связи между темами"],
-    ["help", "Помощь"],
-  ]) {
-    menu.append(
-      B(title, () => {
-        closeDrawer();
-        $("#" + id).click();
-      }),
-    );
-  }
-  $("#more").onclick = () => {
-    menu.hidden = !menu.hidden;
-    $("#more").setAttribute("aria-expanded", String(!menu.hidden));
-  };
-  document.addEventListener("click", (ev) => {
-    if (!menu.contains(ev.target) && !ev.target.closest("#more")) closeDrawer();
+  lessonText=ForgeTask.createSearch({tracks,modules:data.modules,coaching:data.school.coaching,route:()=>routing,trackFor});
+  routing=ForgeTask.createNavigation({
+    get busy(){return busy},get run(){return run},set run(value){run=value},
+    get passedRun(){return passedRun},get token(){return state.token},
+    get item(){return item},get moduleNow(){return moduleNow},get session(){return session},
+    get career(){return career},set career(value){career=value},
+    store:roundStore,byID,locate,done,roleBy,trackFor,catalog,hasTrack:key=>tracks.some(t=>t.key===key),
+    showRole,showProfessions,select,transition,read,focus:lessonText.focus,watch,
+    missing(link){
+      openPage("missing");
+      campus.append(heading("404","Урок не найден","Проверь адрес или выбери тему из каталога."),link);
+    }
   });
-  document.addEventListener("keydown", (ev) => {
-    if (ev.key === "Escape") closeDrawer();
-  });
+  ForgeTask.mountModeMenu($("#modeMenu"));
   $("#brand").onclick = $("#topics").onclick = () => catalog();
   $("#professions").onclick = () => {
     const b=moduleNow && careerBlock(moduleNow);
@@ -95,12 +82,24 @@ function bootCampus(data) {
   };
   return routing.init(data);
 }
+function mountCatalogue(host,plan,query){
+  const courses=tracks.map(t=>{
+    const tasks=t.ids.flatMap(moduleByItems);
+    return {key:t.key,name:t.name,description:t.description,lessons:t.ids.length,
+      total:tasks.length,passed:tasks.filter(done).length};
+  });
+  ForgeTask.mountLibrary(host,{
+    plan,courses,query,reading:!!state.reading,remember:value=>routing.rememberSearch(value),
+    search:lessonText.search
+  });
+}
 const moduleByItems = id => moduleBy(id).items;
-function catalog(key) {
+function catalog(key,query="") {
   career=null;
   openPage("tracks");
   const g = tracks.find((t) => t.key === key);
-  routing.catalogue(g);
+  if(!g&&query)routing.rememberSearch(query);
+  else routing.catalogue(g);
   if (!g) {
     const lastTrack = tracks.find(t => t.key === draftStore.getItem("campusLab")) || tracks[0];
     const [lastLesson,lastMode,lastTask] = saved(lastTrack.key);
@@ -145,7 +144,7 @@ function catalog(key) {
     }
     const library=E("section","","courseLibrary");
     campus.append(library);
-    mountCatalogue(library,session ? undefined : careerView(savedRole || roleBy("backend")));
+    mountCatalogue(library,session ? undefined : careerView(savedRole || roleBy("backend")),query);
     return;
   }
   const [last,step,tid]=saved(g.key);

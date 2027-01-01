@@ -24,8 +24,6 @@
     <script defer src="/static/runtime-lab.js"></script>
     <script defer src="/static/postgres.js"></script>
     <script defer src="/static/checkout.js"></script>
-    <script defer src="/static/library.js"></script>
-    <script defer src="/static/router.js"></script>
     <script defer src="/static/campus.js"></script>
     <script defer src="/static/professions.js"></script>
     <link rel="stylesheet" href="/static/lab.css" />
@@ -50,20 +48,13 @@
         <button id="topics">Направления</button>
         <header>
           <button id="menu" aria-controls="outline" aria-label="Содержание" aria-expanded="false">Содержание</button>
-          <forge-trail class="crumb" id="crumb" role="navigation"></forge-trail>
+          <div class="crumb" id="crumb" role="navigation" aria-label="Путь к уроку"></div>
           <span class="space"></span>
           <span id="total"></span><progress id="progress" aria-label="Прогресс"></progress>
           <button id="help" title="Как работать" aria-label="Как работать">?</button>
         </header>
         <div class="space"></div>
-        <button
-          id="more"
-          aria-label="Дополнительные режимы"
-          aria-expanded="false"
-        >
-          •••
-        </button>
-        <div id="drawer" hidden></div>
+        <div id="modeMenu"></div>
       </div>
     </div>
     <div id="campus" class="wrap"><p>Загружаем курс…</p></div>

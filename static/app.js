@@ -547,7 +547,7 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   if(e.key==="Escape"){
-    if(e.isComposing || (e.target===$("#source") && !$("#codeOptions").hidden))return;
+    if(e.isComposing || e.target.closest?.("#modeMenu") || (e.target===$("#source") && !$("#codeOptions").hidden))return;
     document.body.classList.remove("show","full");
     renderTools();
   }

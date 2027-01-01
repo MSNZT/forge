@@ -1,3 +1,4 @@
+import {link} from "./Navigation"
 export {renderTools} from "./Workbench"
 import {Theory,type TheoryProps} from "./Theory"
 import {WritingPanel,type Writing} from "./Course"
@@ -29,8 +30,7 @@ function Steps({steps}:{steps:Step[]}) {
   return <div className="labSteps">
     <span>Задание {index+1} из {steps.length}</span>
     <div role="navigation" aria-label="Задания урока">
-      {steps.map((step,i)=><a key={step.href} data-forge={step.href}
-        href={(location.protocol==="file:"?"#":"")+step.href}
+      {steps.map((step,i)=><a key={step.href} {...link(step.href)}
         className={step.done?"passed":undefined} aria-current={step.current?"step":undefined}
         title={step.title} aria-label={`${i+1}. ${step.title}${step.done?" · выполнено":""}`}>{i+1}</a>)}
     </div>
@@ -134,3 +134,7 @@ export {mountEditor} from "./Editor"
 export {mountTerminal} from "./Terminal"
 export {laboratory,stopParked} from "./Laboratory"
 export {clearOverview,renderOverview} from "./Overview"
+
+export {createNavigation} from "./Navigation"
+export {createSearch} from "./Search"
+export {mountModeMenu} from "./ModeMenu"

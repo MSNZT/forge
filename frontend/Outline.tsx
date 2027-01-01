@@ -1,3 +1,4 @@
+import {href} from "./Navigation"
 import {ReadingIndex,type Reading} from "./ReadingIndex"
 import {createRoot} from "react-dom/client"
 import {flushSync} from "react-dom"
@@ -9,7 +10,6 @@ type Lesson={
   reading?:Reading;count:number;passed:number;path?:string;entries:Entry[]
 }
 type OutlineProps={lessons:Lesson[];toggle:(id:string)=>void}
-const href=(path:string)=>location.protocol==="file:"?"#"+path:path
 
 function TaskLink({entry}:{entry:Entry}){
   const label=<><i className={entry.done?"done":""} aria-hidden>{entry.done&&<Check size={10} strokeWidth={3}/>}</i>{entry.title}</>
