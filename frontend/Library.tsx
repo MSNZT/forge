@@ -41,42 +41,21 @@ function Course({course:c,reading}:{course:Track;reading:boolean}){
   </a>
 }
 
-function Welcome({banner,art,courses,reading}:{banner:Banner;art:string;courses:Track[];reading:boolean}){
-  const lessons=courses.reduce((n,c)=>n+c.lessons,0)
-  const tasks=courses.reduce((n,c)=>n+c.total,0)
-  const first="first" in banner
-  return <section className="resumeCard hero">
-    <div className="heroCopy">
-      <span className="heroBadge"><Terminal size={15} aria-hidden/> Практика в реальном окружении</span>
-      {first ? <>
-        <h1>Освой бэкенд на Go <em>через практику</em></h1>
-        <p>Пиши код в редакторе, проверяй его в настоящем Go-контейнере, разбирай отказы PostgreSQL, Docker и HTTP. Начни с первой функции — остальное подстроится под твой ритм.</p>
-        <div className="heroActions">
-          <a className="routeLink cta" {...link(banner.first)}>Начать первый урок <ArrowUpRight size={17} aria-hidden/></a>
-          <a className="routeLink back" {...link("/careers/backend")}>Программа Go-бэкенда</a>
-        </div>
-      </> : <>
-        <small className="heroEyebrow">{banner.track}</small>
-        <h1>{banner.title}</h1>
-        <p>{banner.description}</p>
-        <div className="heroActions">
-          <button className="cta" onClick={banner.resume}>{banner.label} <ArrowUpRight size={17} aria-hidden/></button>
-        </div>
-      </>}
-      <dl className="heroStats">
-        <div><dt>Направлений</dt><dd>{courses.length}</dd></div>
-        <div><dt>Уроков</dt><dd>{lessons}</dd></div>
-        <div><dt>Заданий</dt><dd>{tasks}</dd></div>
-        <div><dt>Стенды</dt><dd>Go · PG · K8s</dd></div>
-      </dl>
-    </div>
-    <div className="heroVisual" aria-hidden="true">
-      <div className="heroWindow">
-        <div className="heroWindowBar"><i/><i/><i/><span>forge · lab</span></div>
-        <pre><b>$</b>{" go test ./...\n"}<span className="heroOk">ok</span>{"  example.test/orders  0.42s\n"}<b>$</b>{" ./inspect\n"}orders 17 · <span className="heroOk">200 OK</span>{"\n"}events <span className="heroOk">sent</span>{" · redis "}<span className="heroOk">fresh</span></pre>
-      </div>
-      <img className="heroArt" src={art} alt=""/>
-    </div>
+function Welcome({banner,art}:{banner:Banner;art:string}){
+  return <section className="resumeCard">
+    <div>{"first" in banner ? <>
+      <small>Рекомендуемый маршрут · Go-бэкенд</small>
+      <h1>Начни с первой функции на Go</h1>
+      <p>Посчитай стоимость билетов в редакторе справа. Параллельно осваивай терминал Linux и Git. Базы данных понадобятся, когда начнёшь сохранять заказы.</p>
+      <a className="routeLink cta" {...link(banner.first)}>Начать первый урок →</a>
+      <a className="routeLink back" {...link("/careers/backend")}>Программа Go-бэкенда</a>
+    </> : <>
+      <small>{banner.track}</small>
+      <h1>{banner.title}</h1>
+      <p>{banner.description}</p>
+      <button className="cta" onClick={banner.resume}>{banner.label}</button>
+    </>}</div>
+    <img src={art} alt=""/>
   </section>
 }
 
@@ -88,7 +67,7 @@ function Library({query:initial="",plan,courses,reading,search,remember}:Props){
   return <>
     {plan && <StudyPlan role={plan}/>}
     <div className="sectionTitle">
-      <div className="sectionLead"><small>Учебная карта</small><h2>Направления</h2><p>Выбери тему или продолжай с того места, где остановился. Theory, практика и проверка собраны в одном уроке.</p></div>
+      <h2>Направления</h2>
       <label className="librarySearch"><Search size={18} aria-hidden/>
         <input type="search" defaultValue={initial} placeholder="Урок, термин или задача" aria-label="Урок, термин или задача"
           onInput={e=>{const value=e.currentTarget.value;setQuery(value);remember(value)}}/>
@@ -115,7 +94,7 @@ export function mountLibrary(host:HTMLElement,props:Props){
   const next=createRoot(host)
   root=next
   flushSync(()=>next.render(<>
-    {props.banner && <Welcome banner={props.banner} art={props.art} courses={props.courses} reading={props.reading}/>}
+    {props.banner && <Welcome banner={props.banner} art={props.art}/>}
     {props.training && <NextPractice training={props.training}/>}
     <section className="courseLibrary"><Library {...props}/></section>
   </>))

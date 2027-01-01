@@ -3,12 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#0f766e" />
     <title>Forge · Инженерный практикум</title>
     <link rel="stylesheet" href="/static/vendor/xterm.css" />
     <link rel="stylesheet" href="/static/fonts.css" />
     <link rel="stylesheet" href="/static/style.css" />
-    <script defer src="/static/theme.js"></script>
     <script defer src="/static/vendor/xterm.js"></script>
     <script defer src="/static/vendor/addon-fit.js"></script>
     <script defer src="/static/lab.js"></script>
@@ -21,18 +19,22 @@
     <link rel="stylesheet" href="/static/trace.css" />
     <script defer src="/static/campus.js"></script>
     <link rel="stylesheet" href="/static/lab.css" />
-    <link rel="stylesheet" href="/static/forge.css" />
   </head>
   <body class="portal">
     <div id="bar">
       <div class="wrap">
         <button id="brand" aria-label="Forge, на главную">
-          <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
-            <rect width="32" height="32" rx="9" class="brandBg"/>
-            <path d="M8 11l5 5-5 5" class="brandGlyph"/>
-            <path d="M16 21h8" class="brandGlyph"/>
-          </svg>
-          <span>forge</span>
+          <svg
+            width="32"
+            height="32"
+            viewBox="0 0 32 32"
+            fill="#6048db"
+            aria-hidden="true"
+          >
+            <path
+              d="M1 8 16 1l15 7-15 7zM1 13l15 7 15-7v5l-15 7L1 18zM1 22l15 7 15-7v3l-15 7-15-7z"
+            /></svg
+          >forge
         </button>
         <button id="professions">Профессии</button>
         <button id="topics">Направления</button>
@@ -43,14 +45,6 @@
           <span id="total"></span><progress id="progress" aria-label="Прогресс"></progress>
           <button id="help" title="Как работать" aria-label="Как работать">?</button>
         </header>
-        <button id="theme" class="iconButton" type="button" aria-label="Переключить тему">
-          <svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
-          </svg>
-          <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
-          </svg>
-        </button>
         <div class="space"></div>
         <div id="modeMenu"></div>
       </div>

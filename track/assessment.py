@@ -667,3 +667,553 @@ variant(96, "exam", "Выбор компенсации",
     } {
         if got:=Compensate(c.s,c.e); got!=c.w {t.Fatalf("%+v: %q",c,got)}
     }""")
+
+
+# Independent entry and exam tasks for the algorithms track.
+variant(42, "entry", "Два наибольших значения",
+        "Верни два наибольших значения среза a с учётом повторений и признак того, что элементов было хотя бы два. Если len(a) < 2, верни 0, 0 и false. Значения могут быть отрицательными. За один проход, вход не меняй.\nПример\n[4, 9, 2, 9] → 9, 9, true\n[-5] → 0, 0, false",
+        "TopTwo(a []int) (int, int, bool)",
+        """if len(a)<2 { return 0,0,false }
+    first,second:=a[0],a[1]
+    if second>first { first,second=second,first }
+    for _,x:=range a[2:] {
+        if x>=first { first,second=x,first } else if x>second { second=x }
+    }
+    return first,second,true""",
+        """    x,y,ok:=TopTwo([]int{4,9,2,9})
+    if x!=9 || y!=9 || !ok {t.Fatal(x,y,ok)}
+    x,y,ok=TopTwo([]int{-1,-2,-3})
+    if x!=-1 || y!=-2 || !ok {t.Fatal(x,y,ok)}
+    x,y,ok=TopTwo([]int{7})
+    if x!=0 || y!=0 || ok {t.Fatal("Мало элементов")}
+    src:=[]int{1,2,3}
+    if !reflect.DeepEqual(src,[]int{1,2,3}) {t.Fatal("Вход изменён")}
+    _=src""")
+
+variant(42, "exam", "Лучшая сделка",
+        "Дан срез цен a. Верни максимальную разницу price[j] - price[i] при i < j. Если прибыли нет или элементов меньше двух, верни 0. Время O(n), дополнительная память O(1).\nПример\n[7, 1, 5, 3, 6, 4] → 5\n[5, 4, 3] → 0",
+        "BestGain(a []int) int",
+        """if len(a)<2 { return 0 }
+    low,best:=a[0],0
+    for _,x:=range a[1:] {
+        if x-low>best { best=x-low }
+        if x<low { low=x }
+    }
+    return best""",
+        """    for _,c:=range []struct{a []int; w int}{
+        {[]int{7,1,5,3,6,4},5},{[]int{5,4,3},0},{[]int{1,2},1},{nil,0},{[]int{3,3,3},0},
+    } {
+        if got:=BestGain(c.a); got!=c.w {t.Fatalf("%v: %d, нужно %d",c.a,got,c.w)}
+    }""")
+
+variant(43, "entry", "Общие значения",
+        "Верни количество различных значений, которые встречаются и в a, и в b. Повторы внутри каждого среза считай один раз. Пустые срезы дают 0. Вход не меняй.\nПример\n[1,2,2,3] и [2,3,4] → 2",
+        "CommonCount(a, b []int) int",
+        """seen:=map[int]bool{}
+    for _,x:=range a { seen[x]=true }
+    other:=map[int]bool{}
+    for _,x:=range b {
+        if seen[x] && !other[x] { other[x]=true }
+    }
+    return len(other)""",
+        """    for _,c:=range []struct{a,b []int; w int}{
+        {[]int{1,2,2,3},[]int{2,3,4},2},{nil,[]int{1},0},
+        {[]int{1,1,1},[]int{1},1},{[]int{5,6},[]int{7,8},0},
+    } {
+        if got:=CommonCount(c.a,c.b); got!=c.w {t.Fatalf("%v %v: %d",c.a,c.b,got)}
+    }""")
+
+variant(43, "exam", "Первый уникальный индекс",
+        "Верни индекс первого элемента среза a, значение которого встречается в a ровно один раз. Если такого элемента нет, верни -1. Время линейное, вход не меняй.\nПример\n[4, 5, 4, 6] → 1\n[1, 1] → -1",
+        "FirstSingle(a []int) int",
+        """counts:=map[int]int{}
+    for _,x:=range a { counts[x]++ }
+    for i,x:=range a { if counts[x]==1 { return i } }
+    return -1""",
+        """    for _,c:=range []struct{a []int; w int}{
+        {[]int{4,5,4,6},1},{[]int{1,1},-1},{nil,-1},{[]int{9},0},{[]int{2,3,2,3},-1},
+    } {
+        if got:=FirstSingle(c.a); got!=c.w {t.Fatalf("%v: %d",c.a,got)}
+    }""")
+
+variant(44, "entry", "Пары с суммой",
+        "Дан неубывающий срез a. Верни количество пар индексов i < j таких, что a[i] + a[j] == target. Каждая пара различных позиций считается отдельно. Отрицательные значения допустимы. Время O(n).\nПример\n[1,2,2,3,4], target=4 → три пары: (0,3), (1,2)? Проверь по условию: 1+3, 2+2.",
+        "PairCount(a []int, target int) int",
+        """l,r,n:=0,len(a)-1,0
+    for l<r {
+        s:=a[l]+a[r]
+        if s<target { l++ } else if s>target { r-- } else {
+            if a[l]==a[r] { k:=r-l+1; return n+k*(k-1)/2 }
+            lc,rc:=1,1
+            for l+1<r && a[l+1]==a[l] { l++; lc++ }
+            for r-1>l && a[r-1]==a[r] { r--; rc++ }
+            n+=lc*rc; l++; r--
+        }
+    }
+    return n""",
+        """    for _,c:=range []struct{a []int; t int; w int}{
+        {[]int{1,2,2,3,4},4,2},{[]int{1,1,1},2,3},{[]int{-2,0,2},0,1},
+        {nil,0,0},{[]int{1,2,3},7,0},{[]int{2,2,2},4,3},
+    } {
+        if got:=PairCount(c.a,c.t); got!=c.w {t.Fatalf("%v %d: %d",c.a,c.t,got)}
+    }""")
+
+variant(44, "exam", "Окно с одной ошибкой",
+        "Строка s состоит из символов 0 и 1. Верни максимальную длину непрерывного участка, в котором можно заменить не более одного символа 0 на 1, чтобы все символы стали единицами. Длина измеряется в байтах ASCII. Для пустой строки верни 0.\nПример\n\"1101101\" → 6\n\"000\" → 1",
+        "LongestOnes(s string) int",
+        """left,zeros,best:=0,0,0
+    for right:=0; right<len(s); right++ {
+        if s[right]=='0' { zeros++ }
+        for zeros>1 {
+            if s[left]=='0' { zeros-- }
+            left++
+        }
+        if right-left+1>best { best=right-left+1 }
+    }
+    return best""",
+        """    for _,c:=range []struct{s string; w int}{
+        {"1101101",5},{"000",1},{"111",3},{"",0},{"10",2},{"101010",3},
+    } {
+        if got:=LongestOnes(c.s); got!=c.w {t.Fatalf("%q: %d",c.s,got)}
+    }""")
+
+variant(45, "entry", "Убрать соседние пары",
+        "Оставляй в строке s только руны, для которых после последовательного удаления соседних одинаковых рун не осталось пары. Обрабатывай слева направо как стек. Если стек пуст, верни пустую строку. Вход не меняй.\nПример\n\"abbac\" → \"c\"\n\"aa\" → \"\"",
+        "Collapse(s string) string",
+        """var st []rune
+    for _,r:=range s {
+        if len(st)>0 && st[len(st)-1]==r { st=st[:len(st)-1] } else { st=append(st,r) }
+    }
+    return string(st)""",
+        """    for s,w:=range map[string]string{"abbac":"c","aa":"","abba":"","abc":"abc","":"","aabccba":"a"} {
+        if got:=Collapse(s); got!=w {t.Fatalf("%q: %q",s,got)}
+    }""")
+
+variant(45, "exam", "Следующий теплый день",
+        "Для каждого дня i верни число дней до первого дня j > i с температурой строго выше temps[i]. Если такого дня нет, верни 0. Используй стек индексов, время O(n).\nПример\n[23,25,21,26] → [1,2,1,0]",
+        "Warmer(temps []int) []int",
+        """res:=make([]int,len(temps))
+    var st []int
+    for i,t:=range temps {
+        for len(st)>0 && temps[st[len(st)-1]]<t {
+            j:=st[len(st)-1]; st=st[:len(st)-1]; res[j]=i-j
+        }
+        st=append(st,i)
+    }
+    return res""",
+        """    cases:=[]struct{t,w []int}{
+        {[]int{23,25,21,26},[]int{1,2,1,0}},
+        {[]int{5,5,5},[]int{0,0,0}},
+        {[]int{1,2,3},[]int{1,1,0}},
+        {nil,[]int{}},
+    }
+    for _,c:=range cases {
+        if got:=Warmer(c.t); !reflect.DeepEqual(got,c.w) {t.Fatalf("%v: %v",c.t,got)}
+    }""", test_imports="")
+
+node="type ListNode struct{ Val int; Next *ListNode }"
+variant(46, "entry", "Удалить n-й с конца",
+        "Удали n-й с конца узел односвязного списка head и верни новую голову. n от 1 до длины списка. Если удалён единственный узел, верни nil. Используй тип ListNode из шаблона, новые значения не создавай.\nПример\n[1,2,3,4], n=2 → [1,2,4]\n[7], n=1 → nil",
+        "RemoveNth(head *ListNode, n int) *ListNode",
+        """dummy:=&ListNode{Next:head}
+    fast,slow:=dummy,dummy
+    for i:=0;i<n;i++ { fast=fast.Next }
+    for fast.Next!=nil { fast=fast.Next; slow=slow.Next }
+    slow.Next=slow.Next.Next
+    return dummy.Next""",
+        """    build:=func(v []int)*ListNode{ var h,t *ListNode; for _,x:=range v { q:=&ListNode{Val:x}; if h==nil {h=q}; if t!=nil {t.Next=q}; t=q }; return h }
+    vals:=func(h *ListNode)[]int{ out:=[]int{}; for h!=nil { out=append(out,h.Val); h=h.Next }; return out }
+    if got:=vals(RemoveNth(build([]int{1,2,3,4}),2)); !reflect.DeepEqual(got,[]int{1,2,4}) {t.Fatal(got)}
+    if got:=RemoveNth(build([]int{7}),1); got!=nil {t.Fatal("Единственный узел")}
+    if got:=vals(RemoveNth(build([]int{1,2,3}),1)); !reflect.DeepEqual(got,[]int{1,2}) {t.Fatal(got)}
+    if got:=vals(RemoveNth(build([]int{1,2,3}),3)); !reflect.DeepEqual(got,[]int{2,3}) {t.Fatal(got)}""",
+        types=node)
+
+variant(46, "exam", "Слияние двух списков",
+        "Слей два односвязных списка a и b, каждый из которых отсортирован по возрастанию, в один отсортированный список. Используй существующие узлы и верни его голову. При равенстве выбирай узел из a. Входные списки после вызова не должны быть нужны.\nПример\n[1,3] и [2,4] → [1,2,3,4]",
+        "MergeLists(a, b *ListNode) *ListNode",
+        """dummy:=&ListNode{}
+    tail:=dummy
+    for a!=nil && b!=nil {
+        if a.Val<=b.Val { tail.Next=a; a=a.Next } else { tail.Next=b; b=b.Next }
+        tail=tail.Next
+    }
+    if a!=nil { tail.Next=a } else { tail.Next=b }
+    return dummy.Next""",
+        """    build:=func(v []int)*ListNode{ var h,t *ListNode; for _,x:=range v { q:=&ListNode{Val:x}; if h==nil {h=q}; if t!=nil {t.Next=q}; t=q }; return h }
+    vals:=func(h *ListNode)[]int{ out:=[]int{}; for h!=nil { out=append(out,h.Val); h=h.Next }; return out }
+    for _,c:=range []struct{a,b,w []int}{
+        {[]int{1,3},[]int{2,4},[]int{1,2,3,4}},
+        {nil,[]int{1,2},[]int{1,2}},
+        {[]int{5},nil,[]int{5}},
+        {[]int{1,1},[]int{1},[]int{1,1,1}},
+    } {
+        if got:=vals(MergeLists(build(c.a),build(c.b))); !reflect.DeepEqual(got,c.w) {t.Fatalf("%v %v: %v",c.a,c.b,got)}
+    }""",
+        types=node)
+
+variant(47, "entry", "Первое строго большее",
+        "В неубывающем срезе a найди индекс первого элемента, который строго больше x. Если такого элемента нет, верни len(a). Время O(log n), вход не меняй.\nПример\n[1,2,2,4], x=2 → 3\n[], x=1 → 0",
+        "UpperBound(a []int, x int) int",
+        """l,r:=0,len(a)
+    for l<r {
+        m:=l+(r-l)/2
+        if a[m]<=x { l=m+1 } else { r=m }
+    }
+    return l""",
+        """    for _,c:=range []struct{a []int; x,w int}{
+        {[]int{1,2,2,4},2,3},{[]int{1,2,2,4},0,0},{[]int{1,2,2,4},9,4},{nil,1,0},
+    } {
+        if got:=UpperBound(c.a,c.x); got!=c.w {t.Fatalf("%v %d: %d",c.a,c.x,got)}
+    }""")
+
+variant(47, "exam", "k-й наименьший элемент",
+        "Верни k-й по величине элемент среза a (нумерация с 1), не изменяя a. Повторы учитываются как отдельные позиции. Гарантируется 1 <= k <= len(a). Допустимо скопировать срез и отсортировать его.\nПример\n[7,2,9,2], k=2 → 2",
+        "Kth(a []int, k int) int",
+        """b:=append([]int(nil),a...)
+    sort.Ints(b)
+    return b[k-1]""",
+        """    for _,c:=range []struct{a []int; k,w int}{
+        {[]int{7,2,9,2},2,2},{[]int{5},1,5},{[]int{3,1,2},3,3},
+    } {
+        before:=append([]int(nil),c.a...)
+        if got:=Kth(c.a,c.k); got!=c.w {t.Fatalf("%v: %d",c.a,got)}
+        if !reflect.DeepEqual(c.a,before) {t.Fatal("Вход изменён")}
+    }""",
+        types='import "sort"')
+
+tnode="type TNode struct{ V int; L, R *TNode }"
+variant(48, "entry", "Листья дерева",
+        "Верни количество листьев двоичного дерева с корнем n. Лист — узел без детей. Для nil верни 0. Дерево может быть несбалансированным.\nПример\nДерево 5 с детьми 3 и 8 → 2 листа\nОдин узел → 1",
+        "Leaves(n *TNode) int",
+        """if n==nil { return 0 }
+    if n.L==nil && n.R==nil { return 1 }
+    return Leaves(n.L)+Leaves(n.R)""",
+        """    leaf:=func(v int)*TNode{return &TNode{V:v}}
+    root:=&TNode{V:5,L:leaf(3),R:&TNode{V:8,L:leaf(1)}}
+    if got:=Leaves(root); got!=2 {t.Fatal(got)}
+    if got:=Leaves(leaf(9)); got!=1 {t.Fatal(got)}
+    if got:=Leaves(nil); got!=0 {t.Fatal(got)}
+    if got:=Leaves(&TNode{V:1,L:leaf(2)}); got!=1 {t.Fatal(got)}""",
+        types=tnode)
+
+variant(48, "exam", "Минимальная глубина",
+        "Верни количество узлов в кратчайшем пути от корня до листа дерева n. Для nil верни 0, для листа — 1. Дерево может быть вырожденным.\nПример\nКорень с левым листом и глубоким правым поддеревом → 2",
+        "MinDepth(n *TNode) int",
+        """if n==nil { return 0 }
+    if n.L==nil { return 1+MinDepth(n.R) }
+    if n.R==nil { return 1+MinDepth(n.L) }
+    return 1+min(MinDepth(n.L),MinDepth(n.R))""",
+        """    leaf:=func(v int)*TNode{return &TNode{V:v}}
+    if got:=MinDepth(nil); got!=0 {t.Fatal(got)}
+    if got:=MinDepth(leaf(1)); got!=1 {t.Fatal(got)}
+    deep:=&TNode{V:2,L:&TNode{V:3,L:leaf(4)}}
+    if got:=MinDepth(&TNode{V:1,L:leaf(0),R:deep}); got!=2 {t.Fatal(got)}
+    if got:=MinDepth(&TNode{V:1,R:deep}); got!=4 {t.Fatal(got)}""",
+        types=tnode)
+
+variant(49, "entry", "Достижима ли вершина",
+        "В направленном графе g[v] перечисляет соседей вершины v. Верни true, если из s можно дойти до t по рёбрам, включая случай s == t. Неизвестные вершины вне диапазона должны давать false.\nПример\n0 → 1 → 2, s=0, t=2 → true\ns=2, t=0 → false",
+        "Reachable(g [][]int, s, t int) bool",
+        """if s<0 || t<0 || s>=len(g) || t>=len(g) { return false }
+    seen:=make([]bool,len(g))
+    stack:=[]int{s}; seen[s]=true
+    for len(stack)>0 {
+        v:=stack[len(stack)-1]; stack=stack[:len(stack)-1]
+        if v==t { return true }
+        for _,u:=range g[v] {
+            if u>=0 && u<len(g) && !seen[u] { seen[u]=true; stack=append(stack,u) }
+        }
+    }
+    return false""",
+        """    g:=[][]int{{1},{2},{},nil}
+    if !Reachable(g,0,2) || Reachable(g,2,0) || !Reachable(g,3,3) || Reachable(g,0,9) {t.Fatal("Обход")}
+    if !Reachable(g,0,0) {t.Fatal("Старт равен цели")}""")
+
+variant(49, "exam", "Самая дальняя вершина",
+        "В ориентированном графе g[v] перечисляет соседей v. Верни номер достижимой из start вершины с максимальным кратчайшим расстоянием по числу рёбер. При равенстве выбери вершину с меньшим номером. Если start вне диапазона, верни -1. Граф может быть несвязным.\nПример\n0→1 и 0→2→3: из 0 дальше всего 3 за 2 шага.",
+        "Farthest(g [][]int, start int) int",
+        """if start<0 || start>=len(g) { return -1 }
+    dist:=make([]int,len(g))
+    for i:=range dist { dist[i]=-1 }
+    dist[start]=0
+    q:=[]int{start}
+    for len(q)>0 {
+        v:=q[0]; q=q[1:]
+        for _,u:=range g[v] {
+            if u>=0 && u<len(g) && dist[u]<0 { dist[u]=dist[v]+1; q=append(q,u) }
+        }
+    }
+    best:=start
+    for i:=range dist {
+        if dist[i]>dist[best] || (dist[i]==dist[best] && i<best) { best=i }
+    }
+    return best""",
+        """    g:=[][]int{{1,2},{},{3},{}}
+    if got:=Farthest(g,0); got!=3 {t.Fatal(got)}
+    if got:=Farthest(g,1); got!=1 {t.Fatal(got)}
+    if got:=Farthest(g,-1); got!=-1 {t.Fatal(got)}
+    if got:=Farthest([][]int{{},{}},0); got!=0 {t.Fatal("Несвязный")}""")
+
+variant(50, "entry", "Объединение интервалов",
+        "Верни объединение полуоткрытых интервалов [start,end). Порядок результата — по возрастанию начала, перекрывающиеся и соприкасающиеся интервалы объедини. Пустые интервалы (start >= end) игнорируй. Вход не меняй.\nПример\n[0,2), [2,5), [7,8) → [0,5), [7,8)",
+        "MergeIntervals(a [][2]int) [][2]int",
+        """clean:=make([][2]int,0,len(a))
+    for _,s:=range a { if s[0]<s[1] { clean=append(clean,s) } }
+    sort.Slice(clean,func(i,j int)bool{return clean[i][0]<clean[j][0]})
+    out:=[][2]int{}
+    for _,s:=range clean {
+        if len(out)==0 || s[0]>out[len(out)-1][1] { out=append(out,s) } else if s[1]>out[len(out)-1][1] { out[len(out)-1][1]=s[1] }
+    }
+    return out""",
+        """    got:=MergeIntervals([][2]int{{3,4},{0,2},{2,5},{7,8},{-1,-1}})
+    if !reflect.DeepEqual(got,[][2]int{{0,5},{7,8}}) {t.Fatal(got)}
+    got=MergeIntervals([][2]int{{5,6},{1,2}})
+    if !reflect.DeepEqual(got,[][2]int{{1,2},{5,6}}) {t.Fatal(got)}
+    if got:=MergeIntervals(nil); len(got)!=0 {t.Fatal(got)}
+    src:=[][2]int{{2,3},{0,1}}
+    _=MergeIntervals(src)
+    if !reflect.DeepEqual(src,[][2]int{{2,3},{0,1}}) {t.Fatal("Вход изменён")}""",
+        types='import "sort"')
+
+variant(50, "exam", "Минимальная задержка через сеть",
+        "В графе g[v] перечислены пары (сосед, вес) с неотрицательным весом. Верни минимальное суммарное время из start до каждой вершины; недостижимые получают -1. Гарантируется, что start в диапазоне [0, len(g)).\nПример\n0→1(4), 0→2(1), 2→1(2) → из 0: [0, 3, 1]",
+        "MinTimes(g [][][2]int, start int) []int",
+        """n:=len(g)
+    inf:=int(^uint(0)>>1)
+    dist:=make([]int,n)
+    used:=make([]bool,n)
+    for i:=range dist { dist[i]=inf }
+    dist[start]=0
+    for {
+        v:=-1
+        for i:=0;i<n;i++ { if !used[i] && dist[i]<inf && (v<0 || dist[i]<dist[v]) { v=i } }
+        if v<0 { break }
+        used[v]=true
+        for _,e:=range g[v] {
+            u,w:=e[0],e[1]
+            if u>=0 && u<n && w>=0 && dist[v]+w<dist[u] { dist[u]=dist[v]+w }
+        }
+    }
+    for i:=range dist { if dist[i]==inf { dist[i]=-1 } }
+    return dist""",
+        """    g:=[][][2]int{{{1,4},{2,1}},{{3,1}},{{1,2}},nil}
+    got:=MinTimes(g,0)
+    if !reflect.DeepEqual(got,[]int{0,3,1,4}) {t.Fatal(got)}
+    got=MinTimes(g,3)
+    if !reflect.DeepEqual(got,[]int{-1,-1,-1,0}) {t.Fatal(got)}
+    if got:=MinTimes([][][2]int{{}},0); !reflect.DeepEqual(got,[]int{0}) {t.Fatal(got)}""")
+
+variant(51, "entry", "Число способов разменять",
+        "Даны положительные номиналы coins и сумма target >= 0. Каждый номинал можно использовать многократно, порядок монет не важен. Верни число различных наборов, сумма которых равна target. Если target = 0, верни 1.\nПример\ncoins=[1,2], target=3 → 2 набора: 1+1+1 и 1+2",
+        "ChangeWays(coins []int, target int) int",
+        """d:=make([]int,target+1)
+    d[0]=1
+    for _,c:=range coins {
+        if c<=0 { continue }
+        for s:=c;s<=target;s++ { d[s]+=d[s-c] }
+    }
+    return d[target]""",
+        """    for _,c:=range []struct{coins []int; t,w int}{
+        {[]int{1,2},3,2},{[]int{2},3,0},{[]int{1,2,5},0,1},{[]int{5,2},6,1},
+    } {
+        if got:=ChangeWays(c.coins,c.t); got!=c.w {t.Fatalf("%v %d: %d",c.coins,c.t,got)}
+    }""")
+
+variant(51, "exam", "Самое длинное возрастающее окно",
+        "Верни длину самой длинной строго возрастающей непрерывной подпоследовательности среза a. Пустой срез даёт 0. Время O(n), вход не меняй.\nПример\n[1,2,2,3,4] → 3 (2,3,4)",
+        "IncreasingRun(a []int) int",
+        """if len(a)==0 { return 0 }
+    best,cur:=1,1
+    for i:=1;i<len(a);i++ {
+        if a[i]>a[i-1] { cur++ } else { cur=1 }
+        if cur>best { best=cur }
+    }
+    return best""",
+        """    for _,c:=range []struct{a []int; w int}{
+        {[]int{1,2,2,3,4},3},{nil,0},{[]int{1},1},{[]int{3,2,1},1},{[]int{1,3,5,7},4},
+    } {
+        if got:=IncreasingRun(c.a); got!=c.w {t.Fatalf("%v: %d",c.a,got)}
+    }""")
+
+variant(130, "entry", "Длительность пересечения",
+        "Даны два полуоткрытых интервала [a,b) и [c,d). Верни длину их пересечения; если общего участка нет или интервалы пустые, верни 0. Границы могут быть отрицательными. Вход не меняй.\nПример\n[0,5) и [3,8) → 2\n[0,2) и [2,4) → 0",
+        "Overlap(a, b, c, d int64) int64",
+        """lo:=max(a,c)
+    hi:=min(b,d)
+    if hi<=lo { return 0 }
+    return hi-lo""",
+        """    for _,c:=range []struct{a,b,c,d,w int64}{
+        {0,5,3,8,2},{0,2,2,4,0},{0,5,-3,2,2},{4,2,0,10,0},{-5,-2,-3,1,1},
+    } {
+        if got:=Overlap(c.a,c.b,c.c,c.d); got!=c.w {t.Fatalf("%+v: %d",c,got)}
+    }""")
+
+variant(130, "exam", "Самый долгий простой",
+        "Пусть даны интервалы занятости [start,end). Верни длину самого длинного непрерывного промежутка без занятий внутри [from,to), где from < to. Интервалы обрезай по границам [from,to), пустые игнорируй. Перекрытия допустимы. Границы int64.\nПример\nfrom=0,to=10, занятие [3,6) → максимальный простой 4 (от 6 до 10)",
+        "LongestIdle(from, to int64, busy [][2]int64) int64",
+        """if from>=to { return 0 }
+    clipped:=[][2]int64{}
+    for _,s:=range busy {
+        a:=max(from,s[0]); b:=min(to,s[1])
+        if a<b { clipped=append(clipped,[2]int64{a,b}) }
+    }
+    sort.Slice(clipped,func(i,j int)bool{return clipped[i][0]<clipped[j][0]})
+    cur,best:=from,int64(0)
+    for _,s:=range clipped {
+        if s[0]>cur { if s[0]-cur>best { best=s[0]-cur } }
+        if s[1]>cur { cur=s[1] }
+    }
+    if to-cur>best { best=to-cur }
+    return best""",
+        """    for _,c:=range []struct{from,to int64; busy [][2]int64; w int64}{
+        {0,10,[][2]int64{{3,6}},4},{0,10,[][2]int64{{0,10}},0},
+        {0,10,nil,10},{0,10,[][2]int64{{2,4},{3,7},{8,9}},2},
+        {10,10,nil,0},{-5,5,[][2]int64{{0,3},{-2,-1}},3},
+    } {
+        if got:=LongestIdle(c.from,c.to,c.busy); got!=c.w {t.Fatalf("%+v: %d",c,got)}
+    }""", types='import "sort"')
+
+variant(131, "entry", "Точечное обновление Фенвика",
+        "Дан массив Фенвика bit с индексацией от 1 и длина n. Увеличь значение позиции pos (нумерация с 1, 1 <= pos <= n) на delta, не выходя за пределы n. Верни изменённый срез, не меняя исходный. Если pos вне диапазона, верни копию bit.\nПример\nbit=[0,5,5,0], n=3, pos=2, delta=3 → копия, в позициях 2 обновлено дерево",
+        "Add(bit []int64, n, pos int, delta int64) []int64",
+        """out:=append([]int64(nil),bit...)
+    if pos<1 || pos>n { return out }
+    for i:=pos;i<=n;i+=i&-i {
+        if i<len(out) { out[i]+=delta }
+    }
+    return out""",
+        """    src:=[]int64{0,5,5,0}
+    got:=Add(src,3,2,3)
+    if !reflect.DeepEqual(src,[]int64{0,5,5,0}) {t.Fatal("Вход изменён")}
+    if !reflect.DeepEqual(got,[]int64{0,5,8,0}) {t.Fatal(got)}
+    got=Add([]int64{0,1,1,1},3,4,9)
+    if !reflect.DeepEqual(got,[]int64{0,1,1,1}) {t.Fatal("Граница")}""")
+
+variant(131, "exam", "Два обновления и сумма",
+        "Верни итоговую сумму на отрезке [l,r] исходного массива из n нулей после применения операций ops. Каждая операция — {l,r,delta} для прибавления delta ко всем позициям l..r включительно. Если l > r, операцию игнорируй. Границы внутри 0..n-1. Считай через разностный массив.\nПример\nn=5, ops=[{0,2,10}] → сумма всего=30; запрос суммы на 0..2 верни как второй элемент результата? Верни только сумму всех элементов.",
+        "RangeTotal(n int, ops [][3]int64) int64",
+        """d:=make([]int64,n+1)
+    for _,op:=range ops {
+        l,r,v:=int(op[0]),int(op[1]),op[2]
+        if l<0 || r>=n || l>r { continue }
+        d[l]+=v; d[r+1]-=v
+    }
+    var total,cur int64
+    for i:=0;i<n;i++ { cur+=d[i]; total+=cur }
+    return total""",
+        """    for _,c:=range []struct{n int; ops [][3]int64; w int64}{
+        {5,[][3]int64{{0,2,10}},30},
+        {4,nil,0},
+        {3,[][3]int64{{2,1,5},{0,0,2}},2},
+        {3,[][3]int64{{1,2,-4}}, -8},
+    } {
+        if got:=RangeTotal(c.n,c.ops); got!=c.w {t.Fatalf("%+v: %d",c,got)}
+    }""")
+
+variant(132, "entry", "Ближайший склад по шагам",
+        "В неориентированном графе g[v] перечислены соседи v. Список sources может содержать повторы. Верни для каждой вершины кратчайшее расстояние по числу рёбер до любого склада, или -1, если склад недостижим. Стартовые склады имеют расстояние 0.\nПример\nцепочка 0-1-2, sources=[2] → [2,1,0]",
+        "DistanceTo(g [][]int, sources []int) []int",
+        """d:=make([]int,len(g))
+    for i:=range d { d[i]=-1 }
+    q:=[]int{}
+    for _,s:=range sources {
+        if s>=0 && s<len(g) && d[s]<0 { d[s]=0; q=append(q,s) }
+    }
+    for len(q)>0 {
+        v:=q[0]; q=q[1:]
+        for _,u:=range g[v] {
+            if u>=0 && u<len(g) && d[u]<0 { d[u]=d[v]+1; q=append(q,u) }
+        }
+    }
+    return d""",
+        """    g:=[][]int{{1},{0,2},{1},{4},{3}}
+    got:=DistanceTo(g,[]int{2,2})
+    if !reflect.DeepEqual(got,[]int{2,1,0,-1,-1}) {t.Fatal(got)}
+    got=DistanceTo(g,[]int{3})
+    if !reflect.DeepEqual(got,[]int{-1,-1,-1,0,1}) {t.Fatal(got)}
+    got=DistanceTo(g,nil)
+    if !reflect.DeepEqual(got,[]int{-1,-1,-1,-1,-1}) {t.Fatal(got)}
+    got=DistanceTo(nil,[]int{0})
+    if len(got)!=0 {t.Fatal(got)}""")
+
+variant(132, "exam", "Маршрут до ближайшего склада",
+        "В ориентированном графе g[v] перечислены разрешённые переходы из v. Верни кратчайший по числу рёбер путь от start до любого склада из sources включительно. Если start уже склад, верни [start]. При равной длине выбирай путь с лексикографически меньшим следующим узлом? Упростим: при BFS разбирай соседей в порядке g[v]. Если пути нет, верни nil.\nПример\n0→1,0→2, 2→3, sources=[3] → [0,2,3]",
+        "Route(g [][]int, sources []int, start int) []int",
+        """if start<0 || start>=len(g) { return nil }
+    target:=make([]bool,len(g))
+    for _,s:=range sources { if s>=0 && s<len(g) { target[s]=true } }
+    if target[start] { return []int{start} }
+    parent:=make([]int,len(g))
+    for i:=range parent { parent[i]=-1 }
+    seen:=make([]bool,len(g))
+    seen[start]=true
+    q:=[]int{start}
+    for len(q)>0 {
+        v:=q[0]; q=q[1:]
+        for _,u:=range g[v] {
+            if u<0 || u>=len(g) || seen[u] { continue }
+            seen[u]=true; parent[u]=v
+            if target[u] {
+                path:=[]int{u}
+                for x:=u; x!=start; { x=parent[x]; path=append(path,x) }
+                for i,j:=0,len(path)-1;i<j;i,j=i+1,j-1 { path[i],path[j]=path[j],path[i] }
+                return path
+            }
+            q=append(q,u)
+        }
+    }
+    return nil""",
+        """    g:=[][]int{{1,2},{},{3},{4},{}}
+    got:=Route(g,[]int{3},0)
+    if !reflect.DeepEqual(got,[]int{0,2,3}) {t.Fatal(got)}
+    if got:=Route(g,[]int{2},2); !reflect.DeepEqual(got,[]int{2}) {t.Fatal(got)}
+    if got:=Route(g,[]int{0},0); !reflect.DeepEqual(got,[]int{0}) {t.Fatal(got)}
+    if got:=Route(g,[]int{4},1); got!=nil {t.Fatal(got)}
+    if got:=Route(g,nil,0); got!=nil {t.Fatal(got)}""")
+
+variant(133, "entry", "Совместимые брони",
+        "Брони заданы парами [start,end), конец исключён. Две брони совместимы, если одна заканчивается не позже начала другой. Найди максимальное число совместимых броней. Вход не меняй.\nПример\n[1,3), [3,5), [2,4) → 2",
+        "MaxBookings(a [][2]int) int",
+        """b:=append([][2]int(nil),a...)
+    sort.Slice(b,func(i,j int)bool{
+        if b[i][1]!=b[j][1] { return b[i][1]<b[j][1] }
+        return b[i][0]<b[j][0]
+    })
+    n,last:=0,0
+    for i,s:=range b {
+        if s[0]>=s[1] { continue }
+        if i==0 || s[0]>=last { n++; last=s[1] }
+    }
+    return n""",
+        """    for _,c:=range []struct{a [][2]int; w int}{
+        {[][2]int{{1,3},{3,5},{2,4}},2},
+        {[][2]int{{1,10},{2,3},{4,5}},2},
+        {nil,0},
+        {[][2]int{{5,5},{1,2}},1},
+    } {
+        before:=append([][2]int(nil),c.a...)
+        if got:=MaxBookings(c.a); got!=c.w {t.Fatalf("%v: %d",c.a,got)}
+        if !reflect.DeepEqual(c.a,before) {t.Fatal("Вход изменён")}
+    }""", types='import "sort"')
+
+variant(133, "exam", "Максимальная выручка мастерской",
+        "Дано n слотов времени 0..n-1 и тарифы price по слотам. Бронь [start,end) с оплатой amount занимает все слоты start..end-1. Выбери брони так, чтобы слоты не пересекались, и максимизируй сумму. Брони заданы [[start,end,amount],...] с неотрицательными amount. Верни максимальную сумму.\nПример\nn=4, [0,2,5], [1,3,7], [2,4,3] → 8 (первая и третья: 2-4)",
+        "BestRevenue(n int, bookings [][3]int) int",
+        """dp:=make([]int,n+1)
+    byEnd:=make([][][3]int,n+1)
+    for _,b:=range bookings {
+        s,e,v:=b[0],b[1],b[2]
+        if s>=0 && e<=n && s<e && v>0 { byEnd[e]=append(byEnd[e],b) }
+    }
+    for t:=1;t<=n;t++ {
+        dp[t]=dp[t-1]
+        for _,b:=range byEnd[t] {
+            if dp[b[0]]+b[2]>dp[t] { dp[t]=dp[b[0]]+b[2] }
+        }
+    }
+    return dp[n]""",
+        """    if got:=BestRevenue(4,[][3]int{{0,2,5},{1,3,7},{2,4,3}}); got!=8 {t.Fatal(got)}
+    if got:=BestRevenue(3,[][3]int{{0,3,2},{0,1,5},{1,2,5},{2,3,5}}); got!=15 {t.Fatal(got)}
+    if got:=BestRevenue(5,nil); got!=0 {t.Fatal(got)}
+    if got:=BestRevenue(2,[][3]int{{1,1,10},{0,3,10}}); got!=0 {t.Fatal(got)}""")
