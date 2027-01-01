@@ -1249,6 +1249,7 @@ if (typeof document !== "undefined") {
     }
   };
   document.onkeydown = (e) => {
+    if (e.defaultPrevented || e.target.closest?.("#book")) return;
     if (["INPUT", "SELECT"].includes(e.target.tagName)) return;
     if (e.key === "ArrowRight") $("#next").click();
     if (e.key === "ArrowLeft") $("#prev").click();

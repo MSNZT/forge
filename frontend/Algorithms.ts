@@ -1,9 +1,15 @@
-"use strict";
+import {diagrams,type Scene} from "./Diagrams"
+import type {Scenario,Timeline} from "./Playback"
 
-const algorithmLab = (() => {
-  const {node,label,line,picture}=ForgeTask.diagrams;
+type Value=number|string
+type Row=[string,Value[],number[]]
+type Add=(a:Value,b:Value,c:Value,why:string,scene:Scene)=>void
+type Experiment=[string,[string,string],[string,string,string],(alternative:boolean,add:Add)=>void]
+
+export const algorithmLab = (() => {
+  const {node,label,line,picture}=diagrams;
   // An index, value and caption stay aligned, even when the algorithm moves a boundary.
-  function cells(values,marked=[],focus=[],captions={},note=""){
+  function cells(values:Value[],marked:number[]=[],focus:number[]=[],captions:Record<number,string>={},note=""):Scene{
     return {height:118,draw(s){
       const step=344/values.length;
       values.forEach((v,k)=>{
@@ -19,8 +25,8 @@ const algorithmLab = (() => {
   }
   // Keep the input and the derived state on screen together. Copy at capture
   // time so a later mutation never changes a previous frame.
-  function pairedRows(topName,top,bottomName,bottom,topFocus=[],bottomFocus=[],caption=""){
-    const rows=[[topName,top.slice(),topFocus.slice()],[bottomName,bottom.slice(),bottomFocus.slice()]];
+  function pairedRows(topName:string,top:Value[],bottomName:string,bottom:Value[],topFocus:number[]=[],bottomFocus:number[]=[],caption=""):Scene{
+    const rows:Row[]=[[topName,top.slice(),topFocus.slice()],[bottomName,bottom.slice(),bottomFocus.slice()]];
     return {height:166,draw(s){
       rows.forEach(([name,values,focus],k)=>{
         const y=k*72,step=344/values.length;
@@ -36,9 +42,9 @@ const algorithmLab = (() => {
       label(s,180,159,caption,"accent");
     }};
   }
-  function searchFrame(a,l,r,mid){
+  function searchFrame(a:number[],l:number,r:number,mid:number|null):Scene{
     const done=l===r;
-    const scene=cells(a,range(l,r),done?[l]:[mid],{},
+    const scene=cells(a,range(l,r),mid===null?[l]:[mid],{},
       done?"Граница · "+l:"Непроверенные индексы · ["+l+", "+r+")");
     return {height:scene.height,draw(s){
       scene.draw(s);
@@ -50,7 +56,7 @@ const algorithmLab = (() => {
       }
     }};
   }
-  function graph(points,edges,seen,now,values,weighted=false,route=[],keys=[]){
+  function graph(points:number[][],edges:number[][],seen:number[],now:number,values:Value[],weighted=false,route:number[]=[],keys:number[]=[]):Scene{
     return {height:175,draw(s){
       for(const [a,b,w] of edges){
         const [x,y]=points[a],[u,v]=points[b];
@@ -69,9 +75,9 @@ const algorithmLab = (() => {
       });
     }};
   }
-  function timeline(slots,t,chosen){
+  function timeline(slots:number[][],t:number,chosen:number[]):Scene{
     return {height:150,draw(s){
-      const x=v=>28+v*37;
+      const x=(v:number)=>28+v*37;
       for(let v=0;v<=8;v++){
         line(s,x(v),24,x(v),140);
         label(s,x(v),16,v,"minor");
@@ -86,15 +92,15 @@ const algorithmLab = (() => {
       line(s,x(t),23,x(t),142,"cursor");
     }};
   }
-  const range=(l,r)=>Array.from({length:Math.max(0,r-l)},(_,i)=>l+i);
-  const names=a=>a.map(i=>String.fromCharCode(65+i)).join(" ")||"—";
-  function pathTo(parent,target){
+  const range=(l:number,r:number)=>Array.from({length:Math.max(0,r-l)},(_,i)=>l+i);
+  const names=(a:number[])=>a.map(i=>String.fromCharCode(65+i)).join(" ")||"—";
+  function pathTo(parent:number[],target:number){
     const path=[];
     for(let v=target;v!==undefined;v=parent[v])path.push(v);
     return path.reverse();
   }
-  const routeText=path=>path.map(i=>names([i])).join(" → ");
-  const experiments={
+  const routeText=(path:number[])=>path.map(i=>names([i])).join(" → ");
+  const experiments:Record<string,Experiment>={
     42:["Сумма продаж за период",["Дни 2–4","Только первый день"],["Слагаемое","Накоплено","Период"],(alt,add)=>{
       const a=[4,2,7,3,5],l=alt?0:1,r=alt?1:4,p=[0];
       add("—",0,"—","Перед первым днём продаж ещё нет. Поэтому в начале таблицы стоит ноль.",pairedRows("Продажи · a",a,"Сумма первых i значений · p",[0,"·","·","·","·","·"],[],[0],"p[0] = 0"));
@@ -106,7 +112,7 @@ const algorithmLab = (() => {
       add("—",p[r],p[r]-p[l],`Из суммы первых ${r} дней вычитаем сумму первых ${l}. Получаем ${p[r]} − ${p[l]} = ${p[r]-p[l]}.`,pairedRows("Продажи · a",a,"Сумма первых i значений · p",p,range(l,r),[l,r],"p["+r+"] − p["+l+"] = "+(p[r]-p[l])));
     }],
     43:["Два платежа на сумму 10",["Есть два платежа по 5","Только одна пятёрка"],["Сумма","Ищем","Индексы"],(alt,add)=>{
-      const a=alt?[5,2,6,1]:[5,2,6,5],seen=new Map();
+      const a=alt?[5,2,6,1]:[5,2,6,5],seen=new Map<number,number>();
       for(const [i,x] of a.entries()){
         const j=seen.get(10-x),found=j!==undefined;
         add(x,10-x,found?j+" и "+i:"—",found?`В таблице уже есть ${10-x} с индексом ${j}. Текущий платёж имеет другой индекс.`:
@@ -134,12 +140,12 @@ const algorithmLab = (() => {
       }
     }],
     45:["Следующее большее значение",["Резкий рост","Равные значения"],["Индекс","Стек индексов","Ответ на шаге"],(alt,add)=>{
-      const a=alt?[3,3,3,4]:[5,2,1,4,6],stack=[],answers=Array(a.length).fill("·");
-      const state=(focus,changed)=>pairedRows("Исходные числа",a,"Индекс следующего большего",answers,focus,changed,
+      const a=alt?[3,3,3,4]:[5,2,1,4,6],stack:number[]=[],answers:Value[]=Array(a.length).fill("·");
+      const state=(focus:number[],changed:number[])=>pairedRows("Исходные числа",a,"Индекс следующего большего",answers,focus,changed,
         "Стек индексов · "+(stack.join(" → ")||"пусто"));
       for(const [i,v] of a.entries()){
-        while(stack.length && a[stack.at(-1)]<v){
-          const k=stack.pop();
+        while(stack.length && a[stack.at(-1)!]<v){
+          const k=stack.pop()!;
           answers[k]=i;
           add(i,stack.join(" ")||"—",k+" → "+i,`Для ${a[k]} первое строго большее значение равно ${v}. Убираем индекс ${k}. Проверим новую вершину.`,
             state([k,i],[k]));
@@ -151,7 +157,7 @@ const algorithmLab = (() => {
       add("—",stack.join(" "),answers.join(", "),"Для оставшихся индексов справа нет большего значения. Записываем −1. Внизу показан весь срез ответов в исходном порядке.",state([],stack));
     }],
     46:["Порядок обращений в LRU",["Повторно читаем A","Повторно читаем B"],["Запрос","Результат","Вытеснен"],(alt,add)=>{
-      const cache=[];
+      const cache:string[]=[];
       for(const key of ["A","B",alt?"B":"A","C"]){
         const i=cache.indexOf(key);
         if(i>=0)cache.splice(i,1);
@@ -176,11 +182,11 @@ const algorithmLab = (() => {
         searchFrame(a,l,r,null));
     }],
     48:["Путь в дереве поиска",["Найти 6","Найти 5"],["Ключ","Ищем","Действие"],(alt,add)=>{
-      const keys=[8,4,12,2,6,10,14],x=alt?5:6,visited=[];
+      const keys=[8,4,12,2,6,10,14],x=alt?5:6,visited:number[]=[];
       const points=[[180,21],[95,75],[265,75],[48,136],[136,136],[224,136],[312,136]];
       const edges=range(1,7).map(i=>[Math.floor((i-1)/2),i]);
       // Render actual keys in this tree instead of vertex names.
-      function tree(i){
+      function tree(i:number){
         return graph(points,edges,visited.slice(),i,[],false,[],keys);
       }
       let i=0;
@@ -196,10 +202,10 @@ const algorithmLab = (() => {
     49:["Очередь обхода в ширину",["Связный граф","Изолировать E"],["Вершина","Очередь","До E"],(alt,add)=>breadth(alt?[[0,1],[0,2],[1,3],[2,3]]:links,[0],add)],
     50:["Минимальная стоимость пути до E",["Прямая дорога стоит 9","Прямая дорога стоит 2"],["Закрепили","Цена","До E"],(alt,add)=>{
       const edges=[[0,1,1],[1,3,2],[3,4,1],[0,2,5],[2,4,2],[0,4,alt?2:9]];
-      const adjacent=Array.from({length:5},()=>[]);
+      const adjacent:number[][][]=Array.from({length:5},()=>[]);
       for(const [a,b,w] of edges){adjacent[a].push([b,w]);adjacent[b].push([a,w])}
-      const parent=[];
-      const d=[0,Infinity,Infinity,Infinity,Infinity],done=[],fixed=d.map(()=>false);
+      const parent:number[]=[];
+      const d=[0,Infinity,Infinity,Infinity,Infinity],done:number[]=[],fixed=d.map(()=>false);
       for(let k=0;k<5;k++){
         let v=-1;
         for(let i=0;i<d.length;i++){
@@ -228,7 +234,7 @@ const algorithmLab = (() => {
       for(let i=1;i<=6;i++){
         const prev=coins.filter(v=>v<=i).map(v=>i-v);
         dp[i]=1+Math.min(...prev.map(k=>dp[k]));
-        const show=n=>isFinite(n)?String(n):"∞";
+        const show=(n:number)=>isFinite(n)?String(n):"∞";
         add(i,prev.map(k=>k+" → "+show(dp[k])).join(" · ")||"—",show(dp[i]),
           i===6?(alt?"После четвёрки остаётся недостижимая сумма 2. Две тройки дают 6.":"После четвёрки нужны две единицы. Две тройки дают ту же сумму всего за две монеты."):isFinite(dp[i])?
           "Сравниваем число монет для подсвеченных остатков. К минимуму прибавляем одну последнюю монету.":"Для этой суммы нет достижимого остатка. Бесконечность означает, что размен пока невозможен.",
@@ -263,7 +269,7 @@ const algorithmLab = (() => {
     }],
     132:["Ближайшая точка выдачи",["Источники A и E","Только источник A"],["Сейчас","Очередь","До E"],(alt,add)=>breadth(links,alt?[0]:[0,4],add)],
     133:["Выбор совместимых броней",["Длинная стоит 9","Длинная стоит 15"],["Бронь","Взять / пропустить","Лучший доход"],(alt,add)=>{
-      const slots=[[0,2,5],[2,4,6],[0,5,alt?15:9],[5,8,4]],d=[0],sets=[[]];
+      const slots=[[0,2,5],[2,4,6],[0,5,alt?15:9],[5,8,4]],d=[0],sets:number[][]=[[]];
       slots.forEach(([a,b,w],i)=>{
         let p=0,right=i;
         while(p<right){
@@ -279,13 +285,13 @@ const algorithmLab = (() => {
     }]
   };
   const links=[[0,1],[0,2],[1,3],[2,3],[3,4]];
-  function breadth(edges,sources,add){
-    const parent=[],q=sources.slice(),dist=Array(5).fill(null),seen=[];
+  function breadth(edges:number[][],sources:number[],add:Add){
+    const parent:number[]=[],q=sources.slice(),dist:(number|null)[]=Array(5).fill(null),seen:number[]=[];
     let head=0;
-    const adjacent=dist.map(()=>[]);
+    const adjacent:number[][]=dist.map(()=>[]);
     for(const [a,b] of edges){adjacent[a].push(b);adjacent[b].push(a)}
     sources.forEach(v=>dist[v]=0);
-    function step(v,msg){
+    function step(v:number,msg:string){
       const route=dist[4]===null?[]:pathTo(parent,4);
       if(route.length>1)msg+=" Путь до E по первым обнаруженным рёбрам — "+routeText(route)+".";
       else if(route.length===1)msg+=" E сама является источником. Длина пути до неё равна нулю.";
@@ -298,16 +304,16 @@ const algorithmLab = (() => {
       seen.push(v);
       for(const u of adjacent[v]){
         if(dist[u]!==null)continue;
-        parent[u]=v;dist[u]=dist[v]+1;q.push(u);fresh.push(u);
+        parent[u]=v;dist[u]=dist[v]!+1;q.push(u);fresh.push(u);
       }
-      step(v,fresh.length?`Добавляем ${names(fresh)} на расстоянии ${dist[v]+1}. Отмечаем их сразу при постановке в очередь.`:
+      step(v,fresh.length?`Добавляем ${names(fresh)} на расстоянии ${dist[v]!+1}. Отмечаем их сразу при постановке в очередь.`:
         head<q.length?"У всех соседей уже есть расстояние. Повторно их не ставим.":"Очередь пуста. Знак ∞ остаётся только у недостижимых вершин.");
     }
   }
-  return function scenario(id){
+  return function scenario(id:string):Scenario{
     const [title,options,columns,build]=experiments[id];
     return {kind:"algo",id,title,options,make(variant){
-      const frames=[],scenes=[];
+      const frames:Timeline["frames"]=[],scenes:Scene[]=[];
       build(variant===1,(a,b,c,why,scene)=>{
         frames.push([String(a),String(b),String(c),why]);scenes.push(scene);
       });

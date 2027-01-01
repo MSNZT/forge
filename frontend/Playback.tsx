@@ -1,6 +1,5 @@
 import {GoFrame} from "./Diagrams"
 import {useEffect,useMemo,useState,type ReactNode} from "react"
-import {createRoot,type Root} from "react-dom/client"
 
 type Frame=[string,string,string,string]
 export type Timeline={
@@ -90,15 +89,6 @@ export function Playback({source,id}:{source:Scenario|Timeline;id:string}){
   </section>
 }
 
-// The portable algorithms book owns a single chapter at a time.
-let book:Root|undefined
-export function clearPlayback(){book?.unmount();book=undefined}
-export function mountPlayback(host:HTMLElement,source:Scenario){
-  clearPlayback()
-  book=createRoot(host)
-  book.render(<Playback id={source.id} source={source}/>)
-}
-
 export function HeapBudget(){
   const [pct,set]=useState(100)
   const extra=110*pct/100,goal=100+extra
@@ -107,7 +97,6 @@ export function HeapBudget(){
   return <section className="runtimeLab" data-runtime="budget">
     <h4>Как GOGC меняет цель размера кучи</h4>
     <p>После сборки осталось 100 МиБ живых объектов. Ещё 10 МиБ составляют корни, которые нужно просканировать. Их учитывают при расчёте запаса роста. В размер самой кучи эти 10 МиБ не входят.</p>
-    <small className="traceKeys">← → по шагам · Пробел для пуска и паузы · Home и End для перехода к границам</small>
     <div className="traceDiagram">
       <svg viewBox="0 0 360 129" role="img"><title>{text}</title>
         <text x="180" y="21">Цель ≈ {fmt(goal)} МиБ</text>
@@ -138,7 +127,6 @@ export function MemoryPages(){
       onInput={e=>move(e.currentTarget.valueAsNumber)}/></label>
     <label>Число байтов · {size}<input type="range" min={0} max={8} value={size}
       onInput={e=>resize(e.currentTarget.valueAsNumber)}/></label>
-    <small className="traceKeys">← → по шагам · Пробел для пуска и паузы · Home и End для перехода к границам</small>
     <div className="traceDiagram">
       <svg viewBox="0 0 360 131" role="img"><title>{text}</title>
         {[0,1,2].map(page=><g key={page} transform={`translate(0 ${6+43*page})`}>

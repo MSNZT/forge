@@ -1,7 +1,7 @@
 import {Fragment,createElement,type ReactNode,type SVGProps} from "react"
 
 export type Layer=ReactNode[]
-type Scene={height:number;draw:(layer:Layer)=>void}
+export type Scene={height:number;draw:(layer:Layer)=>void}
 type Point=number
 type Shape="rect"|"circle"|"path"|"g"
 

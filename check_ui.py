@@ -328,6 +328,40 @@ window.addEventListener("load", async () => {
     draftStore.removeItem(reserveKey);
     catalog();
     const consoleNode = $(".console");
+    {
+      const host=document.createElement("div");
+      const chapters=["42","47"].map(moduleBy);
+      const key="independent-"+chapters[0].items[0].id;
+      const previous=localStorage.getItem(key);
+      const release=ForgeTask.mountBook(host,{chapters,visuals:{},open:()=>{},format:formatLessonText,decorate:colorExamples});
+      try{
+        const pick=async i=>{
+          const nav=host.querySelector("select");
+          nav.selectedIndex=i;
+          nav.dispatchEvent(new Event("change",{bubbles:true}));
+          await Promise.resolve();
+          expect(host.querySelector(".algoExperiment")?.dataset.lab===chapters[i].id,"Схема главы "+i);
+        };
+        await pick(0);
+        const box=()=>host.querySelector("article input");
+        const checked=box().checked;
+        box().click();
+        await Promise.resolve();
+        for(let i=0;i<3;i++){
+          expect(!host.querySelector("[data-solution]"),"Ответ скрыт до запроса");
+          host.querySelector(".bookHint").click();
+          await Promise.resolve();
+        }
+        expect(host.querySelector("[data-solution]")?.textContent===chapters[0].items[0].answer,"Эталон в книге");
+        await pick(1);
+        await pick(0);
+        expect(box().checked!==checked && !host.querySelector("[data-solution]"),"Возврат к главе");
+      }finally{
+        release();
+        if(previous===null)localStorage.removeItem(key);
+        else localStorage.setItem(key,previous);
+      }
+    }
     const requestedLessons = new Set(window.forgeCheckLessons);
     const lessons = state.modules.filter(m => requestedLessons.has(m.id));
     expect(lessons.length === requestedLessons.size && lessons.length, "Выбор уроков для Chrome");

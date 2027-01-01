@@ -1,3 +1,4 @@
+import {algorithmLab} from "./Algorithms"
 import {checkoutExperiment} from "./Checkout"
 import {postgresExperiment} from "./Postgres"
 import {goRuntimeLab as runtime} from "./Runtime"
@@ -30,7 +31,6 @@ type Stage="opening"|"before"|"explain"|"after"|"experiment"|"algorithm"
 export type TheoryProps={
   lesson:Lesson;coach?:{title:string;intro:string;question:string;code:string;why:string}
   deps:{title:string;open:()=>void}[];model?:GoModel
-  algorithm:(id:string)=>Scenario|undefined
   format:(node:HTMLElement)=>void
 }
 
@@ -75,7 +75,7 @@ function experimentModel(m:Lesson){
   return m.trace
 }
 
-export function Theory({lesson:m,coach,deps,model,algorithm,format}:TheoryProps){
+export function Theory({lesson:m,coach,deps,model,format}:TheoryProps){
   const x=m.example,terms=m.intro.bridges||[],parts=m.theory.split("\n\n")
   const serviceAt=Math.min(servicePositions[m.id]||1,parts.length)
   function experiment(i:number){
@@ -89,7 +89,7 @@ export function Theory({lesson:m,coach,deps,model,algorithm,format}:TheoryProps)
     if(stage==="after"&&m.id==="121"&&i===12)return <MemoryPages/>
     const demo=dataLab(stage,m.id,i) || (stage==="explain"&&operation(m.id,i))
     if(demo)return demo
-    const source=stage==="algorithm"?algorithm(m.id):
+    const source=stage==="algorithm"?algorithmLab(m.id):
       stage==="experiment"?experimentModel(m):runtimeModels[stage+":"+m.id+":"+i]?.()
     if(source)return <Playback key={m.id+stage+i} source={source} id={m.id}/>
     if(stage==="explain"&&m.id==="146"&&i===8)return <IntegrationGraph/>
@@ -152,18 +152,19 @@ export function Theory({lesson:m,coach,deps,model,algorithm,format}:TheoryProps)
     </Fragment>)}</section>}
     {explain(0)}{widget("before",0)}{body()}
     {m.application&&<section className="lessonSectionBlock"><h3>{m.application[0]}</h3><p>{m.application[1]}</p></section>}
+    {!coach&&m.algorithmSections&&terms.map(pair=><Term key={pair[0]} pair={pair}/>)}
     <Prediction x={m.intro} format={format}/>
     {m.reasonCheck&&<section className="lessonSectionBlock"><h3>Проверка рассуждения</h3><p>{m.reasonCheck.question}</p>
       <small>Назови правило, пройди пример по шагам и укажи, когда правило перестаёт работать.</small>
       <Reveal label="Сверить объяснение" text={m.reasonCheck.answer} format={format}/></section>}
     {c&&<section className="caseStudy"><small>СИТУАЦИЯ ИЗ ПРАКТИКИ</small><h2>{c.title}</h2>
       <p>{c.prompt}</p><Reveal label="Сверить рассуждение" style="explanation" text={c.explanation} format={format}/></section>}
-    {coach&&x.question!==coach.question&&<section className="lessonSectionBlock"><h3>{x.question}</h3>
+    {x.question&&x.question!==coach?.question&&<section className="lessonSectionBlock"><h3>{x.question}</h3>
       <Reveal label="Сверить ответ" text={x.answer} format={format}/></section>}
     {coach&&<section className="lessonSectionBlock"><h3>{coach.title}</h3><p>{coach.intro}</p><pre>{coach.code}</pre><p>{coach.why}</p></section>}
     {!!deps.length&&<section className="lessonSectionBlock"><h3>Связанные темы</h3>
       {deps.map(d=><button key={d.title} className="topicLink" onClick={d.open}>{d.title} →</button>)}</section>}
-    {!!m.links.length&&<section className="lessonSectionBlock"><h3>Документация</h3>
+    {!!m.links?.length&&<section className="lessonSectionBlock"><h3>Документация</h3>
       {m.links.map(url=><a key={url} className="reference" href={url} target="_blank" rel="noopener noreferrer">
         {url==="https://go.dev/tour/basics/4"?"Функции в интерактивном учебнике Go":new URL(url).hostname+" / "+url.split("/").filter(Boolean).pop()}
       </a>)}</section>}
