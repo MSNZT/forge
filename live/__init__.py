@@ -159,7 +159,7 @@ def attach(modules, tasks):
             continue
         for t in m["items"] + m.get("assessments", []):
             use = names
-            if m["id"] == "74" and t["id"].endswith(("-mail", "-poison")):
+            if m["id"] == "74" and t["id"].endswith(("-mail", "-poison", "-exam")):
                 use = ["rabbit"]
             if m["id"] == "67" and not t["id"].endswith(("-source", "-board")):
                 use = ["prom"]

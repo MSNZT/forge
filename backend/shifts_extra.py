@@ -721,3 +721,184 @@ shift151["figure"] = {"kind": "nginxShift", "after": 1}
 shift152["figure"] = {"kind": "pgShift", "after": 2}
 shift153["figure"] = {"kind": "gitShift", "after": 2}
 shift154["figure"] = {"kind": "kubeShift", "after": 2}
+
+
+# ---------------------------------------------------------------------------
+# Independent entry and exam assessments for shifts 151-154
+# ---------------------------------------------------------------------------
+_by_id = {m["id"]: m for m in modules}
+
+
+def _shift_assess(lesson_id, slug, title, goal, note, hint, answer, check, setup="", file="", starter=""):
+    task(slug, title, goal, note, hint, answer, check, setup,
+         file=file, starter=starter, lesson=_by_id[str(lesson_id)])
+
+
+_151_ip = """location /api/ {
+    proxy_set_header Host 127.0.0.1:9000;
+    proxy_set_header X-Real-IP $http_x_real_ip;
+    proxy_pass http://127.0.0.1:9000;
+}
+location / { return 404; }"""
+_shift_assess(
+    151, "entry", "Адрес клиента из заголовка",
+    "Приложение получает Host 127.0.0.1:9000 и X-Real-IP, присланный клиентом, вместо адреса прямого TCP-клиента. В routes.conf настрой для /api/ передачу Host без порта из исходного запроса и X-Real-IP равным $remote_addr. Путь и параметры сохрани, остальные пути должны возвращать 404.\nПример\nЗапрос с Host: edge.test:8080 и X-Real-IP: 203.0.113.9 → приложение видит host edge.test и ip 127.0.0.1.",
+    "Переменные $host и $remote_addr не зависят от присланных клиентом заголовков.",
+    "Используй proxy_set_header Host $host; и proxy_set_header X-Real-IP $remote_addr;.",
+    """location /api/ {
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_pass http://127.0.0.1:9000;
+}
+location / { return 404; }""",
+    nginx_check("""for name in ['edge.test','api.test']:
+    r=read('/api/orders/7?full=1',headers={'Host':name+':8080','X-Real-IP':'203.0.113.9'})
+    j=r.json()
+    assert j['path']=='/api/orders/7?full=1', j
+    assert j['host']==name, j
+    assert j['ip']=='127.0.0.1', j"""),
+    write("routes.conf", _151_ip),
+    file="routes.conf",
+    starter=_151_ip,
+)
+
+_151_v2 = """location = /v2 { return 404; }
+location /api/ { proxy_pass http://127.0.0.1:9000; }
+location /v2/ { proxy_pass http://127.0.0.1:9000/; }
+location / { return 404; }"""
+_shift_assess(
+    151, "exam", "Новый префикс к старому API",
+    "Клиенты обращаются к /v2/orders/7, но приложение получает /orders/7 вместо /api/orders/7. В routes.conf настрой /v2/ так, чтобы префикс /v2/ заменялся на /api/, а строка параметров сохранялась. Правило /api/ должно по-прежнему передавать исходный путь без изменений, остальные пути — 404.\nПример\nGET /v2/orders/7?full=1 → приложение получает /api/orders/7?full=1\nGET /api/orders/7 → приложение получает /api/orders/7",
+    "Путь в proxy_pass заменяет совпавший префикс location.",
+    "Укажи proxy_pass http://127.0.0.1:9000/api/; внутри location /v2/.",
+    """location = /v2 { return 404; }
+location /api/ { proxy_pass http://127.0.0.1:9000; }
+location /v2/ { proxy_pass http://127.0.0.1:9000/api/; }
+location / { return 404; }""",
+    nginx_check("""assert read('/api/orders/7?full=1').json()['path']=='/api/orders/7?full=1'
+for path in ['/v2/orders/7?full=1','/v2/items?page=2']:
+    want='/api/'+path[len('/v2/'):]
+    assert read(path).json()['path']==want, (path,want)
+for path in ['/v2','/other']:
+    assert c.get(path).status_code==404, path"""),
+    write("routes.conf", _151_v2),
+    file="routes.conf",
+    starter=_151_v2,
+)
+
+_report_blockers_check = blockers_check.replace("connect('checkout')", "connect('report')")
+_shift_assess(
+    152, "entry", "Кто держит отчёт",
+    "В answer.sql напиши запрос, который возвращает пару целых чисел: PID ожидающего подключения с application_name report, затем PID блокирующего его процесса. Одна строка на пару, свободные подключения не выводи. Проверка создаёт конфликт на строке stock только на время выполнения запроса.\nПример\nЕсли отчёт ждёт из-за другой сессии, верни одну строку (PID отчёта, PID владельца блокировки).",
+    "Соедини pg_stat_activity с unnest(pg_blocking_pids(pid)), фильтруя по application_name.",
+    "Отфильтруй w.application_name='report' и соедини b.pid с массивом pg_blocking_pids(w.pid).",
+    "SELECT w.pid, b.pid FROM pg_stat_activity w JOIN pg_stat_activity b ON b.pid = ANY(pg_blocking_pids(w.pid)) WHERE w.application_name='report';",
+    _report_blockers_check,
+    "",
+    file="answer.sql",
+    starter="-- Напиши один запрос SELECT\n",
+)
+
+_index_client_answer = "CREATE INDEX orders_paid_client_idx ON orders(client_id, day) WHERE status='paid';"
+_index_client_check = pg_check("""
+from pathlib import Path
+import psycopg
+source = Path('migration.sql').read_text().strip()
+assert any(line.strip() and not line.lstrip().startswith('--') for line in source.splitlines()), "Запиши SQL в migration.sql"
+with psycopg.connect() as db:
+    db.execute("BEGIN")
+    try:
+        db.execute(source)
+        row = db.execute("SELECT pg_get_indexdef(i.indexrelid), i.indpred IS NOT NULL FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid WHERE c.relname='orders_paid_client_idx'").fetchone()
+        assert row is not None, "Индекс orders_paid_client_idx не создан"
+        definition, partial = row
+        assert partial and 'orders' in definition and 'client_id' in definition and 'day' in definition and 'paid' in definition, definition
+        assert db.execute("SELECT id FROM orders WHERE status='paid' ORDER BY id").fetchall() == [(1,), (3,), (4,), (6,)], "Проверь выборку"
+    finally:
+        db.rollback()
+""")
+_shift_assess(
+    152, "exam", "Индекс для отчёта по клиенту",
+    "Отчёт выбирает оплаченные заказы клиента по дате. В migration.sql создай частичный индекс с именем orders_paid_client_idx на orders(client_id, day) только для строк со статусом paid. Данные и схему не меняй. Проверка выполнит файл в транзакции и проверит определение индекса.\nПример\nВ pg_indexes появляется orders_paid_client_idx с условием WHERE status='paid' и столбцами client_id, day.",
+    "Порядок столбцов и условие WHERE должны совпадать с запросом.",
+    "CREATE INDEX orders_paid_client_idx ON orders(client_id, day) WHERE status='paid';",
+    _index_client_answer,
+    _index_client_check,
+    "",
+    file="migration.sql",
+    starter="-- Подготовь индекс для отчёта\n",
+)
+
+_shift_assess(
+    153, "entry", "Последний исправный релиз",
+    "В /lab ссылка current указывает на сломанный releases/r2. Переключи current на исправный releases/r3 относительной ссылкой, не удаляя каталоги релизов. После переключения ./smoke должен вернуть ok, а current/catalog.txt содержать version=3.\nПример\nreadlink current выводит releases/r3\n./smoke возвращает ok\nВ active-файле версия 3.",
+    "Сначала проверь, какой из релизов исправен по файлам catalog.txt и smoke.",
+    "Используй ln -sfn releases/r3 current.",
+    "ln -sfn releases/r3 current\n./smoke",
+    """set -eu
+test "$(readlink current)" = releases/r3
+test -d releases/r1 && test -d releases/r2 && test -d releases/r3
+test "$(./smoke)" = ok
+grep -qx 'version=3' current/catalog.txt""",
+)
+
+_shift_assess(
+    153, "exam", "Ветка для потерянной цены",
+    "В каталоге repo после ошибочного reset пропал коммит с price=150, но он остался в reflog. Создай в repo ветку restore-price, указывающую на этот потерянный коммит. Не меняй рабочее дерево и не переписывай существующие коммиты.\nПример\ngit log --oneline restore-price содержит коммит price 150\ngit status --short пуст",
+    "Найди в git reflog состояние до reset.",
+    "В каталоге repo создай ветку от HEAD@{1}.",
+    "git -C repo branch restore-price HEAD@{1}",
+    """set -eu
+test "$(git -C repo rev-parse restore-price)" = "$(cat /tmp/lost-commit)"
+test "$(git -C repo show restore-price:price.txt)" = price=150
+test -z "$(git -C repo status --porcelain)" """,
+    git_setup,
+)
+
+
+def _kube_assess(lesson_id, slug, title, goal, note, hint, answer, check, setup=":"):
+    task(slug, title, goal, note, hint, answer, "set -eo pipefail\n" + check, setup,
+         lesson=_by_id[str(lesson_id)])
+    flag("154-" + slug, kind=True, backend=False, stack="Kubernetes · kind")
+
+
+_kube_cache_check = """kubectl get deploy cache -o json | jq -e '.spec.template.spec.containers[0].image=="busybox:1.36" and .spec.template.spec.containers[0].command==["httpd","-f","-p","8080"] and .spec.template.spec.containers[0].readinessProbe.tcpSocket.port==8080'
+kubectl rollout status deployment/cache --timeout=85s
+kubectl get deploy cache -o json | jq -e '.status.readyReplicas==1'
+kubectl get svc cache -o json | jq -e '.spec.type=="ClusterIP" and .spec.selector.app=="cache" and any(.spec.ports[]; .port==80 and .targetPort==8080)'
+for i in {1..25};do
+  if kubectl get endpointslices -l kubernetes.io/service-name=cache -o json | jq -e 'any(.items[].endpoints[]?; .conditions.ready==true)'; then exit 0; fi
+  sleep 1
+done
+exit 1"""
+_kube_assess(
+    154, "entry", "Сервис с проверкой сокета",
+    "Создай Deployment cache с одной репликой busybox:1.36 и командой httpd -f -p 8080. Добавь первому контейнеру readinessProbe tcpSocket на порт 8080. Создай Service cache типа ClusterIP, выбирающий Pod с меткой app=cache, с port 80 и targetPort 8080. Дождись готовности реплики и появления адреса в EndpointSlice.\nПример\nkubectl get deploy cache показывает READY 1/1\nВ шаблоне readinessProbe.tcpSocket.port равен 8080\nService cache направляет порт 80 на 8080.",
+    "Сначала создай Deployment, затем добавь пробу в шаблон и опубликуй сервис.",
+    "Создай deployment и service, а пробу добавь JSON Patch в /spec/template/spec/containers/0/readinessProbe.",
+    """kubectl create deployment cache --image=busybox:1.36 -- httpd -f -p 8080
+kubectl rollout status deployment/cache --timeout=85s
+kubectl patch deploy cache --type=json -p '[{"op":"add","path":"/spec/template/spec/containers/0/readinessProbe","value":{"tcpSocket":{"port":8080},"periodSeconds":1}}]'
+kubectl rollout status deployment/cache --timeout=85s
+kubectl expose deployment cache --port=80 --target-port=8080""",
+    _kube_cache_check,
+)
+
+_kube_worker_setup = """kubectl create deployment worker --image=busybox:1.36 -- sleep 900
+kubectl rollout status deployment/worker --timeout=85s
+kubectl patch deploy worker --type=json -p '[{"op":"replace","path":"/spec/template/spec/containers/0/command","value":["sh","-c","exit 1"]}]'
+for i in {1..30};do
+  test "$(kubectl get rs -l app=worker -o name | wc -l)" -ge 2 && break
+  sleep 1
+done"""
+_kube_assess(
+    154, "exam", "Откат worker",
+    "Новая ревизия Deployment worker запускает команду, которая сразу завершается с ошибкой. Откати шаблон к предыдущей рабочей ревизии и дождись успешного rollout. Проверь, что команда контейнера снова состоит из sleep и 900, а реплика готова.\nПример\nkubectl rollout history deployment/worker содержит две ревизии\nПосле отката command равен [sleep 900], readyReplicas равен 1.",
+    "Старые Pod не отменяют необходимости вернуть шаблон Deployment.",
+    "Посмотри rollout history и выполни kubectl rollout undo deployment/worker.",
+    "kubectl rollout undo deployment/worker\nkubectl rollout status deployment/worker --timeout=85s",
+    """kubectl get deploy worker -o json | jq -e '.spec.template.spec.containers[0].command==["sleep","900"]'
+kubectl rollout status deployment/worker --timeout=85s
+kubectl get deploy worker -o json | jq -e '.status.readyReplicas==1'""",
+    _kube_worker_setup,
+)
