@@ -1217,3 +1217,254 @@ variant(133, "exam", "Максимальная выручка мастерско
     if got:=BestRevenue(3,[][3]int{{0,3,2},{0,1,5},{1,2,5},{2,3,5}}); got!=15 {t.Fatal(got)}
     if got:=BestRevenue(5,nil); got!=0 {t.Fatal(got)}
     if got:=BestRevenue(2,[][3]int{{1,1,10},{0,3,10}}); got!=0 {t.Fatal(got)}""")
+
+
+# Independent entry and exit tasks for the systems track (121-129).
+variant(121, "entry", "Длина в младшем порядке",
+        "Первые два байта data задают число uint16 в порядке от младшего байта к старшему: data[0] — младшие восемь битов, data[1] — старшие. Если байтов меньше двух, верни 0 и false. Вход не меняй.\nПример\n[0x34, 0x12] → 0x1234, true\n[0x01] → 0, false",
+        "Little(data []byte) (uint16, bool)",
+        """if len(data)<2 { return 0,false }
+    return uint16(data[0])|uint16(data[1])<<8,true""",
+        """    x,ok:=Little([]byte{0x34,0x12})
+    if !ok || x!=0x1234 {t.Fatal(x,ok)}
+    if _,ok:=Little([]byte{1}); ok {t.Fatal("Нужно два байта")}
+    src:=[]byte{1,2,3}
+    x,_=Little(src); _=x
+    if !reflect.DeepEqual(src,[]byte{1,2,3}) {t.Fatal("Вход изменён")}""")
+
+variant(121, "exam", "Пересечение диапазонов памяти",
+        "Два диапазона байтов заданы началом и длиной: [a, a+aLen) и [b, b+bLen). Верни true, если у них есть хотя бы один общий байт. Нулевая длина не пересекается ни с чем. Адреса и длины неотрицательны, сумма не переполняет uint64.\nПример\n[0,4) и [2,6) → true\n[0,2) и [2,4) → false",
+        "Overlap(a, aLen, b, bLen uint64) bool",
+        """if aLen==0 || bLen==0 { return false }
+    return a<b+bLen && b<a+aLen""",
+        """    for _,c:=range []struct{a,al,b,bl uint64; w bool}{
+        {0,4,2,6,true},{0,2,2,4,false},{5,0,0,10,false},
+        {10,5,0,10,false},{10,5,0,11,true},
+    } {
+        if got:=Overlap(c.a,c.al,c.b,c.bl); got!=c.w {t.Fatalf("%+v: %v",c,got)}
+    }""")
+
+variant(122, "entry", "Прочитать не больше лимита",
+        "Прочитай из r не больше limit байтов и верни прочитанное. Если limit отрицателен, считай его равным 0. Ошибку чтения верни как есть; частично прочитанные данные сохрани. Используй io.LimitReader.\nПример\nr=\"abcdef\", limit=3 → \"abc\"",
+        "ReadLimit(r io.Reader, limit int) ([]byte, error)",
+        """if limit<0 { limit=0 }
+    return io.ReadAll(io.LimitReader(r,int64(limit)))""",
+        """    got,err:=ReadLimit(strings.NewReader("abcdef"),3)
+    if err!=nil || string(got)!="abc" {t.Fatalf("%q %v",got,err)}
+    got,err=ReadLimit(strings.NewReader("abc"),-2)
+    if err!=nil || len(got)!=0 {t.Fatalf("Отрицательный лимит: %q %v",got,err)}""",
+        types='import "io"', test_imports='\n    "strings"')
+
+variant(122, "exam", "Слить два потока в один буфер",
+        "Прочитай все данные из r и допиши их в конец dst. Верни новый срез и количество добавленных байтов. При ошибке верни уже добавленную часть, дописанное количество и ошибку. Исходный префикс dst сохрани.\nПример\ndst=[\"[\"], r=\"ab\" → \"[ab\", 2",
+        "Concat(dst []byte, r io.Reader) ([]byte, int, error)",
+        """b,err:=io.ReadAll(r)
+    dst=append(dst,b...)
+    return dst,len(b),err""",
+        """    out,n,err:=Concat([]byte("["),strings.NewReader("ab"))
+    if err!=nil || string(out)!="[ab" || n!=2 {t.Fatalf("%q %d %v",out,n,err)}
+    out,n,err=Concat(nil,strings.NewReader(""))
+    if err!=nil || len(out)!=0 || n!=0 {t.Fatalf("%q %d %v",out,n,err)}""",
+        types='import "io"', test_imports='\n    "strings"')
+
+variant(123, "entry", "Независимые накопители",
+        "Функция NewAdder(start int) возвращает функцию add(delta int) int. Каждый вызов прибавляет delta к собственному состоянию этого экземпляра и возвращает новое значение. Два экземпляра не должны влиять друг на друга.\nПример\na:=NewAdder(10); a(5) → 15; a(-2) → 13",
+        "NewAdder(start int) func(int) int",
+        """cur:=start
+    return func(delta int) int { cur+=delta; return cur }""",
+        """    a,b:=NewAdder(10),NewAdder(0)
+    if a(5)!=15 || a(-2)!=13 || b(1)!=1 || a(0)!=13 {t.Fatal("Состояние экземпляров")}""")
+
+variant(123, "exam", "Дописать флаг в буфер",
+        "Допиши в конец dst один байт: 1 для ok=true и 0 для ok=false. Верни обновлённый срез. Если у dst достаточно ёмкости, запись может изменить его резерв, но исходная длина dst не должна увеличиться.\nПример\ndst=[\"a\"], ok=true → [\"a\",1]",
+        "AppendFlag(dst []byte, ok bool) []byte",
+        """if ok { return append(dst,1) }
+    return append(dst,0)""",
+        """    base:=[]byte("a")
+    got:=AppendFlag(base,true)
+    if string(got[:1])!="a" || len(got)!=2 || got[1]!=1 {t.Fatalf("%v",got)}
+    if len(base)!=1 {t.Fatal("Длина dst изменилась")}
+    got=AppendFlag(got,false)
+    if len(got)!=3 || got[2]!=0 {t.Fatalf("%v",got)}""")
+
+variant(124, "entry", "Копия окна среза",
+        "Верни независимую копию первых n байтов buf. Если n вне диапазона 0..len(buf), верни nil. Изменение результата не должно менять buf. Пустой допустимый результат должен быть не nil? Для n=0 верни пустой срез []byte{}.\nПример\nbuf=[1,2,3], n=2 → [1,2], изменение результата не меняет buf",
+        "CopyPrefix(buf []byte, n int) []byte",
+        """if n<0 || n>len(buf) { return nil }
+    out:=make([]byte,n)
+    copy(out,buf[:n])
+    return out""",
+        """    src:=[]byte{1,2,3}
+    got:=CopyPrefix(src,2)
+    if !reflect.DeepEqual(got,[]byte{1,2}) {t.Fatal(got)}
+    got[0]=9
+    if !reflect.DeepEqual(src,[]byte{1,2,3}) {t.Fatal("Копия разделяет массив")}
+    if got:=CopyPrefix(src,0); got==nil || len(got)!=0 {t.Fatal("Пустой результат")}
+    if got:=CopyPrefix(src,4); got!=nil {t.Fatal("Граница")}""")
+
+variant(124, "exam", "Независимая копия счётчиков",
+        "Верни независимую копию map[string]int src. Для nil-карты верни nil. Изменение результата не должно менять исходную карту.\nПример\nsrc={\"a\":1}; копия содержит a=1",
+        "CloneCounts(src map[string]int) map[string]int",
+        """if src==nil { return nil }
+    out:=make(map[string]int,len(src))
+    for k,v:=range src { out[k]=v }
+    return out""",
+        """    src:=map[string]int{"a":1,"b":2}
+    got:=CloneCounts(src)
+    if !reflect.DeepEqual(got,src) {t.Fatal(got)}
+    got["a"]=9
+    if src["a"]!=1 {t.Fatal("Карта разделяет состояние")}
+    if CloneCounts(nil)!=nil {t.Fatal("nil-карта")}
+    if got:=CloneCounts(map[string]int{}); got==nil || len(got)!=0 {t.Fatal("Пустая карта")}""")
+
+variant(125, "entry", "Дождаться всех задач",
+        "Запусти все функции tasks конкурентно, каждую ровно один раз, и дождись завершения всех. Пустой список завершает работу сразу. Используй sync.WaitGroup.\nПример\nтри функции увеличивают счётчик → после возврата счётчик равен 3",
+        "RunAll(tasks []func())",
+        """var wg sync.WaitGroup
+    for _,f:=range tasks {
+        if f==nil { continue }
+        wg.Add(1)
+        go func(fn func()){ defer wg.Done(); fn() }(f)
+    }
+    wg.Wait()""",
+        """    var count atomic.Int32
+    RunAll([]func(){func(){count.Add(1)},nil,func(){count.Add(1)},func(){count.Add(1)}})
+    if count.Load()!=3 {t.Fatal(count.Load())}
+    RunAll(nil)""",
+        types='import "sync"', test_imports='\n    "sync/atomic"')
+
+variant(125, "exam", "Попытаться выполнить в слоте",
+        "Канал slots хранит занятые места. Если место свободно, отправь в него struct{}{}, вызови fn, освободи место и верни её результат и true. Если место занято или slots равен nil, верни 0 и false, не вызывая fn. Не блокируйся.\nПример\nсвободный слот → fn вызвана один раз, true\nзанятый слот → false, fn не вызвана",
+        "TryCall(slots chan struct{}, fn func() int) (int, bool)",
+        """if slots==nil { return 0,false }
+    select {
+    case slots<-struct{}{}:
+        v:=fn()
+        <-slots
+        return v,true
+    default:
+        return 0,false
+    }""",
+        """    slots:=make(chan struct{},1)
+    calls:=0
+    v,ok:=TryCall(slots,func()int{calls++;return 7})
+    if !ok || v!=7 || calls!=1 || len(slots)!=0 {t.Fatal(v,ok,calls,len(slots))}
+    slots<-struct{}{}
+    v,ok=TryCall(slots,func()int{calls++;return 9})
+    if ok || v!=0 || calls!=1 {t.Fatal("Занятый слот вызвал fn")}
+    if _,ok:=TryCall(nil,func()int{return 1}); ok {t.Fatal("nil канал")}""")
+
+variant(126, "entry", "Передача значения через канал",
+        "Запусти одну горутину, которая отправит значение n в небуферизованный канал, и дождись получения в основной горутине. Верни полученное число. Дополнительные синхронизации не нужны: канал задаёт happens-before.\nПример\nHandoff(42) → 42",
+        "Handoff(n int) int",
+        """ch:=make(chan int)
+    go func(){ ch<-n }()
+    return <-ch""",
+        """    for _,n:=range []int{0,42,-7,1000} {
+        if got:=Handoff(n); got!=n {t.Fatal(n,got)}
+    }""")
+
+variant(126, "exam", "Слияние двух каналов",
+        "Получи все значения из каналов a и b в одном результирующем канале out. Каждый вход читается до закрытия. Закрой out после завершения обоих чтений. Порядок значений между каналами не определён, но потери и дубли запрещены. Функция возвращает out сразу и не блокируется на чтении.\nПример\nв a=[1,2], b=[3] → 3 значения, out закрыт",
+        "Merge(a, b <-chan int) <-chan int",
+        """out:=make(chan int)
+    var wg sync.WaitGroup
+    wg.Add(2)
+    copyFrom:=func(ch <-chan int){
+        defer wg.Done()
+        for v:=range ch { out<-v }
+    }
+    go copyFrom(a); go copyFrom(b)
+    go func(){ wg.Wait(); close(out) }()
+    return out""",
+        """    a,b:=make(chan int,2),make(chan int,1)
+    a<-1; a<-2; close(a); b<-3; close(b)
+    got:=map[int]int{}
+    for v:=range Merge(a,b) { got[v]++ }
+    if !reflect.DeepEqual(got,map[int]int{1:1,2:1,3:1}) {t.Fatal(got)}""",
+        types='import "sync"')
+
+variant(127, "entry", "Сколько объектов достижимо",
+        "Верни количество объектов, достижимых из roots по направленным рёбрам edges: из объекта i ведут рёбра edges[i]. Учитывай только вершины в диапазоне 0..len(edges)-1 и без повторного счёта. Некорректные корни игнорируй.\nПример\nedges=[[1],[]], roots=[0] → 2",
+        "ReachableCount(edges [][]int, roots []int) int",
+        """seen:=make([]bool,len(edges))
+    todo:=[]int{}
+    for _,r:=range roots { if r>=0 && r<len(edges) && !seen[r] { seen[r]=true; todo=append(todo,r) } }
+    for len(todo)>0 {
+        v:=todo[len(todo)-1]; todo=todo[:len(todo)-1]
+        for _,u:=range edges[v] {
+            if u>=0 && u<len(edges) && !seen[u] { seen[u]=true; todo=append(todo,u) }
+        }
+    }
+    n:=0
+    for _,x:=range seen { if x { n++ } }
+    return n""",
+        """    edges:=[][]int{{1,2},{3},{3},{}}
+    if got:=ReachableCount(edges,[]int{0}); got!=4 {t.Fatal(got)}
+    if got:=ReachableCount(edges,[]int{2}); got!=2 {t.Fatal(got)}
+    if got:=ReachableCount(edges,nil); got!=0 {t.Fatal(got)}
+    if got:=ReachableCount(edges,[]int{-1,9,0}); got!=4 {t.Fatal(got)}""")
+
+variant(127, "exam", "Убрать пустые ссылки из очереди",
+        "В срезе q удали все нулевые элементы, сохранив порядок остальных. Верни новый срез. Хвост исходного массива за пределами новой длины нужно обнулить, чтобы не удерживать данные. Сам массив может изменяться на месте.\nПример\n[1,0,2,0,3] → [1,2,3], хвост обнулён",
+        "Compact(q []int) []int",
+        """n:=0
+    for _,x:=range q { if x!=0 { q[n]=x; n++ } }
+    clear(q[n:])
+    return q[:n]""",
+        """    q:=[]int{1,0,2,0,3}
+    got:=Compact(q)
+    if !reflect.DeepEqual(got,[]int{1,2,3}) {t.Fatal(got)}
+    if !reflect.DeepEqual(q,[]int{1,2,3,0,0}) {t.Fatal(q)}""")
+
+variant(128, "entry", "Дописать десятичное число",
+        "Допиши в dst текст size= и десятичную запись n без пробелов. Верни обновлённый срез. Сохрани прежний префикс dst. Используй strconv.AppendInt.\nПример\ndst=[]byte(\"x \"), n=42 → \"x size=42\"",
+        "AppendSize(dst []byte, n int64) []byte",
+        """dst=append(dst,"size="...)
+    return strconv.AppendInt(dst,n,10)""",
+        """    got:=AppendSize([]byte("x "),42)
+    if string(got)!="x size=42" {t.Fatalf("%q",got)}
+    got=AppendSize(nil,-7)
+    if string(got)!="size=-7" {t.Fatalf("%q",got)}""",
+        types='import "strconv"')
+
+variant(128, "exam", "Метка пары ключ-значение",
+        "Допиши в dst пару key=value, где value — десятичная запись n. Ключ не может быть пустым или содержать знак '='; при неверном ключе верни dst без изменений. Если ключ верный, разделитель '=' и значение добавляй без пробелов. Используй strconv.AppendInt.\nПример\ndst=nil, key=\"requests\", n=5 → \"requests=5\"",
+        "AppendPair(dst []byte, key string, n int64) []byte",
+        """if key=="" { return dst }
+    for i:=0;i<len(key);i++ { if key[i]=='=' { return dst } }
+    dst=append(dst,key...)
+    dst=append(dst,'=')
+    return strconv.AppendInt(dst,n,10)""",
+        """    got:=AppendPair(nil,"requests",5)
+    if string(got)!="requests=5" {t.Fatalf("%q",got)}
+    got=AppendPair([]byte("a "),"x",-1)
+    if string(got)!="a x=-1" {t.Fatalf("%q",got)}
+    if got:=AppendPair(nil,"",1); len(got)!=0 {t.Fatal("Пустой ключ")}
+    if got:=AppendPair(nil,"a=b",1); len(got)!=0 {t.Fatal("Неверный ключ")}""",
+        types='import "strconv"')
+
+errType='type MyErr struct{ Code int }\nfunc (e *MyErr) Error() string { return "my error" }'
+variant(129, "entry", "Из указателя в error без ловушки",
+        "Верни настоящий nil-интерфейс, если p равен nil. Иначе верни значение p как error. Нельзя возвращать typed nil, потому что сравнение результата с nil будет ложным.\nПример\nToError(nil) == nil → true\nToError(&MyErr{Code:7}) != nil → true",
+        "ToError(p *MyErr) error",
+        """if p==nil { return nil }
+    return p""",
+        """    var err error=ToError(nil)
+    if err!=nil {t.Fatal("Typed nil")}
+    err=ToError(&MyErr{Code:7})
+    if err==nil {t.Fatal("Нужна ошибка")}
+    var me *MyErr
+    if errors.As(err,&me)!=true || me.Code!=7 {t.Fatal("Причина")}""",
+        types=errType, test_imports='\n    "errors"')
+
+variant(129, "exam", "Код в цепочке ошибок",
+        "Найди в err или в её причинах первое значение *MyErr и верни его Code и true. Если ошибка nil или подходящего типа нет, верни 0 и false. Указатель nil внутри ошибки не считается совпадением. Используй errors.As.\nПример\nfmt.Errorf(\"wrap: %w\", &MyErr{Code:5}) → 5, true",
+        "CodeOf(err error) (int, bool)",
+        """var p *MyErr
+    if err==nil || !errors.As(err,&p) || p==nil { return 0,false }
+    return p.Code,true""",
+        """    if code,ok:=CodeOf(fmt.Errorf("wrap: %w",&MyErr{Code:5})); !ok || code!=5 {t.Fatal(code,ok)}
+    if _,ok:=CodeOf(nil); ok {t.Fatal("nil")}
+    if _,ok:=CodeOf(errors.New("other")); ok {t.Fatal("Другой тип")}""",
+        types='import "errors"\n\n'+errType, test_imports='\n    "errors"\n    "fmt"')
