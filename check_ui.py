@@ -520,6 +520,11 @@ window.addEventListener("load", async () => {
         const slider = player.querySelector("input");
         const output = player.querySelector("output");
         expect(output.textContent===frames[0][3],"Старт модели "+m.id);
+        for(const [key,expected] of [["End",frames.length-1],["ArrowLeft",frames.length-2],["Home",0],["ArrowRight",1]]){
+          player.dispatchEvent(new KeyboardEvent("keydown",{key,bubbles:true,cancelable:true}));
+          await Promise.resolve();
+          expect(output.textContent===frames[expected][3],"Клавиатура "+key+" в модели "+m.id);
+        }
         slider.value=frames.length-1;
         slider.dispatchEvent(new Event("input",{bubbles:true})); await Promise.resolve();
         expect(output.textContent===frames.at(-1)[3],"Перемотка "+m.id);

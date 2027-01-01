@@ -27,8 +27,30 @@ function Player({model,id}:{model:Timeline;id:string}){
     }),4300)
     return ()=>window.clearTimeout(timer)
   },[playing,index,last])
-  return <section className="tracePlayer" data-lab={id} aria-label={title||"Пошаговая модель"}>
+  useEffect(()=>{
+    if(!playing)return
+    const pause=()=>{
+      if(document.hidden)set(state=>({...state,playing:false}))
+    }
+    document.addEventListener("visibilitychange",pause)
+    return ()=>document.removeEventListener("visibilitychange",pause)
+  },[playing])
+  return <section className="tracePlayer" data-lab={id} tabIndex={0}
+    aria-keyshortcuts="ArrowLeft ArrowRight Home End Space"
+    onKeyDown={e=>{
+      if(e.target!==e.currentTarget||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey)return
+      switch(e.key){
+        case "ArrowLeft": seek(Math.max(0,index-1));break
+        case "ArrowRight": seek(Math.min(last,index+1));break
+        case "Home": seek(0);break
+        case "End": seek(last);break
+        case " ": if(!e.repeat)seek(index===last?0:index,!playing);break
+        default:return
+      }
+      e.preventDefault()
+    }} aria-label={title||"Пошаговая модель"}>
     <div className="traceHead"><strong>{title||"Пошаговая модель"}</strong><span>{counter}</span></div>
+    <small className="traceKeys">← → по шагам · Пробел для пуска и паузы · Home и End для перехода к границам</small>
     <div className="traceDiagram" key={index}>{render?render(index):<GoFrame id={id} i={index} frame={frame}/>}</div>
     <div className="traceCells">{columns.map((name,k)=>
       <div key={k} className={index>0&&frame[k]!==frames[previous][k]?"changed":undefined}>
@@ -85,6 +107,7 @@ export function HeapBudget(){
   return <section className="runtimeLab" data-runtime="budget">
     <h4>Как GOGC меняет цель размера кучи</h4>
     <p>После сборки осталось 100 МиБ живых объектов. Ещё 10 МиБ составляют корни, которые нужно просканировать. Их учитывают при расчёте запаса роста. В размер самой кучи эти 10 МиБ не входят.</p>
+    <small className="traceKeys">← → по шагам · Пробел для пуска и паузы · Home и End для перехода к границам</small>
     <div className="traceDiagram">
       <svg viewBox="0 0 360 129" role="img"><title>{text}</title>
         <text x="180" y="21">Цель ≈ {fmt(goal)} МиБ</text>
@@ -115,6 +138,7 @@ export function MemoryPages(){
       onInput={e=>move(e.currentTarget.valueAsNumber)}/></label>
     <label>Число байтов · {size}<input type="range" min={0} max={8} value={size}
       onInput={e=>resize(e.currentTarget.valueAsNumber)}/></label>
+    <small className="traceKeys">← → по шагам · Пробел для пуска и паузы · Home и End для перехода к границам</small>
     <div className="traceDiagram">
       <svg viewBox="0 0 360 131" role="img"><title>{text}</title>
         {[0,1,2].map(page=><g key={page} transform={`translate(0 ${6+43*page})`}>

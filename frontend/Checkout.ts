@@ -1,9 +1,12 @@
-"use strict";
+import {diagrams} from "./Diagrams"
+import type {Timeline} from "./Playback"
+type Snapshot=[number,string,string,string,string]
+type Checkout=[string[],string[],Snapshot[]]
 
 // Educational snapshots. The Grafana link always points to the running lab.
-function checkoutExperiment(id) {
-  const {picture,node,label,line}=ForgeTask.diagrams;
-  const models={
+export function checkoutExperiment(id:string):Timeline {
+  const {picture,node,label,line}=diagrams;
+  const models:Record<string,Checkout>={
     141:[
       ["Шаг","Хранилище","Результат"],
       ["Nginx","Go","PostgreSQL","Kafka","Redis"],
@@ -56,7 +59,7 @@ function checkoutExperiment(id) {
       ]]
   };
   const [columns,names,rows]=models[id];
-  return {columns,frames:rows.map(r=>r.slice(1)),render(index){
+  return {columns,frames:rows.map(([,a,b,c,note])=>[a,b,c,note]),render(index){
     const row=rows[index];
     return picture({height:158,draw(svg){
       if(id==="142" || id==="143"){

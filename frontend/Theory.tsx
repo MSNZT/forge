@@ -1,3 +1,7 @@
+import {checkoutExperiment} from "./Checkout"
+import {postgresExperiment} from "./Postgres"
+import {goRuntimeLab as runtime} from "./Runtime"
+import {dataExample} from "./Tables"
 import {GitLab,IntegrationGraph} from "./GitLabs"
 import {Rental} from "./Rental"
 import {dataLab} from "./DataLabs"
@@ -6,7 +10,7 @@ import {Playback,HeapBudget,MemoryPages,type Scenario,type Timeline} from "./Pla
 import {SearchCost,RevenueRanks,ServiceFlow,ProxyPath,CacheCost} from "./Simulations"
 import {serviceModels} from "./serviceModels"
 import {Fragment,useLayoutEffect,useRef,useState} from "react"
-import {DataExample,GitIndex,GoExample,Ticket,type GoModel,type DataSet} from "./Examples"
+import {DataExample,GitIndex,GoExample,Ticket,type GoModel} from "./Examples"
 
 type Pair=[string,string]
 type Intro={story:string;example:string;language?:string;walk:string;bridges?:Pair[]
@@ -18,7 +22,7 @@ type Lesson={
   example:{name:string;code:string;why:string;question:string;answer:string}
   headings?:string[];exampleAfter?:number;traceAfter?:number;algorithmReason?:Pair
   readingSections?:[string,string,string?][];algorithmSections?:Pair[]
-  chapters?:{title:string;blocks:string[]}[];trace?:{after?:number;exampleAfter?:number}
+  chapters?:{title:string;blocks:string[]}[];trace?:Timeline & {after?:number;exampleAfter?:number}
   application?:Pair;reasonCheck?:{question:string;answer:string}
   caseStudy?:{title:string;prompt:string;explanation:string}
 }
@@ -26,8 +30,7 @@ type Stage="opening"|"before"|"explain"|"after"|"experiment"|"algorithm"
 export type TheoryProps={
   lesson:Lesson;coach?:{title:string;intro:string;question:string;code:string;why:string}
   deps:{title:string;open:()=>void}[];model?:GoModel
-  tables:(position:number)=>DataSet|undefined
-  playback:(stage:Stage,position:number)=>Scenario|Timeline|undefined
+  algorithm:(id:string)=>Scenario|undefined
   format:(node:HTMLElement)=>void
 }
 
@@ -61,7 +64,18 @@ function Paragraph({text}:{text:string}){
 }
 const servicePositions:Record<string,number>={"02":3,"03":1,"04":2,"05":5,"06":4,"07":2,17:6,10:3,38:6,73:3,98:12,101:3,"08":7,12:3,13:2,15:3,36:8,37:8,39:10,54:2,55:2,66:4,80:2,59:4,72:3}
 const commandLessons=new Set("18 31 61 63 67 72 74 115 117 118 119 120 98 99 100 101 104".split(" "))
-export function Theory({lesson:m,coach,deps,model,tables,playback,format}:TheoryProps){
+const runtimeModels:Record<string,()=>Scenario>={
+  "opening:69:3":runtime.scheduler,"opening:69:6":runtime.garbage,
+  "before:36:4":runtime.channel,"after:125:12":runtime.slots,
+  "after:126:8":runtime.ack,"after:127:11":runtime.prune
+}
+function experimentModel(m:Lesson){
+  if(m.capstone)return checkoutExperiment(m.id)
+  if(m.pgLab)return postgresExperiment(m.id)
+  return m.trace
+}
+
+export function Theory({lesson:m,coach,deps,model,algorithm,format}:TheoryProps){
   const x=m.example,terms=m.intro.bridges||[],parts=m.theory.split("\n\n")
   const serviceAt=Math.min(servicePositions[m.id]||1,parts.length)
   function experiment(i:number){
@@ -75,7 +89,8 @@ export function Theory({lesson:m,coach,deps,model,tables,playback,format}:Theory
     if(stage==="after"&&m.id==="121"&&i===12)return <MemoryPages/>
     const demo=dataLab(stage,m.id,i) || (stage==="explain"&&operation(m.id,i))
     if(demo)return demo
-    const source=playback(stage,i)
+    const source=stage==="algorithm"?algorithm(m.id):
+      stage==="experiment"?experimentModel(m):runtimeModels[stage+":"+m.id+":"+i]?.()
     if(source)return <Playback key={m.id+stage+i} source={source} id={m.id}/>
     if(stage==="explain"&&m.id==="146"&&i===8)return <IntegrationGraph/>
     if(stage==="experiment"){
@@ -86,7 +101,7 @@ export function Theory({lesson:m,coach,deps,model,tables,playback,format}:Theory
   }
   const example=<><pre data-commands={Number(m.id)<=16||commandLessons.has(m.id)?"true":undefined}>{x.code}</pre><p>{x.why}</p></>
   function explain(i:number){
-    const data=tables(i)
+    const data=dataExample(m.id,i)
     return <>
       {m.traceAfter===i&&<>{widget("algorithm",i)}
         {m.algorithmReason&&<section className="lessonSectionBlock"><h3>{m.algorithmReason[0]}</h3><p>{m.algorithmReason[1]}</p></section>}</>}

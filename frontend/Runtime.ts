@@ -1,36 +1,42 @@
-"use strict";
+import {diagrams,type Layer} from "./Diagrams"
+import type {Scenario,Timeline} from "./Playback"
+
+type Step={height:number;values:string[];note:string}
+type Lane={p?:string;g?:string;blocked?:boolean}
+type Schedule=Step&{lanes:Lane[];queue:string;wait:string}
+type Collection=Step&{states:string[];swept:boolean}
 
 // Educational schedules, not samples taken from the user's Go process.
-const goRuntimeLab = (() => {
-  const {picture,node,label,line} = ForgeTask.diagrams;
-  function box(svg,x,y,w,text,style="idle"){
+export const goRuntimeLab = (() => {
+  const {picture,node,label,line} = diagrams;
+  function box(svg:Layer,x:number,y:number,w:number,text:string,style="idle"){
     const g=node(svg,"g",{className:style});
     node(g,"rect",{x,y,width:w,height:32,rx:7});
     label(g,x+w/2,y+21,text,"value");
   }
-  function player(title, columns, steps, draw) {
+  function player<T extends Step>(title:string,columns:string[],steps:T[],draw:(svg:Layer,step:T)=>void):Timeline {
     return {
-      title, columns, frames:steps.map(s=>[...s.values,s.note]),
+      title, columns, frames:steps.map(s=>[s.values[0],s.values[1],s.values[2],s.note]),
       render(i){
         const s=steps[i];
         return picture({height:s.height,draw:svg=>draw(svg,s)},title+". "+s.values.join(", ")+". "+s.note);
       }
     };
   }
-  function choices(id,title,options,make){
+  function choices(id:string,title:string,options:string[],make:Scenario["make"]):Scenario{
     return {kind:"runtime",id,title,options,make};
   }
   function scheduler(){
     return choices("schedule","Кто получит процессор во время ожидания G1?",[
       "Сеть · 1 P","Системный вызов · 1 P","Вычисления · 2 P"
     ],mode=>{
-      const steps=[];
-      const add=(m1,m2,queue,wait,note)=>{
+      const steps:Schedule[]=[];
+      const add=(m1:Lane,m2:Lane,queue:string,wait:string,note:string)=>{
         const lanes=[m1,m2];
         const running=lanes.filter(m=>m.p).map(m=>m.g);
         steps.push({height:209,lanes,queue,wait,values:[running.join(", ")||"—",queue,wait],note});
       };
-      const run=(g,p="P1")=>({p,g}), idle={}, blocked={blocked:true};
+      const run=(g:string,p="P1")=>({p,g}), idle={}, blocked={blocked:true};
       if(mode===2){
         add(run("G1"),run("G2","P2"),"G3","—","В этом сценарии все задачи вычислительные. ОС дала время двум потокам. Каждый поток держит собственный P. G3 готова, но третьего P нет.");
         add(run("G1"),run("G3","P2"),"G2","—","Допустимый вариант вытеснения. G2 приостановлена и остаётся готовой. Её место заняла G3. Внешнего события G2 не ждёт.");
@@ -72,26 +78,26 @@ const goRuntimeLab = (() => {
       // Mark from actual edges. A and B form a cycle, C is always reachable.
       const edges=[mode===0?[2]:[],mode===2?[4,2]:[4],[3],[2],[]];
       const names=["Кеш","Стек","A","B","C"];
-      const pending=[],marked=new Set(),done=new Set(),steps=[];
-      function discover(v){
+      const pending:number[]=[],marked=new Set<number>(),done=new Set<number>(),steps:Collection[]=[];
+      function discover(v:number){
         if(!marked.has(v)){marked.add(v);pending.push(v)}
       }
-      function record(note,swept=false){
+      function record(note:string,swept=false){
         const states=names.map((_,i)=>done.has(i)?"готов":marked.has(i)?"в очереди":swept?"свободно":"не найден");
-        const list=a=>Array.from(a,x=>names[x]).join(", ")||"—";
+        const list=(a:Iterable<number>)=>Array.from(a,x=>names[x]).join(", ")||"—";
         steps.push({height:219,states,swept,values:[list(pending),list(done),swept?list([2,3,4].filter(i=>!marked.has(i))):"ещё рано"],note});
       }
       record("Два источника ссылок показаны сверху. A и B ссылаются друг на друга. Стек всегда удерживает C. Пока обход не начался, освобождать память нельзя.");
       for(const root of [0,1])edges[root].forEach(discover);
       record("Обнаружены объекты, на которые указывают корни. Их собственные ссылки ещё предстоит просмотреть.");
       while(pending.length){
-        const i=pending.shift();
+        const i=pending.shift()!;
         edges[i].forEach(discover);done.add(i);
         record(["","","При просмотре A найдена ссылка на B. Добавляем B в очередь.","B указывает на уже отмеченный A. Повторно обходить A не нужно. Цикл не зацикливает разметку.","У C нет исходящих ссылок. Новых объектов этот шаг не добавляет."][i]);
       }
       record(marked.has(2)?"До A существует путь от корня. Через A достижим B. Все три объекта остаются живыми.":"До A и B нет пути от корней. Цикл сам себя не удерживает. Их память можно использовать повторно. C остаётся живым.",true);
       return player("Разметка и очистка",["На обход","Просмотрены","Освобождено"],steps,(s,f)=>{
-        function arrow(x,y,x2,y2){
+        function arrow(x:number,y:number,x2:number,y2:number){
           const a=Math.atan2(y2-y,x2-x);
           line(s,x,y,x2,y2,"lit");
           node(s,"path",{d:"M0 0 L-8 -4 L-8 4 Z",fill:"#c2b9ff",transform:"translate("+x2+" "+y2+") rotate("+a*180/Math.PI+")"});
@@ -112,7 +118,7 @@ const goRuntimeLab = (() => {
   }
   function channel(){
     return choices("handoff","Когда отправитель может продолжить работу?",["Без буфера","Буфер на одно число"],mode=>{
-      const steps=[],add=(a,b,value,note)=>steps.push({height:148,values:[a,b,value],note});
+      const steps:Step[]=[],add=(a:string,b:string,value:string,note:string)=>steps.push({height:148,values:[a,b,value],note});
       add("Работает","Готова","—","G1 хочет отправить число 7. G2 готова к исполнению, но ещё не начала приём. В этой модели один P.");
       if(mode){
         add("Работает","Готова","7","Место свободно. Отправка завершена. G1 может продолжать работу, хотя G2 ещё не читала число.");
@@ -138,7 +144,7 @@ const goRuntimeLab = (() => {
   function slots(){
     return choices("slots","Занятые места и работа процессора",["Одно место","Два места"],mode=>{
       const capacity=mode+1;
-      const states=[
+      const states:[string,string,number,string][]=[
         ["работает","нет",1,"Первая задача получила место. Горутина G1 исполняется на потоке с единственным P."],
         ["ждёт сеть","нет",1,"G1 приостановлена до готовности сокета. P доступен другой горутине, но работа G1 ещё не закончена."],
         ["ждёт сеть",mode?"работает":"отказ",capacity,mode?"Вторая отправка в slots прошла. G2 может исполнять Go-код, пока G1 ждёт. Одного P для этого достаточно.":"Буфер заполнен. TryStart сразу вернула false. Для второй работы горутина не создавалась."],
@@ -177,7 +183,7 @@ const goRuntimeLab = (() => {
 
   function prune(){
     return choices("prune","Ссылки за пределами длины среза",["Только укоротить","Очистить хвост"],clear=>{
-      const rows=[
+      const rows:[string,number,string][]=[
         ["ABCD",4,"Сохраняем A и C. В этой модели каждый объект доступен только из массива очереди."],
         ["ACCD",4,"Записали C на место B. Ссылок на B больше нет. Две ячейки указывают на один C."],
         [clear?"AC––":"ACCD",2,clear?"В последние две ячейки записали nil и вернули срез длиной 2. Ссылки на D больше нет.":"Вернули срез длиной 2. Его массив по-прежнему содержит D. Пока массив нужен, сборщик видит эту ссылку."]

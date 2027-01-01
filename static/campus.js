@@ -228,21 +228,7 @@ function lessonBody(root,m){
   ForgeTask.mountTheory(root,{
     lesson:m,coach:state.school.coaching[m.id],model:ForgeTask.goExamples[m.id],format:formatLessonText,
     deps:(session?[]:missing(m)).map(pre=>({title:trackFor(pre).name+" / "+pre.title,open:()=>learn(pre)})),
-    tables:position=>dataExample(m.id,position),
-    playback(stage,position){
-      if(stage==="algorithm")return algorithmLab(m.id);
-      if(stage==="experiment"){
-        if(m.capstone)return checkoutExperiment(m.id);
-        if(m.pgLab)return postgresExperiment(m.id);
-        if(m.trace)return m.trace;
-      }
-      const make={
-        "opening:69:3":goRuntimeLab.scheduler,"opening:69:6":goRuntimeLab.garbage,
-        "before:36:4":goRuntimeLab.channel,"after:125:12":goRuntimeLab.slots,
-        "after:126:8":goRuntimeLab.ack,"after:127:11":goRuntimeLab.prune
-      }[stage+":"+m.id+":"+position];
-      return make?.();
-    }
+    algorithm:algorithmLab
   });
 }
 

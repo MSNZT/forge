@@ -119,3 +119,6 @@
 .runtimeLab[data-runtime=pages] svg .known rect,.runtimeLab[data-runtime=budget] svg .known {fill:#abcafa}
 #read .dataExample .rankResult {grid-column:1/-1;min-width:0;line-height:1.6}
 #read .rankResult code,#read .searchCost output code {display:block;margin:8px 0;padding:10px 12px;font:550 14px/1.6 var(--mono,monospace);white-space:normal;overflow-wrap:anywhere;background:var(--tint,#ebefff);color:var(--accent-ink,#38457d);border-radius:9px}
+.tracePlayer:focus-visible {outline:3px solid var(--accent,#495895);outline-offset:3px}
+.tracePlayer .traceKeys {display:none}
+.tracePlayer:focus-visible .traceKeys {display:block;margin:6px 0 12px;color:#465474;font:500 13px/1.5 var(--ui,system-ui)}
