@@ -411,3 +411,238 @@ try:
     assert restored["status"]==200 and restored["key"]=="demo" and order("demo")["status"]==200,"Сервис всё ещё недоступен"
     wait(lambda:any(n["event"]==event and n["state"]=="resolved" for n in notices()),"Не получен resolved для текущего инцидента",32)
 finally:FAIL.unlink(missing_ok=True)"""),setup="python3 lab.py fail")
+
+
+# Independent entry and exam assessments for Checkout 141-145.
+_by_id = {m["id"]: m for m in modules}
+
+
+def _assess(lesson_id, slug, title, goal, note, hint, file, starter, answer, check, setup=""):
+    target = _by_id[str(lesson_id)]
+    task(slug, title, goal, note, hint, answer, "set -eu\n" + check,
+         setup=setup, file=file, starter=starter, lesson=target)
+
+
+_assess(141, "entry", "Новый заказ и чтение",
+    "В pipeline.sh отправь POST на http://127.0.0.1:8080/orders с ключом из переменной KEY и сохрани полное тело ответа в created.json. Затем выполни GET http://127.0.0.1:8080/orders/$KEY и сохрани полное тело в fetched.json. Не меняй базу или кеш вручную.\nПример\nПервый ответ имеет status=201 и key=KEY, чтение — status=200 и тот же key; в booking одна строка.",
+    "Используй один и тот же KEY для POST и GET; проверка ждёт появления ключа в Redis.",
+    "Сохраняй ответы через curl -o. Для POST передай заголовок Idempotency-Key.",
+    "pipeline.sh", "# Переменная KEY уже передана.\n",
+    """curl -fsS -X POST -H "Idempotency-Key: $KEY" http://127.0.0.1:8080/orders -o created.json
+curl -fsS "http://127.0.0.1:8080/orders/$KEY" -o fetched.json""",
+    python("""PAUSE.unlink(missing_ok=True)
+FAIL.unlink(missing_ok=True)
+subprocess.run(["bash","-eu","pipeline.sh"],env={**os.environ,"KEY":key},check=True,timeout=12)
+created=json.loads(Path("created.json").read_text())
+fetched=json.loads(Path("fetched.json").read_text())
+assert created["status"]==201 and created["key"]==key,"Проверь POST и ключ"
+assert fetched["status"]==200 and fetched["key"]==key,"Проверь GET по ключу"
+with psycopg.connect() as db:
+    assert db.execute("SELECT count(*) FROM booking WHERE id=%s",(key,)).fetchone()==(1,)
+wait(lambda:order(key)["reason"]=="redis","Заказ не появился в кеше")"""))
+
+_assess(141, "exam", "Счётчики outbox",
+    "В answer.sql напиши один запрос чтения таблицы dispatch. Верни одну строку с двумя числами: общее число строк и число строк с sent=true. Во время проверки отправка приостанавливается и создаются новые заказы.\nПример\nДля двух неотправленных и одной отправленной строки результат — (3, 1).",
+    "FILTER считает только строки с sent=true, не убирая остальные из общего числа.",
+    "SELECT count(*), count(*) FILTER (WHERE sent) FROM dispatch;",
+    "answer.sql", "-- Сводка outbox\n",
+    "SELECT count(*), count(*) FILTER (WHERE sent) FROM dispatch;",
+    python("""FAIL.unlink(missing_ok=True)
+PAUSE.touch()
+try:
+    for i in range(2): assert order(key+str(i),True)["status"]==201
+    with psycopg.connect() as db:
+        db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        db.execute("SET LOCAL statement_timeout='2s'")
+        want=db.execute("SELECT count(*), count(*) FILTER (WHERE sent) FROM dispatch").fetchall()
+        assert len(want)==1
+        got=db.execute(Path('answer.sql').read_text()).fetchall()
+        assert got==want,f"Ожидалось {want}, получено {got}"
+finally:PAUSE.unlink(missing_ok=True)"""))
+
+_assess(142, "entry", "Успешный ответ счётчика",
+    "В solution.go реализуй Record(c *prometheus.CounterVec, route string). Функция должна увеличить счётчик c на единицу с метками route и кодом 200. Заголовок package main и импорт prometheus уже есть в шаблоне. Проверка запускает Go-тест с собственным счётчиком.\nПример\nВызовы Record(c,\"read\"), Record(c,\"read\"), Record(c,\"book\") дают read=2 и book=1, code=200.",
+    "Метки передаются через WithLabelValues в том же порядке, что заданы в векторе.",
+    "c.WithLabelValues(route, \"200\").Inc()",
+    "solution.go", '''package main
+
+import "github.com/prometheus/client_golang/prometheus"
+
+func Record(c *prometheus.CounterVec, route string) {
+    // Реализуй функцию
+}
+''',
+    '''package main
+
+import "github.com/prometheus/client_golang/prometheus"
+
+func Record(c *prometheus.CounterVec, route string) {
+    c.WithLabelValues(route, "200").Inc()
+}
+''',
+    "go test -count=1 -timeout=20s solution.go record_test.go",
+    write("record_test.go", '''package main
+
+import (
+    "testing"
+    "github.com/prometheus/client_golang/prometheus"
+)
+
+func TestRecord(t *testing.T) {
+    c := prometheus.NewCounterVec(prometheus.CounterOpts{Name: "probe_total", Help: "probe"}, []string{"route", "code"})
+    r := prometheus.NewRegistry()
+    r.MustRegister(c)
+    Record(c, "read")
+    Record(c, "read")
+    Record(c, "book")
+    fams, err := r.Gather()
+    if err != nil || len(fams) != 1 { t.Fatal("Нужна одна метрика", err) }
+    got := map[string]float64{}
+    for _, m := range fams[0].Metric {
+        labels := map[string]string{}
+        for _, l := range m.Label { labels[l.GetName()] = l.GetValue() }
+        if labels["code"] != "200" { t.Fatal("Ожидался код 200", labels) }
+        got[labels["route"]] = m.Counter.GetValue()
+    }
+    if got["read"] != 2 || got["book"] != 1 { t.Fatal("Неверные значения", got) }
+}'''))
+
+_total_rate = "sum(rate(checkout_requests_total[30s]))"
+_assess(142, "exam", "Общая скорость запросов",
+    "В query.prom оставь одно выражение PromQL. Вычисли среднее число всех завершённых запросов в секунду за последние 30 секунд по счётчику checkout_requests_total без группировки по маршрутам и кодам. Верни один ряд.\nПример\nЕсли все маршруты вместе дают 12 запросов в секунду, результат равен 12.",
+    "Сначала rate по каждой исходной серии, затем sum без группировки.",
+    "Оберни rate(checkout_requests_total[30s]) в sum.",
+    "query.prom", "# Общая скорость\n", _total_rate,
+    promcheck(_total_rate, ["rate(", "checkout_requests_total", "30s"]))
+
+_p95_route = 'histogram_quantile(0.95, sum by (le, route) (rate(checkout_duration_seconds_bucket[30s])))'
+_assess(143, "entry", "p95 по маршрутам",
+    "В query.prom вычисли p95 длительности отдельно для каждого route по гистограмме checkout_duration_seconds за 30 секунд. Сохрани в группировке и le, и route. Верни ряд для каждого маршрута в секундах.\nПример\nread и book получают по одному ряду с собственной оценкой p95.",
+    "histogram_quantile требует группировки по le; добавляй route вторым ключом.",
+    "sum by (le, route) (... _bucket[30s]) внутри histogram_quantile(0.95, ...)",
+    "query.prom", "# p95 по маршрутам\n", _p95_route,
+    promcheck(_p95_route, ["histogram_quantile", "0.95", "route", "_bucket", "30s"]))
+
+def _audit_board(starter):
+    panels = []
+    rows = [
+        ("RPS by route", "reqps", "sum by (route) (rate(checkout_requests_total[30s]))"),
+        ("5xx share", "percentunit", 'sum(rate(checkout_requests_total{code=~"5.."}[30s])) / sum(rate(checkout_requests_total[30s]))'),
+    ]
+    for i, (name, unit, expr) in enumerate(rows):
+        panels.append(dict(id=i+1, title=name, type="timeseries", gridPos=dict(x=i*12, y=0, w=12, h=8),
+            datasource=dict(type="prometheus", uid="forge-prom"),
+            fieldConfig=dict(defaults=dict(unit="short" if starter else unit), overrides=[]),
+            targets=[dict(refId="A", expr="" if starter else expr)]))
+    return json.dumps(dict(overwrite=True, dashboard=dict(uid="audit-checkout", title="Audit checkout",
+        schemaVersion=40, refresh="5s", panels=panels)), indent=2)
+
+_assess(143, "exam", "Дашборд с разбивкой по маршрутам",
+    "В board.json заполни два графика шаблона Audit checkout. Первая панель RPS by route должна показывать скорость запросов по метке route за 30 секунд в reqps. Вторая 5xx share — общую долю ошибок 5xx за 30 секунд в percentunit. Сохрани uid, источник и порядок панелей. Документ отправит проверка.\nПример\nПанель RPS by route возвращает отдельные ряды для read и book; 5xx share возвращает один ряд.",
+    "В первой панели группируй rate по route. Во второй используй формулы ошибок из урока.",
+    "RPS: sum by (route) (rate(checkout_requests_total[30s])). 5xx share: сумма rate с code=~\"5..\" делится на общую сумму rate.",
+    "board.json", _audit_board(True), _audit_board(False),
+    python("""import re
+doc=json.loads(Path("board.json").read_text())
+d=doc["dashboard"]
+assert d["uid"]=="audit-checkout" and d["title"]=="Audit checkout" and doc["overwrite"] is True,"Сохрани имя и UID"
+assert len(d["panels"])==2,"Нужны обе панели"
+R1="sum by (route) (rate(checkout_requests_total[30s]))"
+R2='sum(rate(checkout_requests_total{code=~"5.."}[30s])) / sum(rate(checkout_requests_total[30s]))'
+for p,name,unit,ref in zip(d["panels"],["RPS by route","5xx share"],["reqps","percentunit"],[R1,R2]):
+    assert p["title"]==name and p["type"]=="timeseries" and p["datasource"]["uid"]=="forge-prom","Проверь панель "+name
+    assert p["fieldConfig"]["defaults"]["unit"]==unit,"Проверь единицу "+name
+    assert re.sub(r'\\s+','',p["targets"][0]["expr"])==re.sub(r'\\s+','',ref),"Проверь выражение "+name
+request(GRAFANA+"/api/dashboards/db",doc)
+saved=request(GRAFANA+"/api/dashboards/uid/audit-checkout")["dashboard"]
+assert [p["targets"][0]["expr"] for p in saved["panels"]]==[p["targets"][0]["expr"] for p in d["panels"]],"Проверь сохранённый документ" """))
+
+_assess(144, "entry", "Успешные обращения в Loki",
+    "В query.prom оставь один запрос LogQL. Выбери поток с меткой service = checkout, разбери строки как JSON и оставь только записи с полем status равным 200. Верни сами строки журнала, без подсчёта. Проверка создаст новые обращения.\nПример\nСтрока со status 404 исключается, строка со status 200 остаётся.",
+    "Селектор потока, затем | json и фильтр по status.",
+    '{service="checkout"} | json | status="200"',
+    "query.prom", "# LogQL\n", '{service="checkout"} | json | status="200"',
+    python("""FAIL.unlink(missing_ok=True)
+expr=Path("query.prom").read_text().strip()
+assert "service" in expr and "json" in expr and "status" in expr,"Нужен фильтр после разбора JSON"
+start=time.time_ns()
+ids={order("demo")["trace_id"] for _ in range(2)}
+def match():
+    q=urllib.parse.urlencode(dict(query=expr,start=start,end=time.time_ns(),limit=500))
+    streams=request(LOKI+"/loki/api/v1/query_range?"+q)["data"]["result"]
+    lines=[json.loads(line) for s in streams for _,line in s["values"]]
+    assert all(x["status"]==200 for x in lines),"В выдаче есть другие статусы"
+    return ids<={x["trace_id"] for x in lines}
+wait(match,"Не найдены оба обращения 200")"""))
+
+_assess(144, "exam", "Трасса обращения к каталогу",
+    "В pipeline.sh по переданному TRACE загрузи полный JSON ответа GET http://127.0.0.1:16686/api/traces/<ID> в trace.json. Дождись появления операций checkout.read и redis.lookup для этой трассы. Не сохраняй вместо полного ответа только массив spans.\nПример\nДля отсутствующего заказа в spans есть checkout.read и redis.lookup; traceID совпадает с TRACE.",
+    "Повторяй запрос с паузой до появления нужных операций, затем сохраняй ответ.",
+    "Используй curl и jq в цикле с sleep .5; проверь .data[0].traceID.",
+    "pipeline.sh", "# TRACE передаёт проверка\n",
+    """for n in {1..20}; do
+  if curl -fsS "http://127.0.0.1:16686/api/traces/$TRACE" -o trace.json &&
+     jq -e --arg tid "$TRACE" '.data[0] | .traceID == $tid and
+       ((["checkout.read","redis.lookup"] - [.spans[]?.operationName]) | length == 0)' trace.json
+  then exit 0; fi
+  sleep .5
+done
+exit 1""",
+    python("""FAIL.unlink(missing_ok=True)
+tid=order(key)["trace_id"]
+subprocess.run(["bash","-eu","pipeline.sh"],check=True,env={**os.environ,"TRACE":tid},timeout=18)
+data=json.loads(Path("trace.json").read_text())
+assert isinstance(data,dict) and data.get("data"),"Нужен полный ответ Jaeger"
+trace=data["data"][0]
+assert trace["traceID"]==tid,"Используй выданный TRACE"
+names={s["operationName"] for s in trace["spans"]}
+assert {"checkout.read","redis.lookup"} <= names,"Не хватает операций трассы" """))
+
+_assess(145, "entry", "Четыре успешных запроса k6",
+    "В load.js настрой k6 на двух виртуальных пользователей и четыре итерации. В каждой итерации отправь GET http://127.0.0.1:8080/orders/demo через Nginx и проверь HTTP 200 через check. Для checks задай порог rate==1. Дополнительный sleep не нужен.\nПример\nВсего получится 4 запроса, все успешные, http_reqs.count = 4.",
+    "При vus=2 и iterations=4 общее число итераций равно 4, по две на пользователя.",
+    "В options укажи vus:2, iterations:4, thresholds:{checks:[\"rate==1\"]}.",
+    "load.js", '''import http from "k6/http";
+import {check} from "k6";
+export const options = {vus:2, iterations:4};
+export default function(){
+  // отправь GET и проверь статус
+}
+''',
+    '''import http from "k6/http";
+import {check} from "k6";
+export const options = {vus:2, iterations:4, thresholds:{checks:["rate==1"]}};
+export default function(){
+  check(http.get("http://127.0.0.1:8080/orders/demo"), {ok: r => r.status === 200});
+}
+''',
+    python("""FAIL.unlink(missing_ok=True)
+subprocess.run(["/tmp/k6","run","--no-usage-report","--quiet","--summary-export=/tmp/audit124-summary.json","load.js"],check=True,timeout=25)
+m=json.loads(Path("/tmp/audit124-summary.json").read_text())["metrics"]
+assert m["http_reqs"]["count"]==4,"Ожидалось 4 запроса"
+assert m["iterations"]["count"]==4,"Ожидалось 4 итерации"
+assert m["checks"]["passes"]>=4 and not m["checks"]["fails"],"Все проверки должны пройти"
+assert "rate==1" in [s.replace(" ","") for s in m["checks"].get("thresholds",{})],"Нужен порог rate==1" """))
+
+_assess(145, "exam", "Восстановление и три проверки",
+    "В pipeline.sh сними отказ через ./incident restore и три раза запроси http://127.0.0.1:8080/orders/demo, сохранив полное тело последнего успешного ответа в final.json. Проверка сама включит 503 и дождётся firing перед запуском файла. Не меняй правила оповещений.\nПример\nВ final.json status=200 и key=demo; после восстановления приходит resolved того же события.",
+    "Команда restore снимает управляемый сбой; затем проверь ответ через Nginx.",
+    "Выполни ./incident restore и три раза curl -fsS -o final.json.",
+    "pipeline.sh", "# Стенд уже получил firing\n",
+    """./incident restore
+for n in 1 2 3; do curl -fsS http://127.0.0.1:8080/orders/demo -o final.json; done""",
+    python("""def notices():
+    return [json.loads(x) for x in NOTICES.read_text().splitlines() if x]
+FAIL.unlink(missing_ok=True)
+wait(lambda:not any(x["labels"]["alertname"]=="CheckoutErrors" for x in request(PROM+"/api/v1/alerts")["data"]["alerts"]),"Предыдущая тревога ещё активна",20)
+since=time.time()
+FAIL.write_text(str(int(time.time())+90))
+try:
+    assert order("demo")["status"]==503,"Ожидается управляемый отказ"
+    event=wait(lambda:next((n["event"] for n in notices() if n["time"]>=since and n["name"]=="CheckoutErrors" and n["state"]=="firing"),None),"Нет webhook firing",32)
+    Path("final.json").unlink(missing_ok=True)
+    subprocess.run(["bash","-eu","pipeline.sh"],check=True,timeout=12)
+    final=json.loads(Path("final.json").read_text())
+    assert final["status"]==200 and final["key"]=="demo","Сервис не восстановлен"
+    wait(lambda:any(n["event"]==event and n["state"]=="resolved" for n in notices()),"Нет resolved текущего инцидента",32)
+finally:FAIL.unlink(missing_ok=True)"""), setup="python3 lab.py fail")
