@@ -147,3 +147,78 @@ func Due(total int) int { if $condition {return total-100}; return total }" > pr
     fi
     grep -q -- '--- FAIL: Test' report || { cat report; exit 1; }
 done''', mod+"\n"+write("internal/price/price.go",correct))
+
+from .authoring import flag as _flag
+
+
+def assessment(slug, title, goal, note, hint, answer, check, setup=""):
+    task(slug, title, goal, note, hint, answer, check, setup)
+    _flag("88-" + slug, sdk=True, stack="Go · терминал · /lab")
+
+
+_module = write("go.mod", "module example.test/calc\n\ngo 1.24")
+_pkg = """package tax
+
+func WithTax(sum int) int {
+    return sum + sum/10
+}"""
+
+assessment(
+    "entry",
+    "Пакет налога",
+    "В /lab есть go.mod модуля example.test/calc и каталог internal/tax. Создай файл internal/tax/tax.go с пакетом tax и экспортируемой функцией WithTax(sum int) int. Функция возвращает сумму с целочисленным налогом 10%: sum + sum/10. Для отрицательных значений результат может быть отрицательным по той же формуле. Не печатай результат в терминал.\nПример\nWithTax(100) → 110\nWithTax(15) → 16",
+    "Налог считается целочисленным делением, остаток отбрасывается.",
+    "Создай файл через nano или перенаправление cat > internal/tax/tax.go. Объяви package tax и func WithTax.",
+    "mkdir -p internal/tax\n" + write("internal/tax/tax.go", _pkg),
+    """set -e
+test -f internal/tax/tax.go
+test "$(go list -f '{{.Name}}' ./internal/tax)" = tax
+"""+write("internal/tax/forge_test.go", '''package tax_test
+
+import (
+    "testing"
+    "example.test/calc/internal/tax"
+)
+
+func TestWithTax(t *testing.T) {
+    for _, c := range [][2]int{{100,110},{15,16},{0,0},{-20,-22},{9,9}} {
+        if got := tax.WithTax(c[0]); got != c[1] { t.Fatalf("WithTax(%d)=%d, нужно %d", c[0], got, c[1]) }
+    }
+}''')+"\ngo test -count=1 ./internal/tax",
+    _module + "\nmkdir -p internal/tax",
+)
+
+_bulk = """package price
+
+func Bulk(qty, unit int) int {
+    if qty <= 0 || unit <= 0 { return 0 }
+    total := qty * unit
+    if qty >= 10 { return total - total/10 }
+    return total
+}"""
+assessment(
+    "exam",
+    "Пакет оптовой цены",
+    "В /lab есть go.mod модуля example.test/shop и каталог internal/price. Создай internal/price/price.go с пакетом price и функцией Bulk(qty, unit int) int. Для qty < 10 верни qty*unit. Для qty >= 10 верни стоимость со скидкой 10%: total - total/10. Если qty <= 0 или unit <= 0, верни 0. Не используй print.\nПример\nBulk(3, 50) → 150\nBulk(10, 50) → 450\nBulk(0, 50) → 0",
+    "Скидка применяется один раз ко всей стоимости, а не к каждой единице.",
+    "Сначала проверь неположительные аргументы, затем посчитай total и вычти десятую часть при qty >= 10.",
+    "mkdir -p internal/price\n" + write("internal/price/price.go", _bulk),
+    """set -e
+test -f internal/price/price.go
+test "$(go list -f '{{.Name}}' ./internal/price)" = price
+"""+write("internal/price/forge_test.go", '''package price_test
+
+import (
+    "testing"
+    "example.test/shop/internal/price"
+)
+
+func TestBulk(t *testing.T) {
+    for _, c := range []struct{q,u,w int}{
+        {3,50,150},{10,50,450},{11,10,99},{0,50,0},{-2,10,0},{1,-5,0},{9,10,90},
+    } {
+        if got := price.Bulk(c.q,c.u); got != c.w { t.Fatalf("Bulk(%d,%d)=%d, нужно %d",c.q,c.u,got,c.w) }
+    }
+}''')+"\ngo test -count=1 ./internal/price",
+    write("go.mod", "module example.test/shop\n\ngo 1.24") + "\nmkdir -p internal/price",
+)

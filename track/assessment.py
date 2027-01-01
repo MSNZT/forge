@@ -1839,3 +1839,87 @@ variant(70, "exam", "Повтор после сбоя соединения",
     }""",
         types='import (\n    "google.golang.org/grpc/codes"\n    "google.golang.org/grpc/status"\n)',
         test_imports='\n    "google.golang.org/grpc/codes"\n    "google.golang.org/grpc/status"')
+
+
+# Independent entry and exit tasks for PostgreSQL application lessons 52, 60, 66, 97.
+variant(52, "entry", "Повторять ли транзакцию",
+        "Верни true только для SQLSTATE кодов 40001 (serialization_failure) и 40P01 (deadlock_detected). Для остальных строк, пустой строки и неизвестных кодов верни false.\nПример\nRetryCode(\"40001\") → true\nRetryCode(\"23505\") → false",
+        "RetryCode(code string) bool",
+        """return code=="40001" || code=="40P01\"""",
+        """    for code,want:=range map[string]bool{"40001":true,"40P01":true,"23505":false,"":false,"40001 ":false} {
+        if got:=RetryCode(code); got!=want {t.Fatalf("%q: %v",code,got)}
+    }""")
+
+variant(52, "exam", "Число открытых заявок",
+        "Через переданное подключение db посчитай количество строк таблицы traffic со статусом new. Используй контекст ctx. Верни число и ошибку запроса. Данные не меняй.\nПример\nЕсли в таблице 120 строк new, верни 120.",
+        "NewCount(ctx context.Context, db *sql.DB) (int, error)",
+        """var n int
+    err:=db.QueryRowContext(ctx,"SELECT count(*) FROM traffic WHERE status='new'").Scan(&n)
+    return n,err""",
+        """    db,err:=sql.Open("postgres","sslmode=disable")
+    if err!=nil {t.Fatal(err)}
+    defer db.Close()
+    got,err:=NewCount(context.Background(),db)
+    if err!=nil || got!=120 {t.Fatalf("%d %v",got,err)}
+    var want int
+    if err:=db.QueryRow("SELECT count(*) FROM traffic WHERE status='new'").Scan(&want); err!=nil {t.Fatal(err)}
+    if got!=want {t.Fatalf("%d != %d",got,want)}""",
+        types='import (\n    "context"\n    "database/sql"\n)',
+        test_imports='\n    "context"\n    "database/sql"\n    _ "github.com/lib/pq"')
+
+variant(66, "entry", "Сколько событий ждёт отправки",
+        "Дан срез sent флагов: true означает уже отправленное событие, false — ожидающее. Верни количество неотправленных событий, сохраняя вход неизменным. Для пустого среза верни 0.\nПример\n[true,false,false] → 2",
+        "Pending(sent []bool) int",
+        """n:=0
+    for _,ok:=range sent { if !ok { n++ } }
+    return n""",
+        """    for _,c:=range []struct{s []bool; w int}{
+        {[]bool{true,false,false},2},{[]bool{true,true},0},{nil,0},{[]bool{false},1},
+    } {
+        if got:=Pending(c.s); got!=c.w {t.Fatalf("%v: %d",c.s,got)}
+    }""")
+
+variant(66, "exam", "Повторная доставка уже обработана",
+        "Функция Apply вставляет ключ сообщения через INSERT … ON CONFLICT DO NOTHING и получает rowsAffected. Верни true, если сообщение уже обработано ранее (rowsAffected == 0), и false, если вставка произошла (rowsAffected == 1). Для других значений верни false.\nПример\nAlreadyDone(0) → true\nAlreadyDone(1) → false",
+        "AlreadyDone(rowsAffected int64) bool",
+        """return rowsAffected==0""",
+        """    if !AlreadyDone(0) || AlreadyDone(1) || AlreadyDone(2) || AlreadyDone(-1) {t.Fatal("неверное решение")}""")
+
+variant(97, "entry", "Число обещаний в outbox",
+        "Через переданное подключение db посчитай количество строк таблицы dispatch_outbox. Используй контекст ctx. Верни число и ошибку запроса. Таблицу не меняй.\nПример\nЕсли в outbox две строки, верни 2.",
+        "OutboxCount(ctx context.Context, db *sql.DB) (int, error)",
+        """var n int
+    err:=db.QueryRowContext(ctx,"SELECT count(*) FROM dispatch_outbox").Scan(&n)
+    return n,err""",
+        """    db,err:=sql.Open("postgres","sslmode=disable")
+    if err!=nil {t.Fatal(err)}
+    defer db.Close()
+    if _,err:=db.Exec("DELETE FROM dispatch_outbox"); err!=nil {t.Fatal(err)}
+    got,err:=OutboxCount(context.Background(),db)
+    if err!=nil || got!=0 {t.Fatalf("%d %v",got,err)}
+    if _,err:=db.Exec("INSERT INTO dispatch_outbox(order_id,action) VALUES(42,'ship'),(42,'check')"); err!=nil {t.Fatal(err)}
+    defer db.Exec("DELETE FROM dispatch_outbox")
+    got,err=OutboxCount(context.Background(),db)
+    if err!=nil || got!=2 {t.Fatalf("%d %v",got,err)}""",
+        types='import (\n    "context"\n    "database/sql"\n)',
+        test_imports='\n    "context"\n    "database/sql"\n    _ "github.com/lib/pq"')
+
+variant(97, "exam", "Текущее состояние доставки",
+        "В переданной транзакции tx прочитай state из deliveries для строки id. Используй контекст ctx. Верни state и ошибку; блокировку строки не запрашивай. Если строки нет, верни пустую строку и ошибку Scan.\nПример\nДля id=42 на исходных данных верни pending.",
+        "ReadState(ctx context.Context, tx *sql.Tx, id int) (string, error)",
+        """var state string
+    err:=tx.QueryRowContext(ctx,"SELECT state FROM deliveries WHERE id=$1",id).Scan(&state)
+    return state,err""",
+        """    db,err:=sql.Open("postgres","sslmode=disable")
+    if err!=nil {t.Fatal(err)}
+    defer db.Close()
+    tx,err:=db.Begin()
+    if err!=nil {t.Fatal(err)}
+    defer tx.Rollback()
+    for id,want:=range map[int]string{42:"pending",77:"unknown"} {
+        got,err:=ReadState(context.Background(),tx,id)
+        if err!=nil || got!=want {t.Fatalf("%d: %q %v",id,got,err)}
+    }
+    if got,err:=ReadState(context.Background(),tx,999); err==nil || got!="" {t.Fatalf("нет строки: %q %v",got,err)}""",
+        types='import (\n    "context"\n    "database/sql"\n)',
+        test_imports='\n    "context"\n    "database/sql"\n    _ "github.com/lib/pq"')
