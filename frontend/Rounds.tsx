@@ -1,16 +1,15 @@
 import {Roadmap,type MapProps} from "./Roadmap"
-import {useState} from "react"
+import {Interview} from "./Interview"
+import {areas,candidates,sample,type Catalog,type Round} from "./Practice"
+import {useEffect,useState} from "react"
 import {createRoot,type Root} from "react-dom/client"
 import {flushSync} from "react-dom"
 
 type Option=[string,string]
-type Selection={topic:string;pool:string;area:string}
 type Practice={
   type:"practice";duty:boolean;interview:boolean;reading:boolean
-  topics:Option[];lessons:Option[];tracks:Option[]
-  candidates:(selection:Selection)=>string[]
-  start:(ids:string[],blind:boolean,size:number)=>void
-  unavailable:string[]
+  catalog:Catalog;drafts:Pick<Storage,"getItem"|"setItem">
+  start:(ids:string[],blind:boolean)=>void
 }
 type Assessment={
   type:"assessment";tasks:{id:string;title:string;independent:boolean}[]
@@ -22,12 +21,9 @@ type Summary={
   review:{title:string;open:()=>void}[]
   finishLabel:string;finish:()=>void
 }
-type Props=Practice|Assessment|Summary|MapProps
+type Resume={type:"resume";open:()=>void}
+type Props=Resume|Practice|Assessment|Summary|MapProps
 
-const areas:Option[]=[
-  ["both","Все инциденты"],["61","HTTP и Linux"],["100","Витрина · PostgreSQL и Redis"],
-  ["74","Kafka и RabbitMQ"],["145","Checkout · тревога 503"]
-]
 function options(rows:Option[]){
   return rows.map(([value,label])=><option key={value} value={value}>{label}</option>)
 }
@@ -37,17 +33,22 @@ function PracticeSetup(p:Practice){
   const [area,setArea]=useState("both")
   const [blind,setBlind]=useState(p.duty||p.interview)
   const [size,setSize]=useState(p.duty?1:3)
-  const ids=p.candidates({topic,pool,area})
+  const c=p.catalog
+  const topics:Option[]=[["go","Все задачи на Go"],["live","Сервисы и брокеры"]]
+  if(c.current)topics.push(["here","Текущий модуль"])
+  topics.push(["alg","Алгоритмы на Go"],["any","Вся программа"])
+  const unavailable=[!c.engine&&"вложенный Docker",!c.kind&&"kind"].filter(Boolean)
+  const ids=candidates(c,p.duty,{topic,pool,area})
   const count=Math.min(ids.length,size)
   const sizes=p.duty?[1,3,5,8,12]:[3,5,10,15]
-  return <section className="roundSetup">
+  return <><section className="roundSetup">
     <div className="settings">
       {p.duty?<label>Инциденты<select value={area} onChange={e=>setArea(e.target.value)}>{options(areas)}</select></label>:<>
         <label className="topicPicker">Что тренировать
           <select value={topic} onChange={e=>setTopic(e.target.value)}>
-            <optgroup label="Подборки">{options(p.topics)}</optgroup>
-            <optgroup label="Направления">{options(p.tracks)}</optgroup>
-            <optgroup label="Отдельные уроки">{options(p.lessons)}</optgroup>
+            <optgroup label="Подборки">{options(topics)}</optgroup>
+            <optgroup label="Направления">{options(c.tracks.filter(t=>t.key!=="algo").map(t=>["topic:"+t.key,t.name]))}</optgroup>
+            <optgroup label="Отдельные уроки">{options(c.modules.map(m=>[m.id,m.title]))}</optgroup>
           </select>
         </label>
         <label>Статус задач<select value={pool} onChange={e=>setPool(e.target.value)}>
@@ -66,11 +67,11 @@ function PracticeSetup(p:Practice){
       !count?"Подходящих задач нет. Измени фильтры.":count<size?
       `По фильтрам доступно только ${count} из ${size}. В серию войдут все подходящие задачи без повторов.`:
       `В серии — ${count}. Всего подходит — ${ids.length}.`}</p>
-    {!p.duty && !p.reading && p.unavailable.length>0 && <p>Исключены задачи, для которых требуется {p.unavailable.join(" или ")}.</p>}
-    <button className="primary" disabled={p.reading||!count} onClick={()=>p.start(ids.slice(),blind,count)}>
+    {!p.duty && !p.reading && unavailable.length>0 && <p>Исключены задачи, для которых требуется {unavailable.join(" или ")}.</p>}
+    <button className="primary" disabled={p.reading||!count} onClick={()=>p.start(sample(ids,count),blind)}>
       {p.duty?"Начать смену":"Начать серию"}
     </button>
-  </section>
+  </section>{p.interview&&<Interview store={p.drafts}/>}</>
 }
 function AssessmentSetup(p:Assessment){
   return <section className="roundSetup">
@@ -83,17 +84,24 @@ function AssessmentSetup(p:Assessment){
     </button>
   </section>
 }
+function Timer({start}:{start:number}){
+  const [now,setNow]=useState(Date.now)
+  useEffect(()=>{
+    const timer=window.setInterval(()=>setNow(Date.now()),1000)
+    return ()=>window.clearInterval(timer)
+  },[])
+  const seconds=Math.max(0,Math.floor((now-start)/1000))
+  return <>{[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60]
+    .map(n=>String(n).padStart(2,"0")).join(":")}</>
+}
 function RoundSummary(p:Summary){
   const count=p.tasks.filter(t=>t.passed).length
-  const seconds=Math.max(0,Math.floor((Date.now()-p.start)/1000))
-  const duration=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60]
-    .map(n=>String(n).padStart(2,"0")).join(":")
   const next=p.tasks.find(t=>!t.passed && t.checks)||p.tasks.find(t=>!t.passed)
   return <section className="roundSetup roundSummary">
     <dl>
       <div><dt>Решено</dt><dd>{count} / {p.tasks.length}</dd></div>
       <div><dt>Проверок</dt><dd>{p.attempts}</dd></div>
-      <div><dt>Время серии</dt><dd>{duration}</dd></div>
+      <div><dt>Время серии</dt><dd><Timer start={p.start}/></dd></div>
     </dl>
     <h2>{p.title}</h2>
     {next&&<button className="primary" onClick={next.open}>Продолжить · {next.title}</button>}
@@ -120,5 +128,23 @@ export function renderRound(panel:HTMLElement,props:Props){
   const host=document.createElement("div")
   panel.append(host)
   const view=root=createRoot(host)
-  flushSync(()=>view.render(props.type==="map"?<Roadmap {...props}/>:props.type==="summary"?<RoundSummary {...props}/>:props.type==="practice"?<PracticeSetup {...props}/>:<AssessmentSetup {...props}/>))
+  flushSync(()=>view.render(props.type==="resume"?
+    <button className="primary" onClick={props.open}>Открыть итоги текущей серии</button>:props.type==="map"?<Roadmap {...props}/>:props.type==="summary"?<RoundSummary {...props}/>:props.type==="practice"?<PracticeSetup {...props}/>:<AssessmentSetup {...props}/>))
+}
+
+let bar:Root|undefined
+export function clearBar(){
+  bar?.unmount()
+  bar=undefined
+}
+export function renderBar(container:HTMLElement,round:Round,summary:()=>void){
+  clearBar()
+  const host=document.createElement("div")
+  container.prepend(host)
+  const view=bar=createRoot(host)
+  flushSync(()=>view.render(<div className="round">
+    <b>{round.kind} · {round.pos+1}/{round.ids.length}</b>
+    <span id="clock"><Timer start={round.start}/></span>
+    <button onClick={summary}>Итоги</button>
+  </div>))
 }

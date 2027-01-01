@@ -201,7 +201,7 @@ function read(mode = "task") {
     r.append(writing);
     ForgeTask.mountWriting(writing,writingProps(mode,moduleNow));
   }
-  addSessionBar(r);
+  if(session)ForgeTask.renderBar(r,session,summary);
   colorExamples(r, moduleNow);
   nav();
   if (!session) setNextLabel();

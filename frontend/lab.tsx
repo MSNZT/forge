@@ -3,7 +3,9 @@ import {link} from "./Navigation"
 export {renderTools} from "./Workbench"
 import {Theory,type TheoryProps} from "./Theory"
 import {WritingPanel,type Writing} from "./Course"
-export {clearRound,renderRound} from "./Rounds"
+export * as practice from "./Practice"
+import {clearBar} from "./Rounds"
+export {clearRound,renderRound,renderBar} from "./Rounds"
 export {clearCareers,renderCareers} from "./Careers"
 export {clearCheck,displayCheck,markEdited} from "./CheckResult"
 export {renderOutline} from "./Outline"
@@ -100,6 +102,7 @@ function TaskPage(props:Props) {
 
 let root:Root | undefined
 export function unmount(){
+  clearBar()
   root?.unmount()
   root=undefined
 }

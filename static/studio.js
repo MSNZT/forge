@@ -3,35 +3,13 @@ let session = null;
 const panel = $("#hub"),
   modal = $("#map"),
   moduleBy = (id) => state.modules.find((m) => m.id === id),
-  byID = (id) => all.find((t) => t.id === id),
-  sessionKey = "forge-round-3";
-function storeRound() {
-  if (session) roundStore.setItem(sessionKey, JSON.stringify(session));
-  else roundStore.removeItem(sessionKey);
+  byID = (id) => all.find((t) => t.id === id);
+const practiceSession=ForgeTask.practice;
+function restoreSession(current){
+  session=practiceSession.restore(roundStore,current,byID);
 }
-function restoreSession(current) {
-  try {
-    let s = JSON.parse(roundStore.getItem(sessionKey));
-    if (
-      Array.isArray(s?.ids) &&
-      s.ids.length &&
-      s.ids.every((id) => byID(id)) &&
-      Number.isInteger(s.pos) &&
-      s.ids[s.pos] &&
-      s.passed &&
-      Number.isFinite(s.start) &&
-      (!current || current === s.ids[s.pos])
-    )
-      {
-        if(!s.checks && s.attempts>0)s.legacyCounts=true;
-        session = s;
-      }
-  } catch {}
-}
-function codeKey() {
-  return session
-    ? "forge-session-" + session.start + "-" + item.id
-    : "forge-code-" + item.id;
+function codeKey(){
+  return practiceSession.codeKey(session,item.id);
 }
 function watch(k = "brackets") {
   const frame = element("iframe", "");
@@ -60,49 +38,8 @@ function show(title, description) {
   if (!modal.open) modal.showModal();
   modal.scrollTop = 0;
 }
-function picker(entries) {
-  const s = element("select", "");
-  for (let [id, name] of entries) s.add(new Option(name, id));
-  return s;
-}
-function box(title, txt) {
-  let d = element("section", "", "referenceBlock");
-  d.append(element("h3", title), element("pre", txt));
-  return d;
-}
-function markCheck(ok, solution) {
-  if (!session) return;
-  session.attempts++;
-  session.checks ??= {};
-  session.checks[item.id]=(session.checks[item.id]||0)+1;
-  if (ok) session.passed[item.id] = true;
-  if (ok && item.id === "60-reserve" && solution) session.reserve = solution;
-  if (session.assessment?.exam && session.ids.every(id=>session.passed[id]))
-    draftStore.setItem("exam:"+session.assessment.key,"passed");
-  storeRound();
-}
-function clock() {
-  let e = $("#clock");
-  if (e && session) {
-    let s = Math.floor((Date.now() - session.start) / 1000);
-    e.textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
-  }
-}
-setInterval(clock, 1000);
-function addSessionBar(r) {
-  if (session) {
-    let bar = element("div", "", "round");
-    bar.append(
-      element(
-        "b",
-        session.kind + " · " + (session.pos + 1) + "/" + session.ids.length,
-      ),
-      Object.assign(element("span", ""), { id: "clock" }),
-      button("Итоги", summary),
-    );
-    r.prepend(bar);
-    clock();
-  }
+function markCheck(ok,solution){
+  if(session)practiceSession.record(roundStore,draftStore,session,item.id,ok,solution);
 }
 async function transition(t, next, advance=false) {
   if (busy || !t) return;
@@ -125,11 +62,7 @@ async function transition(t, next, advance=false) {
       routing.flush();
     }
   }
-  if (session && session.start !== next?.start)
-    for (let id of session.ids)
-      draftStore.removeItem("forge-session-" + session.start + "-" + id);
-  session = next;
-  storeRound();
+  session=practiceSession.change(roundStore,draftStore,session,next);
   modal.close();
   $("#search").value = "";
   item = null;
@@ -213,13 +146,6 @@ function roadmap() {
   });
 }
 $("#path").onclick = roadmap;
-function shuffle(list) {
-  for (let i = list.length - 1; i > 0; i--) {
-    let j = Math.floor(Math.random() * (i + 1));
-    [list[i], list[j]] = [list[j], list[i]];
-  }
-  return list;
-}
 function setup(kind) {
   if (!state || busy) return;
   const duty = kind === "Дежурство",
@@ -231,147 +157,29 @@ function setup(kind) {
       : "Серия без повторов с секундомером и отдельными черновиками. Успешные проверки идут в общий прогресс. Переходи дальше или вернись к пропущенным через итоги.",
   );
   if (session) {
-    panel.append(button("Открыть итоги текущей серии", summary, "primary"));
+    ForgeTask.renderRound(panel,{type:"resume",open:summary});
     return;
   }
-  function candidates({topic,pool,area}) {
-    return state.modules
-      .filter((m) =>
-        duty
-          ? ["61", "74", "100", "145"].includes(m.id) &&
-            (area === "both" || area === m.id)
-          : (!m.engine || state.engine) &&
-            (!m.kind || state.kind) &&
-            ({
-              go: m.go || m.id==="88" || m.id==="142",
-              live: m.items.some((t) => t.services),
-              here: m === moduleNow,
-              alg: trackFor(m)?.key === "algo",
-              any: true,
-            }[topic] ||
-              tracks.some(
-                (g) => "topic:" + g.key === topic && g.ids.includes(m.id),
-              ) ||
-              m.id === topic),
-      )
-      .flatMap((m) => m.items)
-      .filter(t=>(!duty || t.id!=="145-load") && (duty || topic!=="go" || t.id!=="142-rate"))
-      .filter(
-        (t) =>
-          pool === "all" ||
-          (pool === "review" && done(t)) ||
-          (pool === "todo" && !done(t)) ||
-          (pool === "failed" &&
-            state.progress[t.id]?.[0] > (done(t) ? 1 : 0)),
-      ).map(t=>t.id);
-  }
   ForgeTask.renderRound(panel,{
-    type:"practice",duty,interview,reading:!!state.reading,candidates,
-    topics:[
-      ["go","Все задачи на Go"],["live","Сервисы и брокеры"],
-      ...(moduleNow && !document.body.classList.contains("portal")?[["here","Текущий модуль"]]:[]),
-      ["alg","Алгоритмы на Go"],["any","Вся программа"]
-    ],
-    tracks:tracks.filter(t=>t.key!=="algo").map(t=>["topic:"+t.key,t.name]),
-    lessons:state.modules.map(m=>[m.id,m.title]),
-    unavailable:[!state.engine && "вложенный Docker",!state.kind && "kind"].filter(Boolean),
-    start(available,blind,count){
-      const ids=shuffle(available).slice(0,count);
-      transition(byID(ids[0]),{kind,start:Date.now(),pos:0,ids,passed:{},checks:{},attempts:0,blind});
+    type:"practice",duty,interview,reading:!!state.reading,drafts:draftStore,
+    catalog:{
+      modules:state.modules,tracks,progress:state.progress,engine:state.engine,kind:state.kind,
+      current:document.body.classList.contains("portal")?undefined:moduleNow?.id
+    },
+    start(ids,blind){
+      transition(byID(ids[0]),practiceSession.create(kind,ids,blind));
     }
   });
-  if (interview) cases();
 }
 $("#practice").onclick = () => setup("Практика");
 $("#shift").onclick = () => setup("Дежурство");
 $("#interview").onclick = () => setup("Собеседование");
-const prompts = [
-  [
-    "Бронирование",
-    "Десять клиентов одновременно покупают последний билет. Оплата иногда отвечает после таймаута.",
-    "Назови точку, где принимается решение о выдаче. Как отпустить зависшую бронь?",
-    "Условная запись и транзакция, срок резерва, уникальный ключ повтора, сверка платежа, компенсация, метрика просроченных броней.",
-  ],
-  [
-    "Лента событий",
-    "Публичный канал получает в тысячу раз больше подписчиков, чем обычный. Нужен быстрый первый экран.",
-    "Как изменится цена записи после роста популярности?",
-    "Сравни подготовку при записи и сборку при чтении, предложи гибрид. Разбери курсор по времени и ID, кеш, удаление и повтор события.",
-  ],
-  [
-    "Вебхуки",
-    "После COMMIT нужно уведомить партнёра. Его API иногда недоступен несколько часов.",
-    "Что произойдёт при падении между доставкой и записью результата?",
-    "Транзакционный outbox, стабильный ID, дедупликация получателем, ограничение повторов и паузы, ручное восстановление, возраст старейшего сообщения.",
-  ],
-  [
-    "Лимит запросов",
-    "Десять реплик обслуживают платных и бесплатных клиентов с разными квотами.",
-    "Что делать при недоступности общего хранилища?",
-    "Определи ключ и окно. Сравни token bucket и фиксированные окна. Объясни атомарность, истечение, 429, Retry-After, выбор поведения при отказе.",
-  ],
-  [
-    "Сокращение ссылок",
-    "Нужны короткие ссылки со сроком жизни. Чтений в 100 раз больше, чем созданий.",
-    "Владелец отключил ссылку. Как долго возможен старый редирект?",
-    "Оцени RPS и объём при явных допущениях, уникальность ключа, TTL, инвалидацию, горячие значения, выбор временного или постоянного перенаправления.",
-  ],
-  [
-    "Экспорт данных",
-    "Отчёт за год не помещается в память, а запрос клиента обрывается через минуту.",
-    "Как возобновить экспорт после перезапуска?",
-    "Фоновая задача и статус, снимок или версия данных, стабильная сортировка, чтение порциями, контрольная точка, ограничение параллелизма, доступ к результату и его удаление.",
-  ],
-  [
-    "Go · зависшие горутины",
-    "После отмены HTTP-запросов растёт число горутин. Воркеры пишут в общий канал.",
-    "Кто закрывает канал и что произойдёт, если читатель ушёл первым?",
-    "Воспроизведи отмену, посмотри стеки, проверь select с ctx.Done при отправке и чтении, единое закрытие после WaitGroup, завершение всех горутин в тесте.",
-  ],
-  [
-    "Релиз базы",
-    "В таблице миллионы строк. Нужно переименовать поле, пока одновременно работают старые и новые реплики.",
-    "Как вернуть старую версию после начала записи в новый столбец?",
-    "Совместимое расширение, синхронизация записи, небольшие партии переноса, сверка, переключение чтения, период отката и последующее удаление.",
-  ],
-  [
-    "Сервис стал медленнее",
-    "p95 вырос в четыре раза, CPU низкий. Запросы ждут соединение с БД.",
-    "Ускорит ли сервис увеличение числа соединений вдвое?",
-    "Раздели ожидание пула и выполнение запроса, посмотри блокировки и планы, утечки Rows, лимит сервера и число реплик. Сформулируй безопасный эксперимент и критерий отката.",
-  ],
-  [
-    "Кеш каталога",
-    "После одновременного истечения популярных ключей запросы перегружают БД.",
-    "Как ограничишь число пересчётов, когда реплик несколько?",
-    "Разброс TTL, объединение запросов в одном процессе, область действия блокировки, ограничение нагрузки, допустимая свежесть, метрика промахов.",
-  ],
-];
-function cases() {
-  panel.append(
-    element("h2", "Устная часть · проектирование и диагностика"),
-    element(
-      "p",
-      "Авторские кейсы для самопроверки. Сначала уточни ограничения и озвучь решение. Затем открой дополнительное условие. Ответ сохраняется локально, автоматической оценки нет.",
-    ),
-  );
-  for (let [i, [name, problem, extra, review]] of prompts.entries()) {
-    let d = element("section", "", "case"),
-      a = element("textarea", "");
-    a.placeholder = "Требования, оценка нагрузки, решение, компромиссы, отказ…";
-    a.value = draftStore.getItem("oral-" + i) || "";
-    a.oninput = () => draftStore.setItem("oral-" + i, a.value);
-    d.append(
-      element("h3", name),
-      element("p", problem),
-      a,
-      box("Уточнение интервьюера", extra),
-      box("Сверить ход рассуждений", review),
-    );
-    panel.append(d);
+modal.addEventListener("close",()=>{
+  if(!modal.open){
+    ForgeTask.clearRound();
+    ForgeTask.clearOverview();
   }
-}
-modal.addEventListener("close",()=>{if(!modal.open)ForgeTask.clearOverview()});
+});
 function inspectLab(){
   if(!run||busy)return;
   show("Стенд · "+item.title,"Статус running означает, что процесс запущен. Готовность сервиса проверь отдельно из терминала.");

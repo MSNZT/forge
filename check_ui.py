@@ -235,6 +235,39 @@ window.addEventListener("load", async () => {
       const fields=document.querySelectorAll("#hub .roundSetup select");
       expect(fields.length===(mode==="Дежурство"?2:4),"Настройки серии "+mode);
       expect(!$("#hub .roundSetup .primary").disabled,"Доступные задания "+mode);
+      if(mode==="Собеседование"){
+        const picker=$("#hub .oral select");
+        expect(picker.options.length===10,"Десять устных кейсов");
+        const chooseCase=async i=>{
+          picker.value=String(i);
+          picker.dispatchEvent(new Event("change",{bubbles:true}));
+          await Promise.resolve();
+        };
+        const reveal=async()=>{
+          $("#hub .oralStep").click();
+          await Promise.resolve();
+        };
+        const original=draftStore.getItem("oral-0");
+        try{
+          const field=$("#hub .oral textarea");
+          field.value="Идемпотентность платежа";
+          field.dispatchEvent(new Event("input",{bubbles:true}));
+          await Promise.resolve();
+          for(let i=0;i<10;i++){
+            await chooseCase(i);
+            expect(!$("#hub .oralFollow")&&!$("#hub .oralReview"),"Самостоятельный ответ "+i);
+            await reveal();
+            expect($("#hub .oralFollow")&&!$("#hub .oralReview"),"Уточнение до разбора "+i);
+            await reveal();
+            expect($("#hub .oralReview p").textContent.length>100,"Разбор кейса "+i);
+          }
+          await chooseCase(0);
+          expect($("#hub .oral textarea").value==="Идемпотентность платежа","Черновик устного ответа");
+        }finally{
+          if(original===null)draftStore.removeItem("oral-0");
+          else draftStore.setItem("oral-0",original);
+        }
+      }
       if(mode==="Дежурство"){
         fields[0].value="145";
         fields[1].value="12";
@@ -256,6 +289,10 @@ window.addEventListener("load", async () => {
       await transition(byID(ids[0]),round);
       expect($("#theory").hidden && !$("#read .clues") && !byID(ids[0]).answer,"Нет решения на экране");
       markCheck(false);
+      const savedRound=ForgeTask.practice.restore(roundStore,ids[0],byID);
+      expect(savedRound?.checks[ids[0]]===1 && savedRound.assessment.exam===exam,"Восстановление проверки после обновления");
+      expect(!ForgeTask.practice.restore(roundStore,ids[1],byID),"Серия не открывается на чужой задаче");
+      expect($("#read #clock")?.textContent.split(":").length===3,"Часы серии");
       summary();
       expect($("#hub .roundSummary [data-state=retry]") && document.querySelectorAll("#hub .roundSummary [data-state=pending]").length===ids.length-1,"Ошибки и задачи без попыток");
       $("#hub .roundSummary .primary").click();

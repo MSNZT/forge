@@ -1,3 +1,4 @@
+import type {Round} from "./Practice"
 import {createRoot} from "react-dom/client"
 import {flushSync} from "react-dom"
 import {stopParked} from "./Laboratory"
@@ -7,7 +8,6 @@ type Task={id:string;title:string;assessmentOnly?:boolean}
 type Lesson={id:string;title:string;items:Task[]}
 type Track={name:string;key:string}
 type Role=Track&{blocks:[string,string,number[]][]}
-type Round={pos:number;ids:string[];blind?:boolean;assessment?:{role:string};passed:Record<string,boolean>}
 type Parked={current?:string;run?:string}
 type Context={
   busy:boolean;run:string|null;passedRun:string|null;token:string

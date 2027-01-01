@@ -365,3 +365,20 @@ body:not(.portal) main .console #codebar button.selected {background:#254353;col
 #read .hostDemo small {display:block;margin-top:12px;font-size:14px;line-height:1.6;color:var(--muted)}
 #read .hostDemo .requestLine code {display:block;white-space:pre-wrap;overflow-wrap:anywhere;background:#182337;color:#e3ecff;padding:14px;border-radius:10px;margin:12px 0}
 #read .hostDemo :is(button,input,select):focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+
+#hub .oral {margin:30px 0 10px;color:var(--ink);font:400 16px/1.65 var(--ui)}
+#hub .oral h2 {font-size:22px;margin:0}
+#hub .oral p {margin:.5rem 0 1rem}
+#hub .oral label {display:grid;gap:8px;font-size:14px;font-weight:550;color:#44536b}
+#hub .oral :is(textarea,select) {box-sizing:border-box;width:100%;min-width:0;max-width:100%;border:1px solid #bdc7dd;border-radius:10px;padding:12px;background:white;color:var(--ink);font:400 16px/1.55 var(--ui)}
+#hub .oral textarea {min-height:145px;resize:vertical}
+#hub .oral textarea::placeholder {color:#626d82}
+#hub .oralCase {margin-top:16px;border:1px solid var(--line);border-radius:16px;padding:clamp(14px,3vw,24px)}
+#hub .oralCase h3 {margin:0;font:600 19px/1.4 var(--ui)}
+#hub .oralFollow {padding:14px 18px;background:var(--tint);border-radius:12px;margin:16px 0}
+#hub .oralFollow p,#hub .oralReview p:last-child {margin-bottom:0}
+#hub .oralStep {background:var(--tint);color:var(--accent-ink);padding:12px 16px;margin-top:14px;border:1px solid var(--accent-line);border-radius:10px;white-space:normal}
+#hub .oralStep:hover {background:#e5e9f5}
+#hub .oralReview {margin-top:22px;border-top:1px solid var(--line)}
+#hub .oralReview h4 {margin:18px 0 6px;font-size:16px;color:var(--accent-ink)}
+#hub .oral :focus-visible {outline:3px solid var(--accent);outline-offset:3px}

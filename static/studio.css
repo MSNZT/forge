@@ -101,8 +101,7 @@ aside {
   column-gap: 14px;
   margin-top: 22px;
 }
-.road,
-.case {
+.road {
   background: white;
   border-radius: 14px;
   padding: 18px;
@@ -174,23 +173,6 @@ aside {
   padding: 11px;
   max-width: min(310px, 77vw);
   color: #163d9c;
-}
-.case summary {
-  cursor: pointer;
-  font-weight: 600;
-  font-size: 16px;
-}
-.case textarea {
-  width: 100%;
-  height: 140px;
-}
-.case details {
-  margin: 14px 0;
-}
-.case pre {
-  white-space: pre-wrap;
-  font: inherit;
-  line-height: 1.6;
 }
 #hub .line {
   display: block;

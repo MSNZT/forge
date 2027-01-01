@@ -130,10 +130,9 @@ function assessment(role,block,exam) {
   ForgeTask.renderRound(panel,{
     type:"assessment",exam,reading:!!state.reading,
     tasks:ids.map(id=>({id,title:byID(id).title,independent:!!byID(id).assessmentOnly})),
-    start:()=>transition(byID(ids[0]),{
-      kind,ids,pos:0,start:Date.now(),attempts:0,passed:{},checks:{},blind:true,
-      assessment:{role:role.key,key:blockKey(role,block),exam}
-    })
+    start:()=>transition(byID(ids[0]),practiceSession.create(kind,ids,true,{
+      role:role.key,key:blockKey(role,block),exam
+    }))
   });
 }
 
