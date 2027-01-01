@@ -46,8 +46,9 @@ function Progress({role}:{role:Career}){
 }
 function Directory({careers}:{careers:Career[]}){
   return <>
-    <div className="heading"><h1>Профессии</h1>
+    <div className="heading headingWide"><span className="eyebrow">Программы обучения</span><h1>Профессии</h1>
       <p>Выбери программу по практической цели. Если урок встречается в обоих маршрутах, решённые задачи засчитываются в каждом.</p>
+      <div className="headingStats"><span><b>{careers.length}</b> маршрута</span><span><b>{careers.reduce((n,r)=>n+r.blocks.length,0)}</b> блоков</span><span><b>{careers.reduce((n,r)=>n+r.blocks.flatMap(b=>b.lessons).length,0)}</b> уроков в программах</span></div>
     </div>
     <div className="roleCards">{careers.map(role=>{
       const Icon=role.key==="backend"?CodeXml:Server
@@ -66,7 +67,7 @@ function Program({role,index,remember,assess}:Extract<Page,{role:Career}>){
   const go=role.key==="backend"
   return <>
     <a className="routeLink back" {...link("/careers")}><ArrowLeft size={16} aria-hidden/> Все профессии</a>
-    <div className="heading"><h1>{role.name}</h1><p>{role.result}</p></div>
+    <div className="heading headingWide"><span className="eyebrow">{go?"Backend · Go":"DevOps · эксплуатация"}</span><h1>{role.name}</h1><p>{role.result}</p></div>
     <section className="careerIntro">
       <div>
         <h2>{go?"Как устроен бэкенд":"Как команда выпускает изменения"}</h2>
@@ -102,6 +103,7 @@ function Program({role,index,remember,assess}:Extract<Page,{role:Career}>){
       const {solved,total}=totals(block.lessons)
       return <section key={block.path} id={"phase-"+i} tabIndex={-1} className={"phase"+(i===(selected??active)?" focus":"")}>
         <div className="phaseTitle">
+          <span className="phaseIndex">{String(i+1).padStart(2,"0")}</span>
           <div><a className="routeLink blockName" {...link(block.path)}>{block.name}</a><span>{block.goal}</span></div>
           <em>{solved} / {total} задач</em>
         </div>
