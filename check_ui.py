@@ -1054,23 +1054,58 @@ window.addEventListener("load", async () => {
           ["tok-prompt","$"], ["tok-command","whoami"], ["tok-output","student"],
           ["tok-prompt","$"], ["tok-command","pwd"], ["tok-output","/lab"]
         ]);
+        // A settled clipboard promise can precede React's commit. Wait for the
+        // actual control state before attempting another click on the same button.
+        function waitCopy(button,ready,label){
+          const frame=button.closest(".codeWindow");
+          return new Promise((resolve,reject)=>{
+            const observer=new MutationObserver(check);
+            const timer=setTimeout(()=>{
+              observer.disconnect();
+              reject(new Error(label+" · "+button.textContent+" · disabled="+button.disabled));
+            },1000);
+            function check(){
+              if(!ready(frame))return;
+              clearTimeout(timer);
+              observer.disconnect();
+              resolve();
+            }
+            observer.observe(frame,{attributes:true,childList:true,subtree:true,characterData:true});
+            check();
+          });
+        }
         let copied;
-        Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText: async text=>{copied=text;}}});
+        const previousClipboard=Object.getOwnPropertyDescriptor(navigator,"clipboard");
+        const mockClipboard=value=>Object.defineProperty(navigator,"clipboard",{configurable:true,value});
+        mockClipboard({writeText:async text=>{copied=text;}});
         try {
           for(const [copy, expected] of [[primerCopy,"pwd"], [exampleCopy,"whoami\\npwd"]]){
             copied = undefined;
-            copy.click(); await Promise.resolve(); await Promise.resolve();
+            copy.click();
+            await waitCopy(copy,()=>!copy.disabled && copy.classList.contains("copied"),"Подтверждение копирования");
             expect(copied===expected, "01 · буфер обмена · ожидалось "+JSON.stringify(expected)+", получено "+JSON.stringify(copied));
             readable(copy);
           }
-          navigator.clipboard.writeText=async()=>{throw new Error("Clipboard unavailable")};
-          exampleCopy.click();
-          await idle();
-          const manual=example.closest(".codeWindow").querySelector(".manualCopy");
-          expect(manual?.value==="whoami\\npwd" && manual.selectionStart===0 && manual.selectionEnd===manual.value.length,
-            "Ручное копирование без приглашения и вывода");
-          manual.blur();
-        } finally { delete navigator.clipboard; }
+          for(const reason of ["отказ в доступе","нет Clipboard API"]){
+            let calls=0;
+            mockClipboard(reason==="нет Clipboard API"?undefined:{writeText:async()=>{calls++;throw new Error("Clipboard unavailable")}});
+            exampleCopy.click();
+            await waitCopy(exampleCopy,frame=>frame.querySelector(".manualCopy"),"Ручное копирование · "+reason);
+            if(reason==="отказ в доступе")expect(calls===1,"Повторное обращение к буферу обмена");
+            const manual=example.closest(".codeWindow").querySelector(".manualCopy");
+            expect(manual.value==="whoami\\npwd","В выделении только команды · "+JSON.stringify(manual.value));
+            expect(document.activeElement===manual && manual.selectionStart===0 && manual.selectionEnd===manual.value.length,
+              "Выделение всех команд · "+manual.selectionStart+"–"+manual.selectionEnd);
+            if(calls){
+              manual.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));
+              expect(document.activeElement===exampleCopy,"Escape возвращает фокус на копирование");
+            }else manual.blur();
+            await waitCopy(exampleCopy,frame=>!frame.querySelector(".manualCopy")&&!exampleCopy.disabled,"Выход из ручного копирования");
+          }
+        } finally {
+          if(previousClipboard)Object.defineProperty(navigator,"clipboard",previousClipboard);
+          else delete navigator.clipboard;
+        }
         expect($("#start").closest("#welcome"), "Запуск Bash");
       }
       if (m.id === "09") {

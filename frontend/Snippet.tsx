@@ -4,10 +4,11 @@ type Lesson={id:string;go?:boolean;capstone?:boolean;trace?:unknown;algorithmSec
 export const CodeLesson=createContext<Lesson>({id:""})
 function CopyWindow({children,payload,shell,language}:{children:ReactNode;payload:string;shell:boolean;language?:string}){
   const [status,set]=useState<"idle"|"pending"|"manual"|"done">("idle")
+  const button=useRef<HTMLButtonElement>(null)
   const manual=useRef<HTMLTextAreaElement>(null)
   useLayoutEffect(()=>{
     if(status==="manual"){
-      manual.current?.focus()
+      manual.current?.focus({preventScroll:true})
       manual.current?.select()
     }
     if(status!=="done")return
@@ -15,6 +16,7 @@ function CopyWindow({children,payload,shell,language}:{children:ReactNode;payloa
     return ()=>window.clearTimeout(id)
   },[status])
   async function copy(){
+    if(status==="pending")return
     set("pending")
     try{await navigator.clipboard.writeText(payload);set("done")}
     catch{set("manual")}
@@ -22,14 +24,20 @@ function CopyWindow({children,payload,shell,language}:{children:ReactNode;payloa
   const label=shell?"Скопировать команды":"Скопировать код"
   return <div className="codeWindow">
     <div className="snippetBar"><span>{language||"Код"}</span>
-      <button type="button" className={status==="done"?"copyCode copied":"copyCode"}
+      <button ref={button} type="button" aria-busy={status==="pending"} className={status==="done"?"copyCode copied":"copyCode"}
         title={label} aria-label={label} aria-live="polite" disabled={status==="pending"} onClick={copy}>
         {status==="done"?"Скопировано":status==="manual"?"Нажми ⌘C / Ctrl+C":"Скопировать"}
       </button>
     </div>
     {children}
     {status==="manual"&&<textarea className="manualCopy" aria-label="Выделенный текст для копирования"
-      readOnly ref={manual} value={payload} onBlur={()=>set("idle")}/>}
+      readOnly ref={manual} value={payload} onBlur={()=>set("idle")}
+      onKeyDown={e=>{
+        if(e.key==="Escape"){
+          e.stopPropagation()
+          button.current?.focus({preventScroll:true})
+        }
+      }}/>}
   </div>
 }
 
