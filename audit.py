@@ -170,6 +170,25 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
             provision.assert_called_once_with()
             self.assertEqual(wait.call_count, 4)
 
+    def test_checkout_request_evidence(self):
+        from backend.checkout_checks import ACCESS
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as folder:
+            log = Path(folder)/"requests.tsv"
+            log.write_text("run1\tGET\t/orders/demo\t200\told\n")
+            offset = log.stat().st_size
+            with log.open("a") as f:
+                f.write("forge-background\tGET\t/orders/demo\t200\tbackground\n"
+                        "run1\tGET\t/orders/demo\t503\terror\n"
+                        "run1\tGET\t/orders/other\t200\tother\n"
+                        "run1\tGET\t/orders/demo\t200\tfirst\n"
+                        "run2\tGET\t/orders/demo\t200\tsecond\n")
+            scope = {"Path": lambda _: log}
+            exec(ACCESS, scope)
+            self.assertEqual(scope["reads"](offset,"run1"), ["first"])
+            self.assertEqual(scope["reads"](offset), ["first","second"])
+
     def test_checkout_project(self):
         from live import root,services
         checkout=[m for m in modules if m.get("capstone")]
@@ -181,7 +200,7 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
         self.assertTrue((root/"workshop-rules.yml").is_file())
         for m in checkout:
             self.assertEqual(len(m["items"]),2)
-            for item in m["items"]:
+            for item in m["items"] + m["assessments"]:
                 with self.subTest(task=item["id"]):
                     t=tasks[item["id"]]
                     self.assertTrue(t["sdk"])

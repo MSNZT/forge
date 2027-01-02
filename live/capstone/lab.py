@@ -35,7 +35,7 @@ def query(expr):
 
 def order(key,post=False):
     req=urllib.request.Request(API if post else API+"/"+key,method="POST" if post else "GET",
-                              headers={"Idempotency-Key":key})
+                              headers={"Idempotency-Key":key,"User-Agent":"forge-background"})
     try:
         with urllib.request.urlopen(req,timeout=5) as r:return json.load(r)
     except urllib.error.HTTPError as e:

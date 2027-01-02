@@ -1,6 +1,7 @@
 """The project files go into a disposable container, never into a host shell."""
 from pathlib import Path
 import json
+from . import checkout_checks as checks
 from .spec import module, modules, task, write
 
 ROOT=Path(__file__).parents[1]/"live"/"capstone"
@@ -26,8 +27,6 @@ def chapter(number,title,goal,story,sections,example,case):
 
 
 def exercise(key,title,goal,note,hint,file,starter,answer,check,setup=""):
-    if key=="load":
-        check="grep -q 'http.get' load.js || { echo 'Добавь HTTP-запрос'; exit 1; }\n"+check
     if key=="recover":
         check="grep -Eq '^[[:space:]]*[^#[:space:]]' pipeline.sh || { echo 'Сначала напиши скрипт восстановления'; exit 1; }\n"+check
     task(key,title,goal,note,hint,answer,"set -eu\n"+check,setup=setup,file=file,starter=starter)
@@ -121,7 +120,7 @@ chapter(142,"Измеряем обработчик Go",
      "$ curl -s http://127.0.0.1:8088/metrics | grep '^checkout_' | head -25"),
     ("Какие метки оставить","Открой checkout.go. Для счётчика запросов важны две метки в порядке route, code. Для гистограммы достаточно route. Сравни чтение и запись одного заказа. Получатся разные серии read и book. Вызов WithLabelValues выбирает ряд, Inc добавляет событие, Observe принимает измерение. Передай 75 мс как 0,075 секунды. Передача целых миллисекунд преувеличит задержку в тысячу раз. Номер заказа оставь в журнале. Два маршрута и пять кодов уже дают десять комбинаций на экземпляр."),
     ("Кто кого опрашивает","Внутри стенда приложение отдаёт метрики на 8088. Prometheus обращается к нему каждую секунду. Значение up=1 означает успешный сбор. При этом обработчик заказов вполне может возвращать 503. Ряд checkout_dependency_up показывает, смогло ли приложение связаться с PostgreSQL, Redis и Kafka за одну секунду. Даже три единицы не гарантируют успех покупки. Быстрая проверка связи не выполняет бизнес-операцию."),
-    ("Почему сначала rate","Допустим, за полминуты число успешных чтений выросло с 80 до 140, а число ошибок чтения с 1 до 4. Без сбросов при равномерной нагрузке это примерно 2 и 0,1 завершения в секунду. Для всего маршрута получим 2,1. Функция rate оценивает скорость по точкам окна и учитывает сброс счётчика. Сначала вычисляй её для каждой серии. Если начать со сложения, рост одной серии может скрыть перезапуск другой."),
+    ("Почему сначала rate","Допустим, за полминуты число успешных чтений выросло с 80 до 140, а число ошибок чтения с 1 до 4. Без сбросов при равномерной нагрузке это примерно 2 и 0,1 завершения в секунду. Для всего маршрута получим 2,1. Функция rate оценивает скорость по точкам окна и учитывает сброс счётчика. Для вычисления нужны хотя бы две точки в окне. Сразу после запуска пустой результат может означать, что состоялся только один сбор. Если сборов несколько и счётчик не менялся, скорость равна нулю. Сначала вычисляй её для каждой серии. Если начать со сложения, рост одной серии может скрыть перезапуск другой."),
     ("Граница измерения","Таймер в этом проекте заканчивается до записи тела ответа клиенту. Он не включает путь от браузера до Nginx. Поэтому задержка, измеренная k6 снаружи приложения, может быть больше. Сравнивай одинаковые участки пути и одинаковые единицы.")
     ],
     ('sum by (code) (rate(checkout_requests_total[30s]))',
@@ -180,18 +179,20 @@ func TestSignals(t *testing.T) {
 
 
 def promcheck(reference,required):
-    return python(f"""expr=Path("query.prom").read_text().strip()
-assert all(x in expr for x in {required!r}),"Проверь имя ряда, функцию и окно"
-wait(lambda:query(RATE),"Пока мало точек")
-def values(q):
-    rows=request(PROM+"/api/v1/query?"+urllib.parse.urlencode(dict(query=q,time=at)))["data"]["result"]
-    return {{tuple(sorted(row["metric"].items())):float(row["value"][1]) for row in rows}}
-for i in range(2):
-    time.sleep(1.3)
-    at=time.time()
-    expected=values({reference!r})
-    got=values(expr)
-    assert got.keys()==expected.keys() and expected and all(math.isclose(got[k],v,rel_tol=1e-6) for k,v in expected.items()),f"Ожидалось {{expected}}, получено {{got}}" """)
+    return python(checks.PROMETHEUS + f"""
+expr=Path("query.prom").read_text().strip()
+compact="".join(expr.split())
+assert all(x in compact for x in {required!r}),"Проверь имя ряда, функцию и окно"
+compare([("query.prom",expr,{reference!r})])
+""")
+
+
+def dashboard_check(exam):
+    template=json.loads(_audit_board(False) if exam else board(False))["dashboard"]
+    spec=[(p["title"],p["fieldConfig"]["defaults"]["unit"],p["targets"][0]["expr"])
+          for p in template["panels"]]
+    config=f"uid={template['uid']!r}\ntitle={template['title']!r}\nspec={spec!r}"
+    return python(checks.PROMETHEUS + config + checks.DASHBOARD)
 
 
 speed="sum by (route) (rate(checkout_requests_total[30s]))"
@@ -246,24 +247,11 @@ def board(starter):
 
 
 exercise("dashboard","Опубликуй свою пару графиков",
-    "В board.json заполни expr и unit двух панелей шаблона My checkout. В RPS нужна общая скорость запросов за 30 секунд в reqps. В 5xx нужна доля ошибок за те же 30 секунд в percentunit. Используй формулы из теории. Сохрани uid, источник, заголовки и порядок панелей. Документ отправит проверка.\nПример\nПри 40 запросах в секунду и 2 ошибках в секунду первый запрос возвращает 40, второй 0.05. Grafana покажет 5 %.",
+    "В board.json заполни expr и unit двух панелей шаблона My checkout. В RPS нужна общая скорость запросов за 30 секунд в reqps. В 5xx нужна доля ошибок за те же 30 секунд в percentunit. Используй rate по checkout_requests_total. Проверка создаст контрольный ответ 503. Сохрани uid, источник, заголовки и порядок панелей. Документ отправит проверка.\nПример\nПри 40 запросах в секунду и 2 ошибках в секунду первый запрос возвращает 40, второй 0.05. Grafana покажет 5 %.",
     "Для проверки используй формулы из урока с суммированием rate. Основной дашборд останется доступен.",
     "В обеих панелях используй сумму rate по checkout_requests_total. Для числителя доли добавь фильтр по code.",
     "board.json",board(True),board(False),
-    python("""import re
-doc=json.loads(Path("board.json").read_text())
-d=doc["dashboard"]
-assert d["uid"]=="my-checkout" and d["title"]=="My checkout" and doc["overwrite"] is True,"Сохрани имя и UID"
-assert len(d["panels"])==2,"Нужны обе панели"
-for p,name,unit,ref in zip(d["panels"],["RPS","5xx"],["reqps","percentunit"],[RATE,ERRORS]):
-    assert p["title"]==name and p["type"]=="timeseries" and p["datasource"]["uid"]=="forge-prom","Проверь источник и тип"
-    assert p["fieldConfig"]["defaults"]["unit"]==unit,"Проверь единицу "+name
-    expr=p["targets"][0]["expr"]
-    assert re.sub(r'\\s+','',expr)==re.sub(r'\\s+','',ref),"Используй запись из теории для "+name
-    wait(lambda:query(expr),"Запрос не вернул ряд")
-request(GRAFANA+"/api/dashboards/db",doc)
-saved=request(GRAFANA+"/api/dashboards/uid/my-checkout")["dashboard"]
-assert [p['targets'][0]['expr'] for p in saved['panels']]==[p['targets'][0]['expr'] for p in d['panels']],"Проверь сохранённый документ" """))
+    dashboard_check(False))
 
 
 chapter(144,"От метрики к конкретному запросу",
@@ -293,19 +281,7 @@ exercise("missing","Найди обращения по отсутствующи�
     "Отсутствующий заказ также оставляет трассу с обращением к базе.",
     'После селектора используй | json и поле status строкой.',
     "query.prom","# LogQL\n",'{service="checkout"} | json | status="404"',
-    python("""FAIL.unlink(missing_ok=True)
-expr=Path("query.prom").read_text().strip()
-assert 'service' in expr and 'json' in expr and 'status' in expr,"Нужен фильтр после разбора JSON"
-start=time.time_ns()
-ids={order(key+str(i))["trace_id"] for i in range(2)}
-order("demo")
-def match():
-    q=urllib.parse.urlencode(dict(query=expr,start=start,end=time.time_ns(),limit=500))
-    streams=request(LOKI+"/loki/api/v1/query_range?"+q)["data"]["result"]
-    lines=[json.loads(line) for s in streams for _,line in s["values"]]
-    assert all(x["status"]==404 for x in lines),"В выдаче есть другие статусы"
-    return ids<={x["trace_id"] for x in lines}
-wait(match,"Не найдены оба обращения 404")"""))
+    python("status=404" + checks.LOKI))
 
 exercise("trace","Достань трассу по идентификатору",
     "В pipeline.sh по переданному TRACE загрузи полный JSON ответа GET http://127.0.0.1:16686/api/traces/<ID> в trace.json. Дождись появления всех трёх операций нужной трассы с ограниченным числом повторов. Не заменяй исходный ответ извлечённым массивом spans.\nПример\nДля отсутствующего заказа родитель checkout.read имеет две дочерние операции redis.lookup и postgres.fallback.",
@@ -320,16 +296,7 @@ exercise("trace","Достань трассу по идентификатору"
   sleep .5
 done
 exit 1""",
-    python("""FAIL.unlink(missing_ok=True)
-tid=order(key)["trace_id"]
-subprocess.run(["bash","-eu","pipeline.sh"],check=True,env={**os.environ,"TRACE":tid},timeout=18)
-trace=json.loads(Path("trace.json").read_text())["data"][0]
-assert trace["traceID"]==tid,"Используй выданный TRACE"
-spans={s["operationName"]:s for s in trace["spans"]}
-assert {"checkout.read","redis.lookup","postgres.fallback"} <= spans.keys(),"Трасса неполная. Дождись всех трёх операций"
-parent=spans["checkout.read"]["spanID"]
-for name in ["redis.lookup","postgres.fallback"]:
-    assert any(r["spanID"]==parent for r in spans[name]["references"]),"Проверь дочерние операции" """))
+    python('required=["checkout.read","redis.lookup","postgres.fallback"]' + checks.TRACE))
 
 
 chapter(145,"Дежурство · заказы возвращают 503",
@@ -341,14 +308,14 @@ chapter(145,"Дежурство · заказы возвращают 503",
      "Исчезновение сообщения в чате доказывает восстановление?", "Нет", "Да",
      "Проверь реальный запрос, график и уведомление resolved с идентификатором того же события."),
     [
-    ("До инцидента","В задаче про восстановление отказ включается при старте максимум на 90 секунд. Верни обычный режим через ./incident restore, затем посмотри на ответ ./inspect и долю ошибок. Ошибки за последние 30 секунд не исчезают при восстановлении. В задаче про нагрузку load.js — твоя заготовка. Заполни её перед запуском. Два пользователя делают паузы по четверти секунды после получения ответа. Если сервер отвечает медленнее, они отправляют меньше запросов. Посмотри на фактическое число запросов и строки в access.log.",
-     "$ ./inspect\n$ /tmp/k6 run --no-usage-report load.js"),
-    ("Как воспроизвести отказ","Команда fail временно меняет поведение обработчика. В ответе ищи причину inventory_timeout. Если сейчас запустить k6, неуспешный код выхода ожидаем. Повторять fail для наблюдения не нужно.",
+    ("До инцидента","В задаче про восстановление отказ включается при старте максимум на 90 секунд. Верни обычный режим через ./incident restore, затем посмотри на ответ ./inspect и долю ошибок. Ошибки за последние 30 секунд не исчезают при восстановлении. В задаче про нагрузку load.js — твоя заготовка. Заполни её перед запуском. В k6 виртуальный пользователь выполняет функцию default по кругу. Один вызов функции — одна итерация. В ней может быть несколько HTTP-запросов, поэтому число итераций само по себе не доказывает, сколько раз клиент обратился к сервису. В этом сценарии на итерацию приходится один GET. Два пользователя делают паузы по четверти секунды после получения ответа. Если сервер отвечает медленнее, они отправляют меньше запросов. Сравни http_reqs с access.log. В журнал попадают и фоновые запросы с User-Agent forge-background. Чтобы увидеть только свой запуск, задай метку в командной строке k6 и отфильтруй журнал по ней.",
+     "$ ./inspect\n$ /tmp/k6 run --no-usage-report --user-agent=manual-1 load.js\n$ grep -c manual-1 access.log"),
+    ("Как воспроизвести отказ","Команда fail временно меняет поведение обработчика. В ответе ищи причину inventory_timeout. В k6 функция check записывает, выполнено ли условие для конкретного ответа. Неудачный check сам по себе не прерывает запуск. Порог thresholds задаёт критерий для всего прогона. При 80 запросах и четырёх ответах 503 доля ошибок равна 0,05. Условие rate<0.05 строгое, поэтому k6 завершится с ненулевым кодом. При трёх ошибках порог пройдёт, хотя три проверки статуса не пройдут. Повторять fail для наблюдения не нужно.",
      "$ ./incident fail\n$ curl -si http://127.0.0.1:8080/orders/demo"),
     ("Что решает Prometheus","Раз в секунду правило CheckoutErrors оценивает последние 10 секунд. Требуются одновременно доля 5xx строго выше 20% и оценка прироста общего счётчика хотя бы на пять запросов. Представь ровно 10 запросов. Две ошибки дают ровно 20% и не проходят порог. Три уже проходят. При первом выполнении условия виден pending. Если оно сохраняется на каждой проверке в течение трёх секунд, состояние станет firing. График в Grafana использует другое окно, 30 секунд."),
     ("Куда приходит сигнал","Внутри обработчика на 140 мс задерживается операция inventory.timeout, затем приходит 503. При этом сбор метрик продолжается. Через несколько секунд повтори только команды чтения. Новый вызов fail продлит сбой. На 9090 видно решение правила Prometheus, на 9193 — сигналы, которые получил Alertmanager. Он группирует их по alertname и service и вызывает /notify на порту 8098. Строка в alerts.jsonl подтверждает, что локальный приёмник получил уведомление.",
      "$ curl -s http://127.0.0.1:9090/api/v1/alerts | jq .\n$ curl -s http://127.0.0.1:9193/api/v2/alerts | jq .\n$ tail alerts.jsonl"),
-    ("Как подтвердить исправление","Дождись записи firing для CheckoutErrors. Найди запрос с reason=inventory_timeout в журнале и посмотри его трассу. Восстанови сервис и проверь ответ для demo. HTTP 200 и запись resolved могут появиться в разные секунды. Сравни поля name и event в двух строках alerts.jsonl. Поле event хранит время начала одной тревоги. Если оно различается, уведомление о восстановлении относится к другому случаю.",
+    ("Как подтвердить исправление","Дождись записи firing для CheckoutErrors. Найди запрос с reason=inventory_timeout в журнале и посмотри его трассу. Восстанови сервис и проверь ответ для demo. Сверь поле trace_id в теле ответа с последней колонкой requests.tsv. Это значение Nginx записал из заголовка X-Trace-ID приложения. При повторном GET тело того же заказа получит другой идентификатор. Так можно отличить свежий ответ от сохранённой копии. HTTP 200 и запись resolved могут появиться в разные секунды. Сравни поля name и event в двух строках alerts.jsonl. Поле event хранит время начала одной тревоги. Если оно различается, уведомление о восстановлении относится к другому случаю.",
      "$ ./incident restore\n$ curl -s http://127.0.0.1:8080/orders/demo | jq .\n$ tail alerts.jsonl"),
     ("После смены","Запиши время появления ошибки, долю затронутых запросов, действие и признаки восстановления. Если сервис вообще перестанет отдавать метрики, доля ошибок может исчезнуть. На этот случай действует отдельное правило CheckoutDown для up=0. Оно не обнаружит цель, полностью удалённую из конфигурации сбора.")
     ],
@@ -361,7 +328,7 @@ chapter(145,"Дежурство · заказы возвращают 503",
 load_sample=(ROOT/"load.js").read_text()
 exercise("load","Проверь маршрут покупателя",
     "В load.js настрой k6 на двух пользователей на 10 секунд. В каждой итерации отправь один GET http://127.0.0.1:8080/orders/demo через Nginx, проверь HTTP 200 через check и сделай паузу 0,25 секунды. Для http_req_failed укажи порог rate<0.05.\nПример\nПри быстрых ответах получится около 80 запросов. Проверка допускает от 42 до 88 и сопоставляет число с журналом Nginx.",
-    "Проверка смотрит на сводку k6 и журнал Nginx. Перед запуском убери учебный сбой.",
+    "Проверка смотрит на сводку k6 и журнал Nginx. Перед запуском убери учебный сбой. Оставь стандартный User-Agent для сверки с Nginx.",
     'Используй export const options с vus, duration и thresholds. Для паузы вызови sleep(0.25).',
     "load.js",'''import http from "k6/http";
 import {check, sleep} from "k6";
@@ -370,21 +337,7 @@ export default function(){
   // GET, проверка и пауза
 }
 ''',load_sample,
-    python("""FAIL.unlink(missing_ok=True)
-log=Path("access.log")
-offset=log.stat().st_size
-start=time.monotonic()
-subprocess.run(["/tmp/k6","run","--no-usage-report","--quiet","--summary-export=/tmp/load-summary.json","load.js"],check=True,timeout=25)
-elapsed=time.monotonic()-start
-m=json.loads(Path('/tmp/load-summary.json').read_text())["metrics"]
-assert 9<=elapsed and m["vus_max"]["max"]==2,"Проверь длительность и число пользователей"
-count=m['http_reqs']['count']
-assert 42<=count<=88,"Ожидалось около 80 запросов с паузой четверть секунды"
-assert m.get("checks",{}).get("passes",0)>=count and not m["checks"]["fails"],"Нужна успешная проверка каждого ответа"
-assert "rate<0.05" in [s.replace(' ','') for s in m["http_req_failed"].get("thresholds",{})],"Нужен порог доли ошибок"
-with log.open('rb') as f:
-    f.seek(offset)
-    assert f.read().count(b'GET /orders/demo HTTP/')>=count,"Обратись к Nginx, а не напрямую к Go" """))
+    python("short=False" + checks.LOAD))
 
 exercise("recover","Доведи тревогу до resolved",
     "В pipeline.sh сними отказ через ./incident restore и сохрани полное успешное тело GET http://127.0.0.1:8080/orders/demo в restored.json. Проверка сама вызовет отказ 503 и дождётся firing перед запуском файла. После восстановления она сверит свежий ответ и уведомление resolved того же инцидента. Не изменяй правила оповещений.\nПример\nВ restored.json поля key = demo и status = 200. Сначала восстанавливается HTTP, затем закрывается тревога.",
@@ -393,24 +346,7 @@ exercise("recover","Доведи тревогу до resolved",
     "pipeline.sh","# Стенд уже получил firing\n",
     """./incident restore
 curl -fsS http://127.0.0.1:8080/orders/demo -o restored.json""",
-    python("""def notices():
-    return [json.loads(x) for x in NOTICES.read_text().splitlines() if x]
-def prior_clear():
-    alarms=request(PROM+"/api/v1/alerts")["data"]["alerts"]
-    return not any(x["labels"]["alertname"]=="CheckoutErrors" for x in alarms)
-FAIL.unlink(missing_ok=True)
-wait(prior_clear,"Предыдущая тревога ещё активна",20)
-since=time.time()
-FAIL.write_text(str(int(time.time())+90))
-try:
-    assert order("demo")["status"]==503,"Ожидается управляемый отказ"
-    event=wait(lambda:next((n["event"] for n in notices() if n["time"]>=since and n["name"]=="CheckoutErrors" and n["state"]=="firing"),None),"Нет webhook firing. Проверь Prometheus, Alertmanager и monitor.log",32)
-    Path("restored.json").unlink(missing_ok=True)
-    subprocess.run(["bash","-eu","pipeline.sh"],check=True,timeout=12)
-    restored=json.loads(Path("restored.json").read_text())
-    assert restored["status"]==200 and restored["key"]=="demo" and order("demo")["status"]==200,"Сервис всё ещё недоступен"
-    wait(lambda:any(n["event"]==event and n["state"]=="resolved" for n in notices()),"Не получен resolved для текущего инцидента",32)
-finally:FAIL.unlink(missing_ok=True)"""),setup="python3 lab.py fail")
+    python('filename="restored.json"; minimum=1' + checks.RECOVERY), setup="python3 lab.py fail")
 
 
 # Independent entry and exam assessments for Checkout 141-145.
@@ -538,42 +474,18 @@ def _audit_board(starter):
         schemaVersion=40, refresh="5s", panels=panels)), indent=2)
 
 _assess(143, "exam", "Дашборд с разбивкой по маршрутам",
-    "В board.json заполни два графика шаблона Audit checkout. Первая панель RPS by route должна показывать скорость запросов по метке route за 30 секунд в reqps. Вторая 5xx share — общую долю ошибок 5xx за 30 секунд в percentunit. Сохрани uid, источник и порядок панелей. Документ отправит проверка.\nПример\nПанель RPS by route возвращает отдельные ряды для read и book; 5xx share возвращает один ряд.",
+    "В board.json заполни два графика шаблона Audit checkout. Первая панель RPS by route должна показывать скорость запросов по метке route за 30 секунд в reqps. Вторая 5xx share — общую долю ошибок 5xx за 30 секунд в percentunit. Сохрани uid, источник и порядок панелей. Используй rate по checkout_requests_total. Проверка создаст контрольный ответ 503. Документ отправит проверка.\nПример\nПанель RPS by route возвращает отдельные ряды для read и book; 5xx share возвращает один ряд.",
     "В первой панели группируй rate по route. Во второй используй формулы ошибок из урока.",
     "RPS: sum by (route) (rate(checkout_requests_total[30s])). 5xx share: сумма rate с code=~\"5..\" делится на общую сумму rate.",
     "board.json", _audit_board(True), _audit_board(False),
-    python("""import re
-doc=json.loads(Path("board.json").read_text())
-d=doc["dashboard"]
-assert d["uid"]=="audit-checkout" and d["title"]=="Audit checkout" and doc["overwrite"] is True,"Сохрани имя и UID"
-assert len(d["panels"])==2,"Нужны обе панели"
-R1="sum by (route) (rate(checkout_requests_total[30s]))"
-R2='sum(rate(checkout_requests_total{code=~"5.."}[30s])) / sum(rate(checkout_requests_total[30s]))'
-for p,name,unit,ref in zip(d["panels"],["RPS by route","5xx share"],["reqps","percentunit"],[R1,R2]):
-    assert p["title"]==name and p["type"]=="timeseries" and p["datasource"]["uid"]=="forge-prom","Проверь панель "+name
-    assert p["fieldConfig"]["defaults"]["unit"]==unit,"Проверь единицу "+name
-    assert re.sub(r'\\s+','',p["targets"][0]["expr"])==re.sub(r'\\s+','',ref),"Проверь выражение "+name
-request(GRAFANA+"/api/dashboards/db",doc)
-saved=request(GRAFANA+"/api/dashboards/uid/audit-checkout")["dashboard"]
-assert [p["targets"][0]["expr"] for p in saved["panels"]]==[p["targets"][0]["expr"] for p in d["panels"]],"Проверь сохранённый документ" """))
+    dashboard_check(True))
 
 _assess(144, "entry", "Успешные обращения в Loki",
     "В query.prom оставь один запрос LogQL. Выбери поток с меткой service = checkout, разбери строки как JSON и оставь только записи с полем status равным 200. Верни сами строки журнала, без подсчёта. Проверка создаст новые обращения.\nПример\nСтрока со status 404 исключается, строка со status 200 остаётся.",
     "Селектор потока, затем | json и фильтр по status.",
     '{service="checkout"} | json | status="200"',
     "query.prom", "# LogQL\n", '{service="checkout"} | json | status="200"',
-    python("""FAIL.unlink(missing_ok=True)
-expr=Path("query.prom").read_text().strip()
-assert "service" in expr and "json" in expr and "status" in expr,"Нужен фильтр после разбора JSON"
-start=time.time_ns()
-ids={order("demo")["trace_id"] for _ in range(2)}
-def match():
-    q=urllib.parse.urlencode(dict(query=expr,start=start,end=time.time_ns(),limit=500))
-    streams=request(LOKI+"/loki/api/v1/query_range?"+q)["data"]["result"]
-    lines=[json.loads(line) for s in streams for _,line in s["values"]]
-    assert all(x["status"]==200 for x in lines),"В выдаче есть другие статусы"
-    return ids<={x["trace_id"] for x in lines}
-wait(match,"Не найдены оба обращения 200")"""))
+    python("status=200" + checks.LOKI))
 
 _assess(144, "exam", "Трасса обращения к каталогу",
     "В pipeline.sh по переданному TRACE загрузи полный JSON ответа GET http://127.0.0.1:16686/api/traces/<ID> в trace.json. Дождись появления операций checkout.read и redis.lookup для этой трассы. Не сохраняй вместо полного ответа только массив spans.\nПример\nДля отсутствующего заказа в spans есть checkout.read и redis.lookup; traceID совпадает с TRACE.",
@@ -588,19 +500,11 @@ _assess(144, "exam", "Трасса обращения к каталогу",
   sleep .5
 done
 exit 1""",
-    python("""FAIL.unlink(missing_ok=True)
-tid=order(key)["trace_id"]
-subprocess.run(["bash","-eu","pipeline.sh"],check=True,env={**os.environ,"TRACE":tid},timeout=18)
-data=json.loads(Path("trace.json").read_text())
-assert isinstance(data,dict) and data.get("data"),"Нужен полный ответ Jaeger"
-trace=data["data"][0]
-assert trace["traceID"]==tid,"Используй выданный TRACE"
-names={s["operationName"] for s in trace["spans"]}
-assert {"checkout.read","redis.lookup"} <= names,"Не хватает операций трассы" """))
+    python('required=["checkout.read","redis.lookup"]' + checks.TRACE))
 
 _assess(145, "entry", "Четыре успешных запроса k6",
     "В load.js настрой k6 на двух виртуальных пользователей и четыре итерации. В каждой итерации отправь GET http://127.0.0.1:8080/orders/demo через Nginx и проверь HTTP 200 через check. Для checks задай порог rate==1. Дополнительный sleep не нужен.\nПример\nВсего получится 4 запроса, все успешные, http_reqs.count = 4.",
-    "При vus=2 и iterations=4 общее число итераций равно 4, по две на пользователя.",
+    "При vus=2 и iterations=4 два пользователя делят четыре итерации. Более быстрый может выполнить больше. Оставь стандартный User-Agent для сверки с Nginx.",
     "В options укажи vus:2, iterations:4, thresholds:{checks:[\"rate==1\"]}.",
     "load.js", '''import http from "k6/http";
 import {check} from "k6";
@@ -616,13 +520,7 @@ export default function(){
   check(http.get("http://127.0.0.1:8080/orders/demo"), {ok: r => r.status === 200});
 }
 ''',
-    python("""FAIL.unlink(missing_ok=True)
-subprocess.run(["/tmp/k6","run","--no-usage-report","--quiet","--summary-export=/tmp/audit124-summary.json","load.js"],check=True,timeout=25)
-m=json.loads(Path("/tmp/audit124-summary.json").read_text())["metrics"]
-assert m["http_reqs"]["count"]==4,"Ожидалось 4 запроса"
-assert m["iterations"]["count"]==4,"Ожидалось 4 итерации"
-assert m["checks"]["passes"]>=4 and not m["checks"]["fails"],"Все проверки должны пройти"
-assert "rate==1" in [s.replace(" ","") for s in m["checks"].get("thresholds",{})],"Нужен порог rate==1" """))
+    python("short=True" + checks.LOAD))
 
 _assess(145, "exam", "Восстановление и три проверки",
     "В pipeline.sh сними отказ через ./incident restore и три раза запроси http://127.0.0.1:8080/orders/demo, сохранив полное тело последнего успешного ответа в final.json. Проверка сама включит 503 и дождётся firing перед запуском файла. Не меняй правила оповещений.\nПример\nВ final.json status=200 и key=demo; после восстановления приходит resolved того же события.",
@@ -631,18 +529,4 @@ _assess(145, "exam", "Восстановление и три проверки",
     "pipeline.sh", "# Стенд уже получил firing\n",
     """./incident restore
 for n in 1 2 3; do curl -fsS http://127.0.0.1:8080/orders/demo -o final.json; done""",
-    python("""def notices():
-    return [json.loads(x) for x in NOTICES.read_text().splitlines() if x]
-FAIL.unlink(missing_ok=True)
-wait(lambda:not any(x["labels"]["alertname"]=="CheckoutErrors" for x in request(PROM+"/api/v1/alerts")["data"]["alerts"]),"Предыдущая тревога ещё активна",20)
-since=time.time()
-FAIL.write_text(str(int(time.time())+90))
-try:
-    assert order("demo")["status"]==503,"Ожидается управляемый отказ"
-    event=wait(lambda:next((n["event"] for n in notices() if n["time"]>=since and n["name"]=="CheckoutErrors" and n["state"]=="firing"),None),"Нет webhook firing",32)
-    Path("final.json").unlink(missing_ok=True)
-    subprocess.run(["bash","-eu","pipeline.sh"],check=True,timeout=12)
-    final=json.loads(Path("final.json").read_text())
-    assert final["status"]==200 and final["key"]=="demo","Сервис не восстановлен"
-    wait(lambda:any(n["event"]==event and n["state"]=="resolved" for n in notices()),"Нет resolved текущего инцидента",32)
-finally:FAIL.unlink(missing_ok=True)"""), setup="python3 lab.py fail")
+    python('filename="final.json"; minimum=3' + checks.RECOVERY), setup="python3 lab.py fail")
