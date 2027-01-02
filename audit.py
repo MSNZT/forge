@@ -274,6 +274,21 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
             body = check.split("<<'FORGE_CLI'\n", 1)[1].split("\nFORGE_CLI", 1)[0]
             compile(body, uid, "exec")
 
+    def test_algorithm_assessments(self):
+        from track.algorithm_checks import CASES
+        lessons = [*range(42, 52), *range(130, 134)]
+        expected = {f"{n}-{stage}" for n in lessons for stage in ("entry", "exam")}
+        self.assertEqual(set(CASES), expected)
+        for uid in expected:
+            with self.subTest(id=uid):
+                task = tasks[uid]
+                self.assertEqual(task["assessmentOnly"], uid.partition("-")[2])
+                for script in ("setup", "check"):
+                    code = task[script]
+                    self.assertIn("func TestAdditionalInputs(", code)
+                    self.assertNotIn("GRAPH_DATA", code)
+                    self.assertEqual('import forgeSlices "slices"' in code, "forgeSlices." in code)
+
     def test_algorithm_program(self):
         from school import school
         ids = next(t["ids"] for t in school(modules)["tracks"] if t["key"] == "algo")

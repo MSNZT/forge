@@ -1,6 +1,9 @@
 """Additional reproducible contracts assembled alongside hand-written examples."""
 
+from .algorithm_checks import CASES as ALGORITHM_CASES
+
 CASES = {
+    **ALGORITHM_CASES,
     "76-add": ("Сумма заказа", """
         fee := rng.Intn(250)
         check([]int{a,fee}, Total(a,fee), a+fee)
@@ -358,6 +361,8 @@ def extend(uid, source):
     forgeNum "strconv"
     forgeTime "time"
 )'''
+        if "forgeSlices." in code:
+            imports += '\nimport forgeSlices "slices"'
         body=TEMPLATE.replace("TITLE",title).replace("BODY",code)
     else:
         return source
