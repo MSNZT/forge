@@ -184,6 +184,16 @@ async def action(req):
                 status=409,
             )
         last = time.monotonic()
+        if op == "example":
+            if not t.get("go") or t["engine"] or t.get("kind"):
+                raise LabError("Для запуска примера открой упражнение Go.")
+            source = await req.read()
+            if not source or len(source) > 48000:
+                raise LabError("Пример должен занимать от 1 до 48 000 байт.")
+            code, output = await lab.go_example(source)
+            if code == 124:
+                output = "Пример не завершился за 15 секунд. Проверь циклы и ожидание данных.\n" + output
+            return web.json_response({"ok": code == 0, "output": output})
         if op in ("check", "submit", "save", "load", "overview"):
             if op == "overview":
                 return web.json_response({"containers": await lab.overview(t)})
@@ -400,7 +410,7 @@ app.add_routes(
         web.get("/data", data),
         web.get("/preparation", preparation),
         web.get("/term", terminal),
-        web.post("/{op:start|reset|check|submit|stop|save|load|overview}/{uid}", action),
+        web.post("/{op:start|reset|check|submit|stop|save|load|overview|example}/{uid}", action),
         web.static("/static", ROOT / "static"),
     ]
 )

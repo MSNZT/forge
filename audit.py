@@ -458,6 +458,19 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
                         self.assertNotIn("↵", t[key], "Остался маркер переноса строки")
                         subprocess.run(["bash", "-n", "-c", t[key]], check=True)
 
+    async def test_go_example(self):
+        lab = Lab(False)
+        lab.name = "example-container"
+        source = b'package main\nfunc main(){println("hello")}\n'
+        with patch("runtime.docker", new=AsyncMock(return_value=(0, "hello"))) as mock:
+            self.assertEqual(await lab.go_example(source), (0, "hello"))
+            args, kwargs = mock.call_args
+            self.assertEqual(args[:5], ("exec", "-i", "-w", "/tmp", lab.name))
+            self.assertEqual(kwargs["payload"], source)
+            self.assertNotIn("hello", args[-1])
+            self.assertNotIn("/lab", args[-1])
+            self.assertIn("go run main.go", args[-1])
+
     async def test_editor(self):
         with patch("runtime.docker", new=AsyncMock(return_value=(0, ""))):
             lab = Lab(False)

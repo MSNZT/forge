@@ -1,5 +1,6 @@
 import {createContext,useContext,useLayoutEffect,useRef,useState,type ReactNode} from "react"
-type Lesson={id:string;go?:boolean;capstone?:boolean;trace?:unknown;algorithmSections?:unknown}
+import {program,GoPlayground,type Runner} from "./GoPlayground"
+type Lesson={id:string;theoryView?:boolean;runExample?:Runner;go?:boolean;capstone?:boolean;trace?:unknown;algorithmSections?:unknown}
 
 export const CodeLesson=createContext<Lesson>({id:""})
 function CopyWindow({children,payload,shell,language}:{children:ReactNode;payload:string;shell:boolean;language?:string}){
@@ -115,5 +116,17 @@ export function Snippet({children:raw,primer=false,className,...attrs}:Props){
     attrs["data-commands"] === "true");
   const payload = solution ? raw : transcript ? inputs.join("\n") : plainShell ? raw : "";
   const block=<pre {...attrs} className={className?className+" snippet":"snippet"} data-lang={lang}>{parts}</pre>
+  if(m.theoryView&&!solution&&!transcript){
+    const source=!primer&&program(m.id,raw)
+    if(source)return <>{block}<GoPlayground key={source} source={source} run={m.runExample}/></>
+    const hint=primer?"":m.id==="88"&&raw.includes("example.test/cafe/internal/menu")?"Файл main.go учебного кафе. Для запуска обоих пакетов используй блок Bash ниже.":lang==="Go"&&/\b(func|return|var|defer|type|package|import|go|for|select)\b|:=/.test(raw)
+      ? "Фрагмент Go для разбора. Он зависит от окружающего кода. Оставь шаблон задания без изменений."
+      :lang==="SQL"?"Пример SQL. Сверь имена таблиц и столбцов со схемой задания перед выполнением."
+      :lang==="Dockerfile"?"Инструкции для Dockerfile. В терминале выполняют docker build из каталога сборки."
+      :lang==="YAML"?"Фрагмент конфигурации YAML. Путь к файлу и способ применения указаны в задании."
+      :lang==="Nginx"?"Блок конфигурации Nginx для разбора. Для задания используй его собственный шаблон."
+      :lang==="PromQL"||lang==="LogQL"?"Запрос для Explore в Grafana при наличии подключённого источника данных.":""
+    if(hint)return <>{block}<small className="snippetNote">{hint}</small></>
+  }
   return payload?<CopyWindow language={lang} payload={payload} shell={!solution||!file}>{block}</CopyWindow>:block
 }

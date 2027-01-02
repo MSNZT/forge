@@ -191,6 +191,25 @@ export function laboratory(view:LabView,store:StoragePort){
     if(!Array.isArray(data.containers))throw Error("Не удалось получить список контейнеров.")
     return data.containers
   }
-  return {overview,action,fileRequest,rememberRevision,restoredRevision,
+  async function example(source:string){
+    if(view.busy())throw Error("Дождись завершения текущей операции.")
+    const before=view.target()
+    if(!before.run&&!await action("start"))throw Error("Не удалось запустить среду. Проверь сообщение в панели стенда.")
+    const t=view.target()
+    if(!t.run||before.id!==t.id||before.key!==t.key||before.token!==t.token||view.busy())
+      throw Error("Окружение изменилось. Запусти пример снова.")
+    view.lock(true)
+    try{
+      view.update()
+      const data=await reply(await post(t,"example",{},source),t)
+      if(typeof data.ok!=="boolean"||typeof data.output!=="string")throw Error("Нет результата выполнения.")
+      return {ok:data.ok as boolean,output:data.output as string}
+    }finally{
+      view.lock(false)
+      view.update()
+      view.flush()
+    }
+  }
+  return {example,overview,action,fileRequest,rememberRevision,restoredRevision,
     get revision(){return revision},set revision(value:string){revision=value}}
 }

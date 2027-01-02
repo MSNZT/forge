@@ -210,6 +210,19 @@ class Lab:
             "exec", "-w", "/lab", self.name, "bash", "-c", script, **opts
         )
 
+    async def go_example(self, source):
+        # The file goes over stdin, never through shell interpolation or /lab.
+        return await docker(
+            "exec", "-i", "-w", "/tmp", self.name, "bash", "-ec",
+            """dir=$(mktemp -d /tmp/forge-example.XXXXXXXX)
+trap 'rm -rf -- "$dir"' EXIT
+cd "$dir"
+cat > main.go
+printf 'module example.test/demo\\n\\ngo 1.24\\n' > go.mod
+GOWORK=off timeout -k 2 15 go run main.go""",
+            payload=source, strict=False, timeout=23, limit=8192,
+        )
+
     async def prepare_image(self, name):
         tag = build_images.SPECS[name][0]
         self.stage = f"Проверяю образ {tag}"

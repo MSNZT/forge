@@ -32,6 +32,7 @@ type Lesson={
 }
 type Stage="opening"|"before"|"explain"|"after"|"experiment"|"algorithm"
 export type TheoryProps={
+  runExample?:import("./GoPlayground").Runner
   lesson:Lesson;coach?:{title:string;intro:string;question:string;code:string;why:string}
   deps:{title:string;open:()=>void}[];model?:GoModel
   format:(node:HTMLElement)=>void
@@ -78,7 +79,7 @@ function experimentModel(m:Lesson){
   return m.trace
 }
 
-export function Theory({lesson:m,coach,deps,model,format}:TheoryProps){
+export function Theory({lesson:m,runExample,coach,deps,model,format}:TheoryProps){
   const x=m.example,terms=m.intro.bridges||[],parts=m.theory.split("\n\n")
   const serviceAt=Math.min(servicePositions[m.id]||1,parts.length)
   function experiment(i:number){
@@ -149,7 +150,7 @@ export function Theory({lesson:m,coach,deps,model,format}:TheoryProps){
     </Fragment>)}{concepts(parts.length)}</>
   }
   const c=m.caseStudy
-  return <CodeLesson.Provider value={m}>
+  return <CodeLesson.Provider value={{...m,theoryView:true,runExample}}>
     {m.opening&&<section className="lessonOpening">{m.opening.map(([heading,...paragraphs],i)=><Fragment key={i}>
       {heading&&<h3>{heading}</h3>}
       {paragraphs.map((text,j)=>{

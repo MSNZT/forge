@@ -119,6 +119,10 @@ window.addEventListener("load", async () => {
         expect(!await controller.action("start"),"Двойное нажатие запуска");
         expect(await start && requests.length===3 && requests[2][1]["X-Approval"]==="second" &&
           connected===1 && controller.revision==="one","Повтор запроса с подтверждением");
+        responses.push([200,{ok:true,output:"7"}]);
+        const example=await controller.example("package main");
+        expect(example.output==="7" && requests.at(-1)[0]==="/example/test" &&
+          requests.at(-1)[1]["X-Run"]==="A" && controller.revision==="one" && !locked,"Отдельный запуск примера");
         responses.push([200,{ok:true}]);
         const check=controller.action("check");
         activity++;
@@ -623,7 +627,7 @@ window.addEventListener("load", async () => {
         // Model controls change the illustration. All authored text must already be visible.
         expect(opening.offsetHeight && !opening.querySelector("details"),"Открытое введение "+m.id);
         for (const button of opening.querySelectorAll("button")) {
-          expect(button.matches(".runtimeLab .runtimeChoices > button, .runtimeLab .traceControls > button, .snippetBar > button.copyCode"),
+          expect(button.matches(".runtimeLab .runtimeChoices > button, .runtimeLab .traceControls > button, .snippetBar > button.copyCode, .tryGo > div > button"),
             "Неожиданная кнопка во введении "+m.id+" · "+button.textContent);
         }
         const blocks = [...opening.querySelectorAll(":scope > h3, :scope > p, :scope > pre, :scope > .codeWindow > pre")];
@@ -1182,6 +1186,15 @@ window.addEventListener("load", async () => {
       if (m.id === "76") {
         expect($("#source").getBoundingClientRect().height > 0, "Редактор до запуска Docker");
         const source = $("#source");
+        const originalDraft=source.value, toggle=$("#read .lessonOpening .tryGo [aria-expanded]");
+        expect(toggle,"Полная программа для Sum");
+        toggle.click();
+        await idle();
+        const sampleSource=$("#read .lessonOpening .tryGo textarea");
+        expect(sampleSource?.value.includes("package main") && sampleSource.value.includes("fmt.Println(Sum(2, 5))") &&
+          source.value===originalDraft,"Пример Sum отдельно от решения");
+        toggle.click();
+        await idle();
         const sizeControl=$("#workFont"), initialFont=sizeControl.value;
         const terminalNode=$("#terminal"), textBeforeResize=source.value;
         expect($("#check").disabled && $("#checkSource").textContent.includes(item.file),"Черновик до запуска");
