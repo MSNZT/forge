@@ -69,7 +69,11 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
                         self.assertTrue(all(title and body for title, body, *_ in parts))
                     else:
                         parts = lesson["theory"].split("\n\n")
-                        self.assertEqual(len(lesson["headings"]), len(parts))
+                        self.assertEqual(
+                            len(lesson["headings"]), len(parts),
+                            f"Урок {key}: в sections.txt заголовков {len(lesson['headings'])}, "
+                            f"в теории разделов {len(parts)}. Сверь также позиции {key}@N в guides.tsv.",
+                        )
                         self.assertTrue(all(x.strip() for x in lesson["headings"]))
                     if track["key"] == "algo" and lesson["id"] != "155":
                         self.assertIn(lesson["traceAfter"], range(1,len(parts)+1))
