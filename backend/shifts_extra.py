@@ -1,7 +1,7 @@
 """Additional on-call shifts. Each shift unlocks after its prerequisite lessons."""
 from .authoring import add_lesson, prediction, opening_item, case_study, flag
 from .spec import modules, tasks, task, write
-from .projects import proxy150_base, nginx_check, release_setup, release_tool
+from .projects import proxy150_base, nginx_check, release_setup
 
 
 def shift_task(slug, title, goal, note, hint, answer, check, setup="", file="", starter="", review=""):
@@ -17,13 +17,13 @@ shift151 = add_lesson(
     151,
     "Инциденты",
     "Смена · Nginx и маршруты",
-    "Разбери жалобы на 502, потерянный путь, подменённый Host и пустой журнал за прокси.",
+    "Разбери жалобы на 502, потерянный путь, подменённый Host и недоступную статику.",
     [
-        "В этой смене Nginx слушает 127.0.0.1:8080, а приложение — 127.0.0.1:9000. Начни с разделения симптомов. Код 502 означает, что Nginx не получил корректный ответ от upstream: процесс не запущен, указан неверный порт или произошёл тайм-аут. Код 404 может вернуть сам Nginx из-за неподходящего location или приложение из-за неверного пути. Сначала посмотри error.log и access.log, затем проверь конфигурацию через nginx -t и отправь прямой запрос на 9000.",
+        "На порту 9000 уже работает диагностический HTTP-сервер. Он отвечает на GET и показывает путь и заголовки, которые получил. Nginx запускается на 8080 только во время проверки или вручную. Если curl не смог подключиться к 8080, HTTP-ответа ещё нет. Если пришёл 502, прокси принял запрос, но не получил корректного ответа от приложения. При неверном порте в журнале обычно видно connection refused. Истечение времени ожидания ответа чаще приводит к 504.",
         "Путь запроса меняется в двух местах. location выбирает правило по URI без строки параметров: точное = /health не подходит для /health/, самый длинный подходящий префикс побеждает остальные. В proxy_pass наличие пути после порта включает замену: при location /api/ и proxy_pass http://127.0.0.1:9000/ префикс /api/ заменяется на /, и приложение видит /orders вместо /api/orders. Без завершающего слеша исходный URI передаётся целиком. Проверяй, что именно получило приложение, а не только код ответа.",
         "Заголовки — ещё один слой. По умолчанию upstream получает Host с адресом назначения, а не домен клиента. Переменная $host хранит имя без порта. Если приложение строит ссылки или выбирает виртуальный хост по Host, подмена ломает ответ. X-Request-ID помогает связать записи: возьми $request_id, передай его через proxy_set_header и верни клиенту через add_header. Входящее значение от клиента не доказательство: его можно заменить. Адрес прямого TCP-клиента находится в $remote_addr, а не в присланном заголовке.",
         "Статика и прокси живут в одном server, и порядок правил влияет на результат. Для /assets/ директива root . добавляет URI к префиксу Nginx: путь /assets/build.txt ищется в ./assets/build.txt. При неверном root или отсутствии файла вернётся 404. Не путай 404 отсутствующего файла и 502 недоступного приложения. Для ручной проверки запускай Nginx с тем же префиксом: nginx -e stderr -p \"$PWD/\" -c nginx.conf &. Перед автоматической проверкой останови свой процесс через kill -QUIT \"$(cat nginx.pid)\".",
-        "Журнал запросов нужен, когда симптом уже воспроизведён. Директива log_format объявляет именованный формат до блока server, а access_log путь и имя формата. $request_id связывает строку прокси с логом приложения, $status показывает итог, $request_uri — исходный путь с параметрами. Если access_log выключен, диагностика опирается только на догадки. Включай журнал до того, как пользователь сообщит о проблеме.",
+        "Журнал запросов нужен, когда симптом уже воспроизведён. Директива log_format объявляет именованный формат до блока server, а access_log путь и имя формата. $request_id связывает строку прокси с логом приложения, $status показывает итог, $request_uri — исходный путь с параметрами. В этом стенде access_log отключён. При ручном запуске ошибки видны в терминале, после автоматической проверки их можно прочитать в proxy.log. Исходный URI сравнивай с полем path в JSON. В рабочем сервисе для такого сравнения пригодятся журналы обоих процессов.",
         "После исправления повтори исходный запрос и проверь не только код, но и тело, заголовок и журнал. Сформулируй профилактику: тест на маршрут при выпуске, проверку конфигурации до перезагрузки и единый идентификатор запроса в обоих слоях.",
     ],
     [
@@ -42,7 +42,7 @@ shift151 = add_lesson(
         ),
         opening_item(
             "Подготовка",
-            "Нужны уроки 10, 32, 81, 118 и 117. Если команды nginx -t и curl ещё незнакомы, повтори их перед сменой.",
+            "Если команды nginx -t и curl ещё незнакомы, повтори их перед сменой.",
         ),
     ],
     prediction(
@@ -51,18 +51,18 @@ shift151 = add_lesson(
         "location /api/ { proxy_pass http://127.0.0.1:9000/; }",
         "Завершающий слеш включает замену совпавшего префикса. Убери его, чтобы сохранить /api/orders/7 целиком.",
         "Почему приложение вернуло 404?",
-        "upsream получил изменённый путь, и у него такого маршрута нет",
+        "upstream получил изменённый путь, и у него такого маршрута нет",
         "Nginx не смог подключиться к порту 9000",
         "404 от приложения означает, что соединение состоялось, но маршрут не совпал. Сравни path в ответе приложения с исходным.",
         0,
     ),
     (
-        "./inspect\nnginx -t -e stderr -p \"$PWD/\" -c nginx.conf\ncurl -i http://127.0.0.1:8080/api/orders/7",
-        "Если порт 8080 никто не слушает, запусти Nginx с префиксом. Проверь ответ приложения напрямую на 9000 и через прокси. Журнал показывает строку запроса и статус.",
+        "curl -i http://127.0.0.1:9000/api/orders/7\nnginx -t -e stderr -p \"$PWD/\" -c nginx.conf\nnginx -e stderr -p \"$PWD/\" -c nginx.conf &\nproxy=$!\nsleep 0.3\ncurl -i http://127.0.0.1:8080/api/orders/7\nkill -QUIT \"$proxy\"\nwait \"$proxy\"",
+        "Выполняй команды по очереди. Если nginx -t сообщает об ошибке, исправь конфигурацию до запуска. Сравни поля path и host в двух ответах. Последние две команды освобождают порт перед проверкой.",
         "Почему nginx -t не заменяет проверку поведения?",
         "Он проверяет синтаксис и пути, но не выбирает location для конкретного URI и не подставляет заголовки.",
     ),
-    case_study('Пользователь видит 404', 'Приложение на 9000 отвечает 200 на /api/orders/7, а через Nginx приходит 404.', 'Проверь path в JSON приложения через прокси. Если пришло /orders/7, убери завершающий слеш у proxy_pass или задай переписывание явно.'),
+    case_study('Пользователь видит 404', 'Приложение на 9000 отвечает 200 на /api/orders/7, а через Nginx приходит 404.', 'Проверь журнал приложения. Если до него дошёл запрос на /orders/7, убери завершающий слеш у proxy_pass или задай переписывание явно.'),
     env="python",
     setup=proxy150_base,
 )
@@ -80,19 +80,19 @@ location / { return 404; }"""
 shift_task(
     "upstream",
     "Пятьсот два у пользователей",
-    "После выпуска запросы к /api/ получают 502, хотя приложение отвечает напрямую на 9000. В routes.conf исправь адрес upstream, чтобы /api/ проксировался на 127.0.0.1:9000 с сохранением пути. Остальные пути должны возвращать 404. Проверка сама запускает Nginx; не оставляй свой процесс на 8080.\nПример\nGET /api/orders/7?full=1 → приложение получает /api/orders/7?full=1\nGET /other → 404",
+    "После выпуска запросы к /api/ получают 502, хотя приложение отвечает напрямую на 9000. В routes.conf исправь адрес upstream, чтобы /api/ проксировался на 127.0.0.1:9000 с сохранением пути. Остальные пути, включая /api без завершающего слеша, должны возвращать 404 без перенаправления. Проверка сама запускает Nginx; не оставляй свой процесс на 8080.\nПример\nGET /api/orders/7?full=1 → приложение получает /api/orders/7?full=1\nGET /other → 404",
     "Сравни порт в routes.conf с портом процесса origin.py.",
     "Найди в routes.conf строку proxy_pass и сверь номер порта.",
     """location = /api { return 404; }
 location /api/ { proxy_pass http://127.0.0.1:9000; }
 location / { return 404; }""",
     nginx_check("""assert read('/api/orders/7?full=1').json()['path']=='/api/orders/7?full=1'
-for path in ['/other','/api2/orders']:
+for path in ['/api','/other','/api2/orders']:
     assert c.get(path).status_code==404, path"""),
     write("routes.conf", broken_151_upstream),
     file="routes.conf",
     starter=broken_151_upstream,
-    review="Проверь адрес и порт upstream до переключения версии. Добавь smoke-проверку через прокси в выпуск.",
+    review="Для префикса /api/ с proxy_pass Nginx может перенаправить /api на /api/ со статусом 301. Чтобы вернуть именно 404, используй точное правило location = /api. Добавь smoke-проверку через прокси в выпуск.",
 )
 
 broken_151_path = """location /api/ { proxy_pass http://127.0.0.1:9000/; }
@@ -100,7 +100,7 @@ location / { return 404; }"""
 shift_task(
     "path",
     "Приложение не узнаёт маршрут",
-    "Через прокси /api/orders/7 возвращает 404, хотя прямой запрос на 9000 отвечает. В routes.conf исправь правило так, чтобы приложение получало исходный путь /api/... с параметрами. Для остальных путей верни 404.\nПример\nGET /api/orders/7?full=1 → приложение получает /api/orders/7?full=1\nGET /api → 404",
+    "Через прокси запрос к /api/orders/7 доходит до приложения как /orders/7. На стенде это видно в поле path даже при статусе 200. В routes.conf исправь правило так, чтобы приложение получало исходный путь /api/... с параметрами. Для остальных путей верни 404.\nПример\nGET /api/orders/7?full=1 → приложение получает /api/orders/7?full=1\nGET /api → 404",
     "Сравни путь в ответе приложения напрямую и через прокси.",
     "Убери завершающий слеш у proxy_pass или опиши переписывание явно.",
     """location = /api { return 404; }
@@ -131,10 +131,12 @@ shift_task(
     proxy_pass http://127.0.0.1:9000;
 }
 location / { return 404; }""",
-    nginx_check("""for name in ['shop.test','api.test']:
-    r=read('/api/orders/7',headers={'Host':name+':8080'})
+    nginx_check("""for host in ['shop.test:8080','api.test','catalog.test:8123']:
+    name=host.split(':')[0]
+    r=read('/api/orders/7',headers={'Host':host})
     assert r.json()['host']==name
-    assert r.json()['path']=='/api/orders/7'"""),
+    assert r.json()['path']=='/api/orders/7'
+assert c.get('/other').status_code==404, "Проверь маршруты вне /api/" """),
     write("routes.conf", broken_151_host),
     file="routes.conf",
     starter=broken_151_host,
@@ -149,7 +151,7 @@ location / { return 404; }"""
 shift_task(
     "request",
     "Разные идентификаторы запроса",
-    "Клиент присылает X-Request-ID: old, приложение получает old, а в ответе заголовка нет. В routes.conf сделай так, чтобы Nginx генерировал новый идентификатор через $request_id для каждого запроса и передавал его и приложению, и клиенту. Входящее значение игнорируй. Ответ клиенту должен содержать заголовок и при статусе ошибки.\nПример\nДва запроса с X-Request-ID: old получают разные 32-символьных идентификатора\nЗначение в заголовке ответа совпадает с value в JSON приложения",
+    "Клиент присылает X-Request-ID: old, приложение получает old, а в ответе заголовка нет. В routes.conf сделай так, чтобы Nginx генерировал новый идентификатор через $request_id для каждого запроса и передавал его и приложению, и клиенту. Входящее значение игнорируй. Для POST /api/orders/7 сохрани ответ приложения 501 и верни новый X-Request-ID даже при этой ошибке.\nПример\nДва запроса с X-Request-ID: old получают два разных идентификатора по 32 символа\nЗначение в заголовке ответа совпадает с полем request в JSON приложения",
     "Для ответа нужна директива add_header с тем же $request_id.",
     "proxy_set_header X-Request-ID $request_id и add_header X-Request-ID $request_id always.",
     """location /api/ {
@@ -164,7 +166,11 @@ for _ in range(2):
     value=r.headers.get('x-request-id','')
     assert re.fullmatch('[a-f0-9]{32}',value) and value==r.json()['request'] and value!='old'
     seen.add(value)
-assert len(seen)==2"""),
+assert len(seen)==2, "Два запроса получили один ID"
+r=c.post('/api/orders/7',headers={'X-Request-ID':'old'})
+assert r.status_code==501, ("Сохрани статус приложения",r.status_code)
+value=r.headers.get('x-request-id','')
+assert re.fullmatch('[a-f0-9]{32}',value) and value not in seen, "Проверь X-Request-ID при ошибке 501" """),
     write("routes.conf", broken_151_id),
     file="routes.conf",
     starter=broken_151_id,
@@ -203,7 +209,7 @@ shift152 = add_lesson(
     [
         "Дежурство по PostgreSQL начинается с наблюдения, а не с перезапуска. В pg_stat_activity одна строка соответствует серверному процессу. Поля application_name и state помогают отличить приложение от служебного соединения, а pg_blocking_pids(pid) показывает PID процессов, мешающих конкретному ожиданию. Если запрос ждёт блокировку, его собственный pid и массив блокирующих отвечают на вопрос «кто кого держит». Не завершай первую попавшуюся долгую сессию: она может быть жертвой, а не причиной.",
         "Восстановление данных должно быть повторяемым. В проекте таблица events хранит по одной строке на заказ из outbox. Если заказ оплачен, но события нет, доставка никогда не начнётся. Запрос восстановления добавляет недостающие строки через INSERT … SELECT … WHERE NOT EXISTS и не трогает существующие записи. Повторный запуск не создаёт дублей, а исходные заказы остаются неизменными. Проверяй такой скрипт на двух запусках подряд и в транзакции, чтобы не оставить базу в половинчатом состоянии.",
-        "Индекс ускоряет выборку, только если его условие совпадает с запросом. Для частого запроса «оплаченные заказы за день» подходит частичный индекс по day с условием WHERE status = 'paid'. Он меньше полного и не занимает место под отменённые и новые заказы. В производстве большой индекс строят через CREATE INDEX CONCURRENTLY, чтобы не блокировать запись; такой оператор нельзя выполнять внутри транзакции и при ошибке остаётся INVALID-индекс, который нужно удалить. В учебной базе достаточно обычного CREATE INDEX, но объясни, почему в рабочей базе нужен CONCURRENTLY.",
+        "Частичный индекс содержит записи только для строк, удовлетворяющих его условию. Планировщик должен доказать, что все строки запроса входят в этот набор. Для частого запроса «оплаченные заказы за день» подходит частичный индекс по day с условием WHERE status = 'paid'. Добавить условие client_id=3 можно, выборка останется внутри оплаченных заказов. Убрать фильтр по статусу нельзя, иначе пропадут новые заказы. Даже подходящий индекс планировщик может проигнорировать, если прочитать маленькую таблицу целиком дешевле. В производстве большой индекс строят через CREATE INDEX CONCURRENTLY, чтобы не блокировать запись; такой оператор нельзя выполнять внутри транзакции и при ошибке может остаться INVALID-индекс, который нужно удалить. В учебной базе достаточно обычного CREATE INDEX, но объясни, почему в рабочей базе нужен CONCURRENTLY.",
         "Проверка инцидента фиксирует и начальное, и конечное состояние. До решения запрос-диагностика должен возвращать неверный или пустой результат, а после правки — ожидаемые строки. Не подменяй данные вручную: если проверка создаёт конфликт блокировок, он исчезает после её завершения, поэтому искать пару нужно во время работы запроса, а не после.",
         "После восстановления запиши в разбор три вещи: что именно сломалось, какое наблюдение это доказало и как предотвратить повтор. Для пропущенных событий профилактика — периодическая сверка оплаченных заказов и outbox. Для медленного запроса — план и статистика использования индекса. Для блокировки — единый порядок захвата строк и ограничение времени ожидания.",
     ],
@@ -222,7 +228,7 @@ shift152 = add_lesson(
         ),
         opening_item(
             "Подготовка",
-            "Понадобятся уроки 21, 22, 39, 94, 134–138. Ты должен уметь читать pg_stat_activity и писать INSERT … SELECT.",
+            "Ты должен уметь читать pg_stat_activity и писать INSERT … SELECT.",
         ),
     ],
     prediction(
@@ -238,7 +244,7 @@ shift152 = add_lesson(
     ),
     (
         "SELECT pid, application_name,\n       pg_blocking_pids(pid)\nFROM pg_stat_activity\nWHERE datname = current_database();",
-        "Смотри на строки, где массив не пуст. PID из массива ищи в той же выборке и проверяй его application_name. Если блокировок нет, запрос не ждёт их.",
+        "Для PID 812 массив {731} означает, что 812 ждёт 731. Чтобы получить одну строку на каждую связь, разверни массив через unnest. Фильтр по application_name применяй к ожидающей сессии. У владельца блокировки может быть другое имя и состояние idle in transaction. Открытая транзакция удерживает блокировку даже между запросами. PID из массива ищи в той же выборке и проверяй его application_name. Если блокировок нет, запрос не ждёт их.",
         "Почему бесполезно искать блокировку после того, как тестовая транзакция зафиксировалась?",
         "После завершения блокирующей транзакции массив пуст. Наблюдать нужно во время конфликта.",
     ),
@@ -260,47 +266,53 @@ def pg_check(script):
 
 
 blockers_check = pg_check("""
-import time, threading
-import psycopg
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+import psycopg
+
 source = Path('answer.sql').read_text().strip()
 assert any(line.strip() and not line.lstrip().startswith('--') for line in source.splitlines()), "Запиши SQL в answer.sql"
+
 def connect(name):
     return psycopg.connect(autocommit=True, application_name=name,
-        options="-c statement_timeout=6000 -c lock_timeout=4000")
-with connect('grader') as db, connect('holder') as hold, connect('checkout') as wait:
-    hold.execute("BEGIN")
-    hold.execute("SELECT id FROM stock WHERE id=1 FOR UPDATE")
-    result = {}
-    def run():
+        options="-c statement_timeout=6000 -c lock_timeout=5000")
+
+def update(conn, row):
+    conn.execute("BEGIN")
+    try:
+        conn.execute("UPDATE stock SET qty=qty+1 WHERE id=%s", (row,))
+    finally:
+        conn.execute("ROLLBACK")
+
+with connect('grader') as db, connect('holder') as hold, connect('checkout') as wait, connect('inventory') as other:
+    owner, target, background = [c.info.backend_pid for c in (hold, wait, other)]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        hold.execute("BEGIN")
         try:
-            wait.execute("BEGIN")
-            wait.execute("UPDATE stock SET qty=qty+1 WHERE id=1")
-            wait.execute("ROLLBACK")
-        except Exception as e:
-            result['error'] = e
-    t = threading.Thread(target=run)
-    t.start()
-    deadline = time.monotonic() + 4
-    while time.monotonic() < deadline:
-        if db.execute("SELECT %s = ANY(pg_blocking_pids(%s))", (hold.info.backend_pid, wait.info.backend_pid)).fetchone()[0]:
-            break
-        time.sleep(0.02)
-    else:
-        t.join(timeout=1)
-        raise AssertionError("Не дождались блокировки")
-    expected = [(wait.info.backend_pid, hold.info.backend_pid)]
-    got = db.execute(source).fetchall()
-    assert got == expected, f"Ожидалось {expected}, получено {got}"
-    assert len(got) == 1
-    hold.execute("ROLLBACK")
-    t.join(timeout=5)
-    assert t.is_alive() is False
+            hold.execute("SELECT id FROM stock WHERE id IN (1,2) FOR UPDATE")
+            jobs = [pool.submit(update, other, 2), pool.submit(update, wait, 1)]
+            deadline = time.monotonic() + 3
+            while time.monotonic() < deadline:
+                if all(db.execute("SELECT %s = ANY(pg_blocking_pids(%s))",
+                                  (owner, pid)).fetchone()[0] for pid in (target, background)):
+                    break
+                time.sleep(0.02)
+            else:
+                raise AssertionError("Стенд не воспроизвёл оба ожидания. Проверь строки stock 1 и 2.")
+            with db.transaction():
+                db.execute("SET TRANSACTION READ ONLY")
+                got = db.execute(source).fetchall()
+            assert got == [(target, owner)], f"Нужна только пара ({target}, {owner}). Получено {got[:5]}. Проверь application_name и порядок PID."
+        finally:
+            hold.execute("ROLLBACK")
+        for job in jobs:
+            job.result()
 """)
 shift_task(
     "blockers",
     "Найди пару ожидания",
-    "В answer.sql напиши запрос, который возвращает пару целых чисел: PID ожидающего подключения с application_name checkout, затем PID блокирующего его процесса. Одна строка на пару, свободные подключения не выводи. Проверка создаёт конфликт на строке stock только на время выполнения запроса.\nПример\nЕсли ожидает сессия 812 из-за сессии 731, верни одну строку (812, 731). Номера меняются при каждом запуске.",
+    "В answer.sql напиши запрос, который возвращает пару целых чисел: PID ожидающего подключения с application_name checkout, затем PID блокирующего его процесса. Одна строка на пару, свободные подключения не выводи. Во время проверки две сессии ждут разные строки stock. Исключи из результата фоновое ожидание inventory. В обычной сессии без конфликта результат пуст.\nПример\nЕсли ожидает сессия 812 из-за сессии 731, верни одну строку (812, 731). Номера меняются при каждом запуске.",
     "Не перепутай ожидающего и блокирующего.",
     "Соедини pg_stat_activity с unnest(pg_blocking_pids(pid)).",
     "SELECT w.pid, b.pid FROM pg_stat_activity w JOIN pg_stat_activity b ON b.pid = ANY(pg_blocking_pids(w.pid)) WHERE w.application_name='checkout';",
@@ -310,7 +322,7 @@ shift_task(
     review="Сначала определи направление ожидания, затем решай, кого завершать. Завершение жертвы без причины повторит инцидент.",
 )
 
-repair_setup = "echo '---' >/dev/null"
+repair_setup = """psql -X -v ON_ERROR_STOP=1 -c "INSERT INTO events(order_id,sent) VALUES (1,true),(4,false)" """
 repair_answer = """INSERT INTO events(order_id)
 SELECT o.id FROM orders o
 WHERE o.status='paid'
@@ -322,31 +334,33 @@ import psycopg
 source = Path('answer.sql').read_text().strip()
 assert any(line.strip() and not line.lstrip().startswith('--') for line in source.splitlines()), "Запиши SQL в answer.sql"
 with psycopg.connect() as db:
+    db.execute("INSERT INTO orders VALUES (37,1,95,'paid','2026-03-01'),(38,1,95,'new','2026-03-01')")
     before_orders = db.execute("TABLE orders ORDER BY id").fetchall()
-    before_events = db.execute("SELECT order_id, sent FROM events ORDER BY order_id").fetchall()
-    db.execute(source)
-    db.execute(source)
-    after_orders = db.execute("TABLE orders ORDER BY id").fetchall()
-    rows = db.execute("SELECT order_id, sent FROM events ORDER BY order_id").fetchall()
-    paid = {r[0] for r in db.execute("SELECT id FROM orders WHERE status='paid'").fetchall()}
-    assert after_orders == before_orders, "Не меняй заказы"
-    assert len(rows) == len(paid) and {r[0] for r in rows} == paid, "Нужно ровно по одному событию на оплаченный заказ"
-    old = dict(before_events)
-    for order_id, sent in rows:
-        if order_id in old:
-            assert sent == old[order_id], "Не меняй признаки уже существующих событий"
-        else:
-            assert sent is False, "Новое событие должно быть неотправленным"
+    paid = {r[0] for r in db.execute("SELECT id FROM orders WHERE status='paid'")}
+    def snapshot():
+        return {order: (uid, sent) for uid, order, sent in db.execute("SELECT id,order_id,sent FROM events")}
+    previous = snapshot()
+    for attempt in (1, 2):
+        db.execute(source)
+        assert db.execute("TABLE orders ORDER BY id").fetchall() == before_orders, "Не меняй заказы"
+        current = snapshot()
+        assert set(current) == paid, f"Запуск {attempt}. Пропущены {paid-set(current)}, лишние {set(current)-paid}"
+        for order, event in previous.items():
+            assert current[order] == event, f"Запуск {attempt}. Изменился id или sent события заказа {order}"
+        for order in paid - previous.keys():
+            assert current[order][1] is False, f"Новое событие заказа {order} должно иметь sent=false"
+        previous = current
     db.rollback()
 """)
 shift_task(
     "repair",
     "Пропущенные события",
-    "Некоторые оплаченные заказы не имеют строки в events. В answer.sql напиши SQL, который добавит ровно по одной строке events для каждого оплаченного заказа без события. Не меняй orders и существующие event; новые строки должны иметь sent=false. Скрипт будет выполнен дважды подряд и должен остаться идемпотентным.\nПример\nОплачены заказы 1, 3 и 6; событие уже есть только для 1. После запуска в events появятся строки для 3 и 6, повторный запуск не добавит новых.",
+    "Некоторые оплаченные заказы не имеют строки в events. В answer.sql напиши SQL, который добавит ровно по одной строке events для каждого оплаченного заказа без события. Сохрани orders, идентификаторы и признаки отправки существующих событий. Новые строки должны иметь sent=false. Проверка добавит оплаченный и неоплаченный заказы. Скрипт будет выполнен дважды подряд и должен остаться идемпотентным.\nПример\nОплачены заказы 1, 3, 4 и 6. События уже есть для 1 и 4. После запуска в events появятся строки для 3 и 6, повторный запуск не добавит новых.",
     "Защити вставку условием NOT EXISTS и не трогай уже существующие строки.",
     "INSERT INTO events(order_id) SELECT ... WHERE ... NOT EXISTS (...).",
     repair_answer,
     repair_check,
+    setup=repair_setup,
     file="answer.sql",
     starter="-- Восстанови пропущенные события\n",
     review="Повторный запуск восстановления должен быть безопасен. Для outbox проверяй соответствие оплаченных заказов и событий.",
@@ -398,7 +412,6 @@ shift_task(
 # 153 · Смена «Git и выпуск»
 # ---------------------------------------------------------------------------
 git_release_setup = "\n".join([
-    release_setup,
     "mkdir -p releases/r1 releases/r2 releases/r3",
     write("releases/r1/catalog.txt", "catalog=ready\nversion=1"),
     write("releases/r2/catalog.txt", "catalog=missing\nversion=2"),
@@ -408,7 +421,8 @@ git_release_setup = "\n".join([
     "chmod +x smoke",
     """
 sha256sum releases/r1/catalog.txt releases/r2/catalog.txt > checksums.txt
-sed -i 's/^[0-9a-f]/z/' checksums.txt
+cp checksums.txt /tmp/catalog.original
+sed -i '1s/^[0-9a-f]/z/' checksums.txt
 """,
 ])
 
@@ -419,9 +433,9 @@ shift153 = add_lesson(
     "Восстанови симлинк релиза, сверь контрольные суммы, верни потерянный коммит и почини защиту конвейера.",
     [
         "Выпуск в Linux часто состоит из каталогов версий и символической ссылки current. Ссылка хранит путь, а не копию данных; readlink показывает её значение, readlink -f — итоговый файл. При переключении создавай временную ссылку current.next и переименовывай её через mv -Tf, чтобы читатель не увидел промежуточное состояние. Открытый ранее файл продолжит работать со старым объектом. После переключения проверь не только имя ссылки, но и поведение сервиса.",
-        "Контрольные суммы защищают от подмены или повреждения артефакта. Формат проверки знаком команде sha256sum -c: файл, путь и хеш должны совпадать. Если хеш устарел, не подгоняй его вручную под новый файл: сначала выясни, какой файл должен быть в релизе. В смене expected-файл содержит эталон, а checksums.txt — испорченную запись. Пересчитай сумму по фактическим файлам и убедись, что проверка проходит для обоих артефактов.",
+        "Команда sha256sum -c checksums.txt заново вычисляет сумму каждого файла и сравнивает её с записью в списке. Расхождение ещё не указывает, что повреждено. Если заменить список по файлам неизвестного происхождения, проверка начнёт принимать и испорченную сборку. Сначала сверь артефакты с доверенной копией из системы сборки. В задании известно, что исходные файлы целы, повреждён только список. Восстанови его и проверь обе строки.",
         "Потерянный коммит в Git не исчезает сразу. Reflog хранит перемещения HEAD и веток, а объекты остаются доступными, пока на них есть ссылка или пока сборщик мусора не удалил их. Команда git reflog показывает последние состояния: HEAD@{1} — состояние до последнего reset. Ветку на нужный коммит можно создать через git branch имя HEAD@{1}. Не переписывай историю и не используй git reset --hard, не проверив, где окажется рабочее дерево.",
-        "Защитный конвейер должен останавливаться до переключения. В Bash без set -e ошибка check не остановит следующие строки, и неисправная версия всё равно будет опубликована. Порядок безопасного запуска: set -eu, check кандидата, probe кандидата, switch, probe активной версии. Сохрани старую версию перед переключением, чтобы при отказе можно было вернуться. Не полагайся на текущую папку /lab в скрипте, который проверяется в копии стенда.",
+        "В задаче со скриптом deploy используется отдельный стенд. Здесь current содержит строку v1. Команда ./release check v2 читает результат тестов, а ./release probe v2 проверяет содержимое каталога кандидата. У v2 тесты прошли, но каталог недоступен. У v4 ситуация обратная. В Bash без set -e ошибка check не остановит следующие строки, и неисправная версия всё равно будет опубликована. Порядок безопасного запуска: set -eu, check кандидата, probe кандидата, switch, probe активной версии. Сохрани старую версию перед переключением, чтобы при отказе можно было вернуться. Не полагайся на текущую папку /lab в скрипте, который проверяется в копии стенда.",
         "После восстановления напиши короткий разбор: симптом, наблюдение, действие и профилактика. Для симлинка профилактикой будет проверка цели до переключения; для контрольной суммы — автоматическая сверка при сборке; для Git — резервная ссылка или тег перед reset; для конвейера — тест на сценарий отказа.",
     ],
     [
@@ -439,7 +453,7 @@ shift153 = add_lesson(
         ),
         opening_item(
             "Подготовка",
-            "Понадобятся уроки 09, 31, 62, 80, 112–114 и 146. Команды git reflog, sha256sum -c и ln -s должны быть знакомы.",
+            "Команды git reflog, sha256sum -c и ln -s должны быть знакомы.",
         ),
     ],
     prediction(
@@ -454,14 +468,13 @@ shift153 = add_lesson(
         0,
     ),
     (
-        "git reflog --oneline\ngit branch release-fix HEAD@{1}\nsha256sum releases/r1/catalog.txt releases/r2/catalog.txt > checksums.txt",
-        "Reflog показывает предыдущие положения HEAD. Ветка создаётся на нужном коммите без переноса рабочего дерева. Контрольные суммы пересчитываются по реальным файлам.",
+        "git -C repo reflog --oneline\ngit -C repo show HEAD@{1}:price.txt\ngit -C repo branch release-fix HEAD@{1}",
+        "Reflog показывает предыдущие положения HEAD. Ветка создаётся на нужном коммите без переноса рабочего дерева. HEAD@{1} означает предыдущее положение HEAD. После переключения веток номер записи может измениться. В таком случае найди коммит по содержимому и используй его хеш.",
         "Что произойдёт, если выполнить git branch release-fix без второго аргумента?",
         "Ветка укажет на текущий HEAD, а не на потерянный коммит. Проверь, какой коммит нужен, до создания ветки.",
     ),
     case_study('Потерянный коммит', 'После reset ветка не содержит вчерашнюю правку, но в reflog осталась запись.', 'Не переписывай историю заново. Создай ветку от нужного состояния в reflog и проверь содержимое файла в этой ветке.'),
     env="linux",
-    setup=git_release_setup,
 )
 
 shift153["guide"] = [[
@@ -481,24 +494,27 @@ shift_task(
     "ln -sfn releases/r1 current\n./smoke",
     """set -eu
 test "$(readlink current)" = releases/r1
-test -d releases/r1 && test -d releases/r2 && test -d releases/r3
+test -d releases/r1
+test -d releases/r2
+test -d releases/r3
+sha256sum -c /tmp/catalog.original
 test "$(./smoke)" = ok""",
-    file="",
+    setup=git_release_setup,
     review="Проверь цель ссылки до переключения. После замены убедись, что приложение читает новую версию.",
 )
 
 shift_task(
     "checksum",
     "Не сходится контрольная сумма",
-    "Файл checksums.txt содержит неверный хеш для одного из двух релизов. Восстанови его: пересчитай sha256 для releases/r1/catalog.txt и releases/r2/catalog.txt и запиши обе строки в том же порядке. Не меняй сами файлы релизов. Проверка запускает sha256sum -c checksums.txt.\nПример\nsha256sum -c checksums.txt выводит две строки OK и завершается с кодом 0.",
+    "Оба файла релизов сверены с исходной сборкой. Файл checksums.txt содержит неверный хеш для одного из двух релизов. Восстанови его: пересчитай sha256 для releases/r1/catalog.txt и releases/r2/catalog.txt и запиши обе строки в том же порядке. Не меняй сами файлы релизов. Проверка запускает sha256sum -c checksums.txt.\nПример\nsha256sum -c checksums.txt выводит две строки OK и завершается с кодом 0.",
     "Не подгоняй хеш вручную: пересчитай его по файлам.",
     "Используй sha256sum с двумя путями и перенаправлением >.",
     "sha256sum releases/r1/catalog.txt releases/r2/catalog.txt > checksums.txt",
     """set -eu
-sha256sum -c checksums.txt
-test "$(wc -l < checksums.txt)" -eq 2
-grep -q 'releases/r1/catalog.txt' checksums.txt
-grep -q 'releases/r2/catalog.txt' checksums.txt""",
+sha256sum -c /tmp/catalog.original
+diff -u /tmp/catalog.original checksums.txt
+sha256sum -c checksums.txt""",
+    setup=git_release_setup,
     review="Контрольная сумма должна пересчитываться из артефакта при сборке. Не редактируй ожидаемый хеш вручную без разбора.",
 )
 
@@ -517,19 +533,29 @@ git add price.txt
 git commit -q -m 'price 150'
 git rev-parse HEAD > /tmp/lost-commit
 git reset -q --hard HEAD~1
+git symbolic-ref HEAD > /tmp/initial-branch
+git rev-parse HEAD > /tmp/initial-head
 cd /lab"""
+
+
+def recovered_branch(name):
+    return f"""set -eu
+cd /lab/repo
+git show-ref --verify --quiet refs/heads/{name} || {{ echo 'Создай локальную ветку {name}'; exit 1; }}
+test "$(git rev-parse refs/heads/{name})" = "$(cat /tmp/lost-commit)" || {{ echo 'Ветка должна указывать на исходный коммит из reflog'; exit 1; }}
+test "$(git symbolic-ref HEAD)" = "$(cat /tmp/initial-branch)" || {{ echo 'Вернись на исходную ветку'; exit 1; }}
+test "$(git rev-parse HEAD)" = "$(cat /tmp/initial-head)" || {{ echo 'Изменена вершина исходной ветки'; exit 1; }}
+test -z "$(git status --porcelain)" || {{ echo 'Проверь рабочее дерево и индекс'; exit 1; }}"""
+
+
 shift_task(
     "reflog",
     "Потерянная правка",
-    "В каталоге repo есть репозиторий Git. После ошибочного reset из текущей истории пропал коммит с price=150, но он ещё доступен в reflog. Создай в repo ветку release-fix, указывающую на этот потерянный коммит. Не меняй рабочее дерево и не переписывай существующие коммиты. Проверка сверяет вершину release-fix с сохранённым идентификатором.\nПример\nВ git log --oneline release-fix видна строка price 150\ngit status --short не показывает изменений",
+    "В каталоге repo есть репозиторий Git. После ошибочного reset из текущей истории пропал коммит с price=150, но он ещё доступен в reflog. Создай в repo ветку release-fix, указывающую на этот потерянный коммит. Оставь текущую ветку, её вершину, индекс и рабочее дерево в исходном состоянии. Проверка сверяет вершину release-fix с сохранённым идентификатором.\nПример\nВ git log --oneline release-fix видна строка price 150\ngit status --short не показывает изменений",
     "Посмотри git reflog и найди запись до reset.",
     "Создай ветку от HEAD@{1} в каталоге repo: git -C repo branch release-fix HEAD@{1}.",
     "git -C repo branch release-fix HEAD@{1}",
-    """set -eu
-cd /lab
-test "$(git -C repo rev-parse release-fix)" = "$(cat /tmp/lost-commit)"
-test "$(git -C repo show release-fix:price.txt)" = price=150
-test -z "$(git -C repo status --porcelain)" """,
+    recovered_branch("release-fix"),
     git_setup,
     review="Проверяй reflog до cleanup. Для важной правки перед reset полезно создавать резервную ветку или тег.",
 )
@@ -538,11 +564,11 @@ broken_gate = """#!/bin/bash
 ./release check "$1"
 ./release switch "$1"
 ./release probe"""
-git_gate_setup = write("deploy", broken_gate) + "\nchmod +x deploy"
+git_gate_setup = release_setup + "\necho v1 > current\necho 'initial -> v1' > releases.log\n" + write("deploy", broken_gate) + "\nchmod +x deploy"
 shift_task(
     "gate",
     "Скрипт пропустил плохой релиз",
-    "В /lab лежит скрипт deploy для выпуска версии. Сейчас он не останавливается на ошибке check и переключает плохой кандидат. Исправь deploy так, чтобы он: запускал check и probe кандидата до switch, останавливался при любой ошибке и после switch проверял активную версию без аргумента. Скрипт проверяется на копии стенда.\nПример\nactive=v1, bash deploy v2 завершается ошибкой, current остаётся v1\nbash deploy v4 останавливается на check\nbash deploy v3 переключает на v3 и проверяет активную версию",
+    "В /lab лежит скрипт deploy для выпуска версии. Сейчас он не останавливается на ошибке check и переключает плохой кандидат. Исправь deploy так, чтобы он: запускал check и probe кандидата до switch, останавливался при любой ошибке и после switch проверял активную версию без аргумента. Выполни каждый шаг ровно один раз в этом порядке. Проверка сверяет actions.log на копии стенда.\nПример\nactive=v1, bash deploy v2 завершается ошибкой, current остаётся v1\nbash deploy v4 останавливается на check\nbash deploy v3 переключает на v3 и проверяет активную версию",
     "Начни файл строкой set -eu и не объединяй шаги в одну длинную цепочку.",
     "set -eu; ./release check \"$1\"; ./release probe \"$1\"; ./release switch \"$1\"; ./release probe",
     """#!/bin/bash
@@ -561,15 +587,15 @@ rm -f current; echo v1 > current
 : > probes.log; : > actions.log; : > releases.log
 if bash deploy v2; then echo 'Плохой probe не остановил выпуск'; exit 1; fi
 test "$(cat current)" = v1
+diff -u <(printf '%s\\n' 'check v2' 'probe v2 v2') actions.log
+: > actions.log
 if bash deploy v4; then echo 'Плохой check не остановил выпуск'; exit 1; fi
 test "$(cat current)" = v1
+diff -u <(echo 'check v4') actions.log
 : > probes.log; : > actions.log; : > releases.log
 bash deploy v3
 test "$(cat current)" = v3
-grep -qx 'check v3' actions.log
-grep -qx 'probe v3 v3' actions.log
-grep -qx 'switch v3' actions.log
-grep -qx 'probe active v3' actions.log""",
+diff -u <(printf '%s\\n' 'check v3' 'probe v3 v3' 'switch v3' 'probe active v3') actions.log""",
     git_gate_setup,
     file="deploy",
     starter=broken_gate,
@@ -585,10 +611,10 @@ shift154 = add_lesson(
     "Смена · Kubernetes и пробы",
     "Разбери Service без адресов, неверную пробу готовности, неправильный targetPort и откат Deployment.",
     [
-        "В Kubernetes желаемое состояние хранится в объектах API, а контроллеры постепенно приводят к нему Pod. Deployment создаёт ReplicaSet и Pod, Service выбирает Pod по меткам. Если Service не находит адреса, сначала сравни selector сервиса с метками Pod: kubectl get pods --show-labels и kubectl get svc -o yaml. Даже при верном selector EndpointSlice может быть пустым, если Pod не готов.",
-        "Проба готовности readinessProbe решает, включать ли Pod в адреса Service. tcpSocket проверяет только открытие соединения на указанном порту; она не подтверждает статус HTTP и содержимое ответа. Если в шаблоне указан неверный порт, контейнер работает, но остаётся NotReady, и Service не получает адрес. Исправлять нужно шаблон Deployment, а не отдельный Pod: контроллер пересоздаст Pod из шаблона.",
+        "В Kubernetes желаемое состояние хранится в объектах API, а контроллеры постепенно приводят к нему Pod. Deployment создаёт ReplicaSet и Pod, Service выбирает Pod по меткам. Если Service не находит адреса, сначала сравни selector сервиса с метками Pod: kubectl get pods --show-labels и kubectl get svc -o yaml. Посмотри kubectl get endpointslices -o yaml. Пустой список endpoints и адрес с conditions.ready=false требуют разных действий. В первом случае проверь метки и наличие Pod. Во втором контроллер уже нашёл Pod, но тот пока не готов принимать обычный трафик.",
+        "Проба готовности readinessProbe решает, включать ли Pod в адреса Service. tcpSocket проверяет только открытие соединения на указанном порту; она не подтверждает статус HTTP и содержимое ответа. Если в шаблоне указан неверный порт, контейнер работает, но остаётся NotReady, и адрес может оставаться в EndpointSlice с ready=false. При обновлении старая реплика тем временем может оставаться готовой. Сравни kubectl get rs и kubectl describe pods, чтобы увидеть, какая версия проходит пробу. Исправлять нужно шаблон Deployment, а не отдельный Pod: контроллер пересоздаст Pod из шаблона.",
         "Service публикует порт для клиента и передаёт его в targetPort на Pod. В задании приложение httpd слушает 8080; Service с port 80 и targetPort 8081 принимает запросы, но не может доставить их приложению. Проверь поля ports[0].port и ports[0].targetPort через kubectl get svc -o jsonpath. Исправление делай точечным patch, сохраняя UID и остальные поля.",
-        "Неудачный выпуск в Deployment проявляется как новая ревизия, чьи Pod завершаются с ошибкой. Старые реплики могут продолжать работать. Команда kubectl rollout history показывает ревизии, kubectl rollout undo возвращает предыдущий шаблон. После отката дождись rollout status и проверь и число готовых реплик, и команду контейнера. Откат не отменяет миграции базы данных, поэтому его планируют заранее.",
+        "Неудачный выпуск в Deployment проявляется как новая ревизия, чьи Pod завершаются с ошибкой. Старые реплики могут продолжать работать. Например, READY 1/1 показывает одну готовую реплику, но она может принадлежать предыдущему ReplicaSet. Сравни шаблон с командой запущенного Pod и посмотри, завершился ли rollout. Команда kubectl rollout history показывает ревизии, kubectl rollout undo возвращает предыдущий шаблон. После отката дождись rollout status и проверь и число готовых реплик, и команду контейнера. Откат не отменяет миграции базы данных, поэтому его планируют заранее.",
         "Одноузловой кластер kind удобен для отработки объектов, но не показывает потерю узла. Для смены достаточно проверить объекты API, события и готовность Pod. После задания кластер удаляется, поэтому сохраняй команды и вывод в заметках.",
     ],
     [
@@ -606,18 +632,18 @@ shift154 = add_lesson(
         ),
         opening_item(
             "Подготовка",
-            "Понадобятся уроки 59 и 72 про Kubernetes и контейнеры. Для смены нужен kind на учебной виртуальной машине.",
+            "Для смены нужен kind на учебной виртуальной машине.",
         ),
     ],
     prediction(
-        "Под не готов",
+        "Pod не готов",
         "Deployment указывает readinessProbe tcpSocket на порт 8081, а httpd слушает 8080.",
         "kubectl get pods\nkubectl describe deployment api",
-        "Pod запущен, но проверка готовности не проходит, поэтому readyReplicas равно 0. Исправь порт пробы в шаблоне Deployment.",
-        "Попадут ли Pod в адреса Service?",
+        "У нового Pod процесс запущен, но соединение с портом пробы установить не удаётся. Исправь порт пробы в шаблоне Deployment.",
+        "Направит ли обычный Service трафик на этот новый Pod?",
         "Нет, пока Pod не станет Ready",
         "Да, ведь процесс запущен",
-        "Service получает адреса только готовых Pod. Проба на закрытом порту удерживает Pod вне выдачи.",
+        "В EndpointSlice адрес может присутствовать с ready=false. По умолчанию такой Pod исключается из обычной маршрутизации.",
         0,
     ),
     (
@@ -626,13 +652,13 @@ shift154 = add_lesson(
         "Почему исправление через kubectl edit pod не сохраняется?",
         "Контроллер владеет Pod и при пересоздании берёт шаблон Deployment. Меняй владельца.",
     ),
-    case_study('Под не готов', 'Deployment создан, процесс httpd работает, но readyReplicas равен нулю.', 'Проверь readinessProbe в шаблоне Deployment: порт пробы должен совпадать с портом httpd. Исправляй шаблон, а не отдельный Pod.'),
+    case_study('Pod не готов', 'Deployment создан, процесс httpd работает, но readyReplicas равен нулю.', 'Проверь readinessProbe в шаблоне Deployment: порт пробы должен совпадать с портом httpd. Исправляй шаблон, а не отдельный Pod.'),
     env="kube",
 )
 
 shift154["guide"] = [[
     "Точечный patch вместо пересоздания",
-    "kubectl patch --type=merge меняет только указанное поле объекта. Для вложенных массивов удобнее JSON Patch с путём до элемента. После patch дождись rollout status и проверь UID объекта: пересоздание даст новый UID.",
+    "При --type=merge вложенные объекты объединяются, а массив заменяется целиком. Если передать только один порт из нескольких, остальные исчезнут. Для вложенных массивов удобнее JSON Patch с путём до элемента. После patch дождись rollout status и проверь UID объекта: пересоздание даст новый UID.",
     "kubectl patch svc web --type=merge -p '{\"spec\":{\"selector\":{\"app\":\"web\"}}}'",
     "Проверь получившийся selector в kubectl get svc web -o yaml.",
     1,
@@ -647,13 +673,54 @@ def kube_task(slug, title, goal, note, hint, answer, check, setup=":", review=""
 
 
 kube_wait = "kubectl rollout status deployment/api --timeout=85s"
-kube_web = "kubectl create deployment web --image=busybox:1.36 -- httpd -f -p 8080\nkubectl rollout status deployment/web --timeout=85s\nkubectl expose deployment web --port=80 --target-port=8080"
-kube_service_check = """kubectl get svc web -o json | jq -e '.spec.type=="ClusterIP" and .spec.selector.app=="web" and any(.spec.ports[]; .port==80 and .targetPort==8080)'
-for i in {1..25};do
-  if kubectl get endpointslices -l kubernetes.io/service-name=web -o json | jq -e 'any(.items[].endpoints[]?; .conditions.ready==true)'; then exit 0; fi
+kube_web = """kubectl create deployment web --image=busybox:1.36 -- httpd -f -p 8080
+kubectl rollout status deployment/web --timeout=85s
+kubectl expose deployment web --port=80 --target-port=8080
+kubectl get deploy web -o json | jq -S '[.metadata.uid,.spec]' > web-deployment.json
+kubectl get svc web -o json | jq -S '[.metadata.uid,.spec]' > web-service.json"""
+
+
+def endpoint_check(service):
+    return """for i in {1..25}; do
+  pods=$(kubectl get pods -l app=SERVICE -o json | jq -c '[.items[] |
+    select(.metadata.deletionTimestamp==null and .status.phase=="Running") |
+    select(any(.status.conditions[]?; .type=="Ready" and .status=="True")) |
+    .metadata.uid]')
+  if kubectl get endpointslices -l kubernetes.io/service-name=SERVICE -o json |
+      jq -e --argjson pods "$pods" 'any(.items[];
+        any(.ports[]?; .port==8080 and .protocol=="TCP") and
+        any(.endpoints[]?; .conditions.ready==true and
+            .targetRef.kind=="Pod" and (.targetRef.uid as $id | $pods | index($id)!=null)))' >/dev/null
+  then exit 0; fi
   sleep 1
 done
-exit 1"""
+echo 'Нет готового адреса Pod приложения SERVICE на TCP 8080. Проверь selector, targetPort и готовность Pod.'
+exit 1""".replace("SERVICE", service)
+
+
+kube_service_check = """kubectl get svc web -o json | jq -S '[.metadata.uid,.spec]' | diff -u web-service.json -
+kubectl get deploy web -o json | jq -S '[.metadata.uid,.spec]' | diff -u web-deployment.json -
+""" + endpoint_check("web")
+
+
+def rollback_setup(name, seconds):
+    return f"""kubectl create deployment {name} --image=busybox:1.36 -- sleep {seconds}
+kubectl rollout status deployment/{name} --timeout=85s
+kubectl get deploy {name} -o json | jq -S '[.metadata.uid,.spec.template,.spec.replicas]' > original.json
+kubectl patch deploy {name} --type=json -p '[{{"op":"replace","path":"/spec/template/spec/containers/0/command","value":["sh","-c","exit 1"]}}]'
+for i in {{1..30}}; do
+  if kubectl get rs -l app={name} -o json | jq -e 'any(.items[]; .spec.template.spec.containers[0].command==["sh","-c","exit 1"])' >/dev/null
+  then break; fi
+  sleep 1
+done
+kubectl get rs -l app={name} -o json | jq -e '(.items | length)>=2'"""
+
+
+def rollback_check(name):
+    return f"""kubectl get deploy {name} -o json | jq -S '[.metadata.uid,.spec.template,.spec.replicas]' | diff -u original.json -
+kubectl rollout status deployment/{name} --timeout=85s
+kubectl get deploy {name} -o json | jq -e '.status.observedGeneration>=.metadata.generation and .status.updatedReplicas==1 and .status.readyReplicas==1 and .status.availableReplicas==1'"""
+
 
 kube_task(
     "selector",
@@ -662,12 +729,8 @@ kube_task(
     "Сравни метки Pod и selector сервиса.",
     "kubectl patch svc web --type=merge -p '{\"spec\":{\"selector\":{\"app\":\"web\"}}}'",
     """kubectl patch svc web --type=merge -p '{"spec":{"selector":{"app":"web"}}}'""",
-    """test "$(kubectl get svc web -o jsonpath='{.metadata.uid}')" = "$(cat svc-uid)"
-test "$(kubectl get deployment web -o jsonpath='{.metadata.uid}')" = "$(cat deploy-uid)"
-""" + kube_service_check,
+    kube_service_check,
     kube_web + """
-kubectl get svc web -o jsonpath='{.metadata.uid}' > svc-uid
-kubectl get deployment web -o jsonpath='{.metadata.uid}' > deploy-uid
 kubectl patch svc web --type=merge -p '{"spec":{"selector":{"app":"wrong"}}}'""",
     review="Selector связывает Service с Pod по меткам. При изменении меток обновляй оба объекта и проверяй EndpointSlice.",
 )
@@ -675,17 +738,17 @@ kubectl patch svc web --type=merge -p '{"spec":{"selector":{"app":"wrong"}}}'"""
 kube_probe_setup = """
 kubectl create deployment api --image=busybox:1.36 -- httpd -f -p 8080
 kubectl patch deploy api --type=json -p '[{"op":"add","path":"/spec/template/spec/containers/0/readinessProbe","value":{"tcpSocket":{"port":8081},"periodSeconds":1}}]'
-for i in {1..25}; do test "$(kubectl get rs -l app=api -o name | wc -l)" -ge 1 && break; sleep 1; done
+kubectl get deploy api -o json | jq -S '.spec.template.spec.containers[0].readinessProbe.tcpSocket.port=8080 | [.metadata.uid,.spec]' > expected-probe.json
 """
 kube_task(
     "probe",
-    "Под не проходит готовность",
+    "Pod не проходит готовность",
     "У Deployment api в readinessProbe указан неверный порт 8081, хотя httpd слушает 8080. Исправь порт пробы в шаблоне Deployment на 8080, не меняя период и остальные поля. Дождись готовности реплики.\nПример\nkubectl get deployment api показывает READY 1/1\nВ шаблоне readinessProbe.tcpSocket.port равен 8080",
     "Проба относится к контейнеру в шаблоне Pod, а не к отдельному Pod.",
     "kubectl patch deploy api --type=json -p '[{\"op\":\"replace\",\"path\":\"/spec/template/spec/containers/0/readinessProbe/tcpSocket/port\",\"value\":8080}]'",
     """kubectl patch deploy api --type=json -p '[{"op":"replace","path":"/spec/template/spec/containers/0/readinessProbe/tcpSocket/port","value":8080}]'
 kubectl rollout status deployment/api --timeout=85s""",
-    """kubectl get deploy api -o json | jq -e '.spec.template.spec.containers[0].readinessProbe.tcpSocket.port==8080 and .spec.template.spec.containers[0].readinessProbe.periodSeconds==1'
+    """kubectl get deploy api -o json | jq -S '[.metadata.uid,.spec]' | diff -u expected-probe.json -
 """ + kube_wait + """
 kubectl get deploy api -o json | jq -e '.status.readyReplicas==1'""",
     kube_probe_setup,
@@ -699,12 +762,7 @@ kube_task(
     "Публикуемый порт и порт контейнера различаются.",
     "Патч массива ports через JSON Patch: path /spec/ports/0/targetPort.",
     """kubectl patch svc web --type=json -p '[{"op":"replace","path":"/spec/ports/0/targetPort","value":8080}]'""",
-    """kubectl get svc web -o json | jq -e '.spec.ports[0].port==80 and .spec.ports[0].targetPort==8080 and .spec.selector.app=="web"'
-for i in {1..25};do
-  if kubectl get endpointslices -l kubernetes.io/service-name=web -o json | jq -e 'any(.items[].endpoints[]?; .conditions.ready==true)'; then exit 0; fi
-  sleep 1
-done
-exit 1""",
+    kube_service_check,
     kube_web + """
 kubectl patch svc web --type=json -p '[{"op":"replace","path":"/spec/ports/0/targetPort","value":8081}]'""",
     review="Service переводит опубликованный port в targetPort Pod. Сравни оба поля и проверь, что процесс слушает нужный порт.",
@@ -718,13 +776,8 @@ kube_task(
     "Посмотри rollout history, затем выполни kubectl rollout undo deployment/api.",
     """kubectl rollout undo deployment/api
 kubectl rollout status deployment/api --timeout=85s""",
-    """kubectl get deploy api -o json | jq -e '.spec.template.spec.containers[0].command==["sleep","3600"]'
-""" + kube_wait + """
-kubectl get deploy api -o json | jq -e '.status.readyReplicas==1'""",
-    """kubectl create deployment api --image=busybox:1.36 -- sleep 3600
-kubectl rollout status deployment/api --timeout=85s
-kubectl patch deploy api --type=json -p '[{"op":"replace","path":"/spec/template/spec/containers/0/command","value":["sh","-c","exit 1"]}]'
-for i in {1..30}; do test "$(kubectl get rs -l app=api -o name | wc -l)" -ge 2 && break; sleep 1; done""",
+    rollback_check("api"),
+    rollback_setup("api", 3600),
     review="Откат Deployment возвращает шаблон Pod. Он не отменяет изменения данных и внешних систем, которые успела сделать плохая версия.",
 )
 
@@ -802,7 +855,7 @@ for path in ['/v2','/api','/other']:
 _report_blockers_check = blockers_check.replace("connect('checkout')", "connect('report')")
 _shift_assess(
     152, "entry", "Кто держит отчёт",
-    "В answer.sql напиши запрос, который возвращает пару целых чисел: PID ожидающего подключения с application_name report, затем PID блокирующего его процесса. Одна строка на пару, свободные подключения не выводи. Проверка создаёт конфликт на строке stock только на время выполнения запроса.\nПример\nЕсли отчёт ждёт из-за другой сессии, верни одну строку (PID отчёта, PID владельца блокировки).",
+    "В answer.sql напиши запрос, который возвращает пару целых чисел: PID ожидающего подключения с application_name report, затем PID блокирующего его процесса. Одна строка на пару, свободные подключения не выводи. Во время проверки две сессии ждут разные строки stock. Исключи из результата фоновое ожидание inventory. В обычной сессии без конфликта результат пуст.\nПример\nЕсли отчёт ждёт из-за другой сессии, верни одну строку (PID отчёта, PID владельца блокировки).",
     "Соедини pg_stat_activity с unnest(pg_blocking_pids(pid)), фильтруя по application_name.",
     "Отфильтруй w.application_name='report' и соедини b.pid с массивом pg_blocking_pids(w.pid).",
     "SELECT w.pid, b.pid FROM pg_stat_activity w JOIN pg_stat_activity b ON b.pid = ANY(pg_blocking_pids(w.pid)) WHERE w.application_name='report';",
@@ -828,27 +881,28 @@ _shift_assess(
 
 _shift_assess(
     153, "entry", "Последний исправный релиз",
-    "В /lab ссылка current указывает на сломанный releases/r2. Переключи current на исправный releases/r3 относительной ссылкой, не удаляя каталоги релизов. После переключения ./smoke должен вернуть ok, а current/catalog.txt содержать version=3.\nПример\nreadlink current выводит releases/r3\n./smoke возвращает ok\nВ active-файле версия 3.",
+    "В /lab ссылка current указывает на сломанный releases/r2. Переключи current на исправный releases/r3 относительной ссылкой, не удаляя каталоги релизов. После переключения ./smoke должен вернуть ok, а current/catalog.txt содержать version=3.\nПример\nreadlink current выводит releases/r3\n./smoke возвращает ok\nВ current/catalog.txt есть строка version=3.",
     "Сначала проверь, какой из релизов исправен по файлам catalog.txt и smoke.",
     "Используй ln -sfn releases/r3 current.",
     "ln -sfn releases/r3 current\n./smoke",
     """set -eu
 test "$(readlink current)" = releases/r3
-test -d releases/r1 && test -d releases/r2 && test -d releases/r3
+test -d releases/r1
+test -d releases/r2
+test -d releases/r3
+sha256sum -c /tmp/catalog.original
 test "$(./smoke)" = ok
 grep -qx 'version=3' current/catalog.txt""",
+    setup=git_release_setup,
 )
 
 _shift_assess(
     153, "exam", "Ветка для потерянной цены",
-    "В каталоге repo после ошибочного reset пропал коммит с price=150, но он остался в reflog. Создай в repo ветку restore-price, указывающую на этот потерянный коммит. Не меняй рабочее дерево и не переписывай существующие коммиты.\nПример\ngit log --oneline restore-price содержит коммит price 150\ngit status --short пуст",
+    "В каталоге repo после ошибочного reset пропал коммит с price=150, но он остался в reflog. Создай в repo ветку restore-price, указывающую на этот потерянный коммит. Оставь текущую ветку, её вершину, индекс и рабочее дерево в исходном состоянии.\nПример\ngit log --oneline restore-price содержит коммит price 150\ngit status --short пуст",
     "Найди в git reflog состояние до reset.",
     "В каталоге repo создай ветку от HEAD@{1}.",
     "git -C repo branch restore-price HEAD@{1}",
-    """set -eu
-test "$(git -C repo rev-parse restore-price)" = "$(cat /tmp/lost-commit)"
-test "$(git -C repo show restore-price:price.txt)" = price=150
-test -z "$(git -C repo status --porcelain)" """,
+    recovered_branch("restore-price"),
     git_setup,
 )
 
@@ -863,11 +917,7 @@ _kube_cache_check = """kubectl get deploy cache -o json | jq -e '.spec.template.
 kubectl rollout status deployment/cache --timeout=85s
 kubectl get deploy cache -o json | jq -e '.status.readyReplicas==1'
 kubectl get svc cache -o json | jq -e '.spec.type=="ClusterIP" and .spec.selector.app=="cache" and any(.spec.ports[]; .port==80 and .targetPort==8080)'
-for i in {1..25};do
-  if kubectl get endpointslices -l kubernetes.io/service-name=cache -o json | jq -e 'any(.items[].endpoints[]?; .conditions.ready==true)'; then exit 0; fi
-  sleep 1
-done
-exit 1"""
+""" + endpoint_check("cache")
 _kube_assess(
     154, "entry", "Сервис с проверкой сокета",
     "Создай Deployment cache с одной репликой busybox:1.36 и командой httpd -f -p 8080. Добавь первому контейнеру readinessProbe tcpSocket на порт 8080. Создай Service cache типа ClusterIP, выбирающий Pod с меткой app=cache, с port 80 и targetPort 8080. Дождись готовности реплики и появления адреса в EndpointSlice.\nПример\nkubectl get deploy cache показывает READY 1/1\nВ шаблоне readinessProbe.tcpSocket.port равен 8080\nService cache направляет порт 80 на 8080.",
@@ -881,21 +931,12 @@ kubectl expose deployment cache --port=80 --target-port=8080""",
     _kube_cache_check,
 )
 
-_kube_worker_setup = """kubectl create deployment worker --image=busybox:1.36 -- sleep 900
-kubectl rollout status deployment/worker --timeout=85s
-kubectl patch deploy worker --type=json -p '[{"op":"replace","path":"/spec/template/spec/containers/0/command","value":["sh","-c","exit 1"]}]'
-for i in {1..30};do
-  test "$(kubectl get rs -l app=worker -o name | wc -l)" -ge 2 && break
-  sleep 1
-done"""
 _kube_assess(
     154, "exam", "Откат worker",
     "Новая ревизия Deployment worker запускает команду, которая сразу завершается с ошибкой. Откати шаблон к предыдущей рабочей ревизии и дождись успешного rollout. Проверь, что команда контейнера снова состоит из sleep и 900, а реплика готова.\nПример\nkubectl rollout history deployment/worker содержит две ревизии\nПосле отката command равен [sleep 900], readyReplicas равен 1.",
     "Старые Pod не отменяют необходимости вернуть шаблон Deployment.",
     "Посмотри rollout history и выполни kubectl rollout undo deployment/worker.",
     "kubectl rollout undo deployment/worker\nkubectl rollout status deployment/worker --timeout=85s",
-    """kubectl get deploy worker -o json | jq -e '.spec.template.spec.containers[0].command==["sleep","900"]'
-kubectl rollout status deployment/worker --timeout=85s
-kubectl get deploy worker -o json | jq -e '.status.readyReplicas==1'""",
-    _kube_worker_setup,
+    rollback_check("worker"),
+    rollback_setup("worker", 900),
 )

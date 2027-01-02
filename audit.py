@@ -240,12 +240,14 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
 
     def test_report_and_proxy_contracts(self):
         for uid, task in tasks.items():
-            if not uid.startswith(("148-", "150-")):
+            if not uid.startswith(("148-", "150-", "151-", "152-")):
                 continue
             with self.subTest(id=uid):
                 script = task["check"]
-                markers = ("SQL_CHECK",) if uid.startswith("148-") else (
-                    ("HTTP_CHECK","LOG_CHECK") if uid=="150-log" else ("HTTP_CHECK",))
+                markers = {"148": ("SQL_CHECK",), "152": ("CHECK_PG",)}.get(
+                    uid.partition("-")[0], ("HTTP_CHECK",))
+                if uid == "150-log":
+                    markers += ("LOG_CHECK",)
                 for marker in markers:
                     body = script.split("<<'" + marker + "'\n", 1)[1].split("\n" + marker, 1)[0]
                     compile(body, uid, "exec")

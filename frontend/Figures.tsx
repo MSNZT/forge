@@ -161,90 +161,80 @@ function NginxProject(){
 }
 
 function NginxShift(){
-  const id="figNg"
-  return <Frame id={id} label="Смена Nginx:diagnostics" title="Диагностика прокси: разделяй 502, 404 и неверные данные до правки конфигурации.">
-    <Box x={22} y={38} w={154} h={66} title="502 Bad Gateway" lines={["upstream не ответил","порт или процесс"]} tone="fWarm"/>
-    <Box x={196} y={38} w={154} h={66} title="404 Not Found" lines={["location или путь","сравни с :9000"]} tone="fAccent"/>
-    <Box x={370} y={38} w={154} h={66} title="200, но старые данные" lines={["Host или кеш","сверь тело"]} tone="fb"/>
-    <Box x={544} y={38} w={150} h={66} title="нет X-Request-ID" lines={["proxy_set_header","add_header always"]} tone="fGood"/>
-    <text x="24" y="138" className="fSmall">Один и тот же URI до и после прокси</text>
-    <rect x="24" y="150" width="150" height="42" rx="9" className="fGood"/>
-    <text x="36" y="176" className="fMono">/api/orders/7</text>
-    <Arrow id={id} x1={178} y1={171} x2={246} y2={171}/>
-    <text x="188" y="160" className="fSmall">location /api/</text>
-    <rect x="250" y="150" width="150" height="42" rx="9" className="fWarm"/>
-    <text x="262" y="176" className="fMono">/orders/7</text>
-    <text x="414" y="168" className="fSmall">если в proxy_pass есть / —</text>
-    <text x="414" y="184" className="fSmall">префикс заменяется</text>
-    <text x="24" y="230" className="fSmall">Проверка до перезагрузки: nginx -t -p "$PWD/" -c nginx.conf; после — curl к реальному адресу.</text>
+  const [index,select]=useState(0)
+  const [port,path,status,reason]=[
+    ["9001","—","502","На 9001 никто не слушает. В proxy.log ищи connection refused. До приложения запрос не дошёл."],
+    ["9000","/orders/7","200","Сервер вернул 200, но префикс /api/ исчез. Слеш после порта заменяет совпавшую часть URI."],
+    ["9000","/api/orders/7","200","Приложение получило исходный путь. Сравни поле path с прямым запросом на 9000."],
+  ][index]
+  return <Frame id="figNg" label="Путь запроса от клиента до приложения" title={reason}
+    control={<Choices title="Адрес в proxy_pass" options={[":9001",":9000/",":9000"]} index={index} onSelect={select}/>}>
+    <text x="32" y="46" className="projectLabel">GET /api/orders/7</text>
+    <Box x={30} y={80} w={180} h={80} title="Nginx · 8080" lines={["location /api/","proxy_pass"]}/>
+    <Arrow id="figNg" x1={210} x2={267} y1={120} y2={120}/>
+    <Box x={270} y={80} w={180} h={80} title={"127.0.0.1:"+port} lines={[index?"Соединение есть":"Отказ в соединении"]} tone={index?"fAccent":"fWarm"}/>
+    {index>0 && <Arrow id="figNg" x1={450} x2={507} y1={120} y2={120}/>}
+    <Box x={510} y={80} w={180} h={80} title="Поле path" lines={[path]} tone={index===2?"fGood":"fWarm"}/>
+    <text x="32" y="214" className="projectLabel">Ответ клиенту · HTTP {status}</text>
   </Frame>
 }
 
 function PgShift(){
-  const id="figPg"
-  return <Frame id={id} label="Смена PostgreSQL: блокировка, outbox и частичный индекс" title="Ожидающая сессия ждёт блокирующую; восстановление событий идемпотентно; индекс совпадает с условием запроса.">
-    <Box x={20} y={44} w={160} h={68} title="holder (stock)" lines={["BEGIN; SELECT … FOR UPDATE","удерживает строку 1"]} tone="fWarm"/>
-    <Box x={228} y={44} w={160} h={68} title="checkout (ожидает)" lines={["UPDATE stock …","pg_blocking_pids → holder"]} tone="fAccent"/>
-    <Arrow id={id} x1={182} y1={78} x2={226} y2={78}/>
-    <text x="24" y="140" className="fSmall">Сначала найди пару PID, не завершая жертву вслепую</text>
-    <Box x={414} y={38} w={280} h={80} title="repair.sql · идемпотентно" lines={["INSERT INTO events(order_id)","SELECT … WHERE NOT EXISTS (…)","повторный запуск не создаёт дублей"]} tone="fGood"/>
-    <rect x="414" y="142" width="280" height="64" rx="10" className="fb"/>
-    <text x="428" y="164" className="fText">orders_paid_day_idx</text>
-    <text x="428" y="181" className="fSmall">ON orders(day) WHERE status='paid'</text>
-    <text x="428" y="197" className="fSmall">частичный индекс для отчёта</text>
-    <text x="24" y="190" className="fSmall">Проверка создаёт блокировку заново,</text>
-    <text x="24" y="206" className="fSmall">поэтому искать конфликт нужно во время запроса.</text>
-    <text x="24" y="238" className="fSmall">В рабочей базе большой индекс строят через CREATE INDEX CONCURRENTLY и отдельно проверяют план.</text>
+  const [index,select]=useState(0)
+  const waiting=index===1
+  const reason=[
+    "Владелец держит две строки. Пока никто не пытается их обновить, список ожиданий пуст.",
+    "Обе сессии ждут 731. Фильтр по имени checkout оставляет пару (812, 731). Первый PID принадлежит ожидающей сессии.",
+    "ROLLBACK освободил строки. Текущий снимок уже не покажет, кто ждал. Для расследования сохрани пары PID во время инцидента.",
+  ][index]
+  return <Frame id="figPg" label="Какие сессии ждут освобождения строк stock" title={reason}
+    control={<Choices title="Состояние транзакций" options={["FOR UPDATE","Два UPDATE","ROLLBACK"]} index={index} onSelect={select}/>}>
+    <Box x={28} y={22} w={218} h={74} title="checkout · 812" lines={["stock.id = 1",waiting?"Ждёт":"Нет ожидания"]} tone={waiting?"fWarm":"fb"}/>
+    <Box x={28} y={118} w={218} h={74} title="inventory · 815" lines={["stock.id = 2",waiting?"Ждёт":"Нет ожидания"]} tone={waiting?"fWarm":"fb"}/>
+    {waiting && [59,155].map(y=><Arrow key={y} id="figPg" x1={246} x2={458} y1={y} y2={107}/>)}
+    <Box x={460} y={70} w={232} h={74} title="holder · 731" lines={[index===2?"Строки освобождены":"Удерживает строки 1 и 2"]} tone="fAccent"/>
+    <text x="28" y="232" className="projectCode">pg_blocking_pids(812) → {waiting?"{731}":"{}"}</text>
   </Frame>
 }
 
 function GitShift(){
-  const id="figGit"
-  return <Frame id={id} label="Смена Git и выпуска: reflog, symlink и контрольная сумма" title="Потерянный коммит остаётся в reflog; активный релиз — это проверенная цель ссылки current.">
-    <line x1="30" y1="82" x2="330" y2="82" className="fLine"/>
-    {["c1","c2","c3"].map((c,i)=><g key={c}>
-      <circle cx={60+i*110} cy="82" r="12" className={c==="c3"?"fWarm":"fGood"}/>
-      <text x={53+i*110} y="87" className="fMono">{c}</text>
-      <text x={40+i*110} y="116" className="fSmall">{c==="c1"?"initial":c==="c2"?"price 100":"price 150"}</text>
-    </g>)}
-    <path d="M 280 82 C 250 145, 150 145, 110 100" className="fLine" markerEnd={`url(#${id})`} strokeDasharray="5 4"/>
-    <text x="202" y="150" className="fSmall">reset --hard HEAD~1</text>
-    <rect x="390" y="38" width="300" height="66" rx="10" className="fAccent"/>
-    <text x="404" y="61" className="fText">git branch release-fix HEAD@{1}</text>
-    <text x="404" y="80" className="fSmall">возвращает ссылку на потерянный коммит</text>
-    <text x="404" y="94" className="fSmall">рабочее дерево не меняется</text>
-    <rect x="390" y="126" width="142" height="58" rx="10" className="fb"/>
-    <text x="402" y="148" className="fText">current → r1</text>
-    <text x="402" y="166" className="fSmall">проверенная цель symlink</text>
-    <rect x="548" y="126" width="142" height="58" rx="10" className="fGood"/>
-    <text x="560" y="148" className="fText">sha256sum -c</text>
-    <text x="560" y="166" className="fSmall">оба артефакта OK</text>
-    <text x="24" y="206" className="fSmall">Скрипт выпуска: set -eu, check и probe кандидата, switch, затем probe активной версии.</text>
-    <text x="24" y="224" className="fSmall">При ошибке на любом шаге прежняя версия остаётся рабочей.</text>
+  const [index,select]=useState(0)
+  const reason=[
+    "Вершина текущей ветки указывает на c3. Индекс и рабочая копия содержат цену 150.",
+    "После reset ветка указывает на c2. Предыдущее положение HEAD пока можно найти в reflog.",
+    "Ветка release-fix закрепляет c3. Рабочая копия по-прежнему содержит цену 100, поскольку текущая ветка не изменилась.",
+  ][index]
+  return <Frame id="figGit" label="Ссылки на коммиты при восстановлении из reflog" title={reason}
+    control={<Choices title="Этап восстановления" options={["До reset","После reset","Создать ветку"]} index={index} onSelect={select}/>}>
+    {[["c1","initial"],["c2","price=100"],["c3","price=150"]].map(([title,value],i)=>
+      <Box key={title} x={32+240*i} y={86} w={176} h={70} title={title} lines={[value]} tone={i===2&&index===1?"fWarm":"fb"}/>)}
+    {[270,510].map(x=><Arrow key={x} id="figGit" x1={x} x2={x-58} y1={120} y2={120}/>)}
+    <text x={index?360:600} y="36" textAnchor="middle" className="projectLabel">Текущая ветка</text>
+    <Arrow id="figGit" x1={index?360:600} x2={index?360:600} y1={45} y2={83}/>
+    {index>0 && <><Arrow id="figGit" x1={600} x2={600} y1={203} y2={159} dashed={index===1}/>
+      <text x="600" y="229" textAnchor="middle" className="projectCode">{index===1?"HEAD@{1}":"release-fix"}</text></>}
+    <text x="32" y="228" className="projectCode">price.txt · price={index?100:150}</text>
   </Frame>
 }
 
 function KubeShift(){
-  const id="figKube"
-  return <Frame id={id} label="Смена Kubernetes: Service, selector, проба и порт" title="Цепочка Service → selector → EndpointSlice → Pod → readinessProbe и targetPort.">
-    <Box x={24} y={44} w={120} h={62} title="Service web" lines={["port: 80","selector app=web"]} tone="fAccent"/>
-    <Box x={192} y={44} w={150} h={62} title="EndpointSlice" lines={["только Ready Pod","пусто при NotReady"]}/>
-    <Box x={392} y={44} w={144} h={62} title="Pod api/web" lines={["labels app=web","httpd :8080"]} tone="fGood"/>
-    <Box x={586} y={44} w={110} h={62} title="readiness" lines={["tcp :8080"]} tone="fWarm"/>
-    <Arrow id={id} x1={144} y1={75} x2={190} y2={75}/>
-    <Arrow id={id} x1={342} y1={75} x2={390} y2={75}/>
-    <Arrow id={id} x1={536} y1={75} x2={584} y2={75}/>
-    <text x="24" y="136" className="fSmall">Если selector неверный — нет адресов; если проба смотрит на 8081 — Pod не Ready.</text>
-    <rect x="24" y="152" width="300" height="58" rx="10" className="fWarm"/>
-    <text x="38" y="174" className="fText">targetPort 8081 ≠ port Pod 8080</text>
-    <text x="38" y="192" className="fSmall">исправляй поле Service, сохраняя UID</text>
-    <rect x="358" y="152" width="336" height="58" rx="10" className="fb"/>
-    <text x="372" y="174" className="fText">kubectl rollout undo deployment/api</text>
-    <text x="372" y="192" className="fSmall">после отката проверь command и readyReplicas</text>
-    <text x="24" y="238" className="fSmall">Одноузловой kind проверяет объекты API и готовность, но не перенос нагрузки при отказе узла.</text>
+  const [index,select]=useState(0)
+  const reason=[
+    "Нет совпадения по меткам. Исправь selector сервиса и дождись появления адреса в EndpointSlice.",
+    "Адрес есть, но ready=false. Проба проверяет порт 8081, хотя процесс слушает 8080. Проверь события Pod.",
+    "Адрес готов, но targetPort ведёт на закрытый порт. Сверь порт в EndpointSlice с командой запуска httpd.",
+    "Метки совпали, проба успешна, порт назначения совпадает с портом процесса. Для проверки самого HTTP-ответа нужен отдельный запрос.",
+  ][index]
+  return <Frame id="figKube" label="Выбор Pod и порта для Service web" title={reason}
+    control={<Choices title="Причина недоступности" options={["Selector","Проба","Порт","Исправлено"]} index={index} onSelect={select}/>}>
+    <text x="28" y="46" className="projectLabel">Service web · TCP 80</text>
+    <Box x={28} y={80} w={186} h={80} title="Service" lines={[index?"app=web":"app=wrong",index===2?"targetPort 8081":"targetPort 8080"]} tone={index%2?"fb":"fWarm"}/>
+    <Box x={267} y={80} w={186} h={80} title="EndpointSlice" lines={index?[index===1?"ready=false":"ready=true",index===2?"TCP 8081":"TCP 8080"]:["Нет адресов"]} tone={index<2?"fWarm":"fAccent"}/>
+    <Box x={506} y={80} w={186} h={80} title="Pod · app=web" lines={["httpd на 8080",index===1?"Проба на 8081":"Проба на 8080"]} tone={index===1?"fWarm":"fGood"}/>
+    {index>0 && [214,453].map(x=><Arrow key={x} id="figKube" x1={x} x2={x+50} y1={120} y2={120} dashed={index!==3}/>)}
+    <text x="28" y="220" className="projectLabel">{["Нет адресата","Pod не готов","Соединение отклонено","Порт доступен"][index]}</text>
   </Frame>
 }
-
 
 function AlgorithmProject(){
   const [value,setValue]=useState(11)
