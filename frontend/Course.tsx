@@ -1,7 +1,7 @@
 import {NextPractice,type Training} from "./NextPractice"
 import {link} from "./Navigation"
 import {useLayoutEffect,useRef,useState} from "react"
-import {BookOpen,Check,ArrowLeft} from "lucide-react"
+import {BookOpen,Check,ArrowLeft,ArrowRight,CheckCircle2} from "lucide-react"
 
 type Task={id:string;title:string;done:boolean;path:string}
 type Lesson={id:string;title:string;summary:string;path:string;tasks:Task[]}
@@ -36,7 +36,7 @@ export function Course(p:TrackProps){
   })
   return <>
     <a className="routeLink back" {...link("/")}><ArrowLeft size={16} aria-hidden/> Все направления</a>
-    <div className="heading"><small>{p.title}</small><h1>{p.name}</h1><p>{p.description}</p></div>
+    <div className="heading trackHeading"><small>{p.title}</small><h1>{p.name}</h1><p>{p.description}</p></div>
     <section className="courseIntro"><div><h2>{p.intro[0]}</h2><p>{p.intro[1]}</p></div>
       <div className="courseProgress">
         <span>Решено {solved} из {all.length}</span>
@@ -46,6 +46,7 @@ export function Course(p:TrackProps){
     </section>
     {p.model&&<Model/>}
     <div className="courseFilters">
+      <h2>Уроки</h2>
       <input type="search" aria-label="Поиск по программе" placeholder="Найти урок или задачу" value={query} onChange={e=>search(e.target.value)}/>
       <button aria-pressed={pending} onClick={()=>filter(v=>!v)}>Осталось решить</button>
       <span role="status">Уроков · {visible.length} из {p.lessons.length}</span>
@@ -54,15 +55,19 @@ export function Course(p:TrackProps){
     <div className="syllabus">{visible.map(({lesson:l,tasks})=>{
       const n=l.tasks.filter(t=>t.done).length
       return <article data-complete={n===l.tasks.length} key={l.id} className={"syllabusLesson"+(p.resume?.id===l.id?" currentUnit":"")}>
-        <a className="routeLink unitHead" {...link(l.path)}>
+        <div className="unitBrief"><a className="routeLink unitHead" {...link(l.path)}>
           <div>{p.resume?.id===l.id?<small className="unitLabel">Продолжить здесь</small>:n===l.tasks.length?<small className="unitLabel">Пройдено</small>:null}<h2>{l.title}</h2><p>{l.summary}</p></div>
-          <span className="unitStat" aria-label={`Решено ${n} из ${l.tasks.length}`}>{n} / {l.tasks.length}</span>
+
         </a>
-        <div className="unitActions"><a className="routeLink unitTheory" {...link(l.path)}><BookOpen size={16} aria-hidden/> Теория</a>
-          <span>Практика · {tasks.length}</span></div>
-        <ul className="unitTasks">{tasks.map(t=><li key={t.id}>
+        <div className="unitActions"><a className="routeLink unitTheory" {...link(l.path)}><BookOpen size={16} aria-hidden/> Теория <ArrowRight size={15} aria-hidden/></a>
+        </div></div>
+        <div className="unitPractice">
+          <div className="unitBar"><b>Практика</b>
+            <span className="unitStat">{n===l.tasks.length&&<CheckCircle2 size={15} aria-hidden/>}Решено {n} из {l.tasks.length}</span>
+          </div>
+          <ul className="unitTasks">{tasks.map(t=><li key={t.id}>
           <a className="routeLink unitTask" {...link(t.path)}><Mark done={t.done}/><span>{t.title}</span></a>
-        </li>)}</ul>
+        </li>)}</ul></div>
       </article>
     })}</div>
   </>

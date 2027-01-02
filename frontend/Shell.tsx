@@ -1,3 +1,4 @@
+import {useLayoutEffect,useRef} from "react"
 import {createRoot,type Root} from "react-dom/client"
 import {createPortal,flushSync} from "react-dom"
 import {Keyboard,Terminal,Files,ArrowLeft,PanelLeft,BookOpen,SquareTerminal,NotebookPen} from "lucide-react"
@@ -10,6 +11,34 @@ type Controls={
   read:(mode:Mode)=>void;back:()=>void;move:(direction:number)=>void
 }
 const tabs=[["theory","Урок",BookOpen],["task","Задание",SquareTerminal],["notes","Заметки",NotebookPen]] as const
+// Scroll position only. Course completion still comes from graded exercises.
+function ReadingPosition({id}:{id:string}){
+  const line=useRef<HTMLSpanElement>(null)
+  useLayoutEffect(()=>{
+    const pane=document.getElementById("read")
+    if(!pane)return
+    let frame=0
+    const measure=()=>{
+      frame=0
+      const range=pane.scrollHeight-pane.clientHeight
+      const fraction=range<=0?0:Math.min(1,Math.max(0,pane.scrollTop/range))
+      if(line.current)line.current.style.transform="scaleX("+fraction+")"
+    }
+    const schedule=()=>{if(!frame)frame=requestAnimationFrame(measure)}
+    const observer=new ResizeObserver(schedule)
+    observer.observe(pane)
+    for(const child of pane.children)observer.observe(child)
+    pane.addEventListener("scroll",schedule,{passive:true})
+    schedule()
+    return ()=>{
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+      pane.removeEventListener("scroll",schedule)
+    }
+  },[id])
+  return <span aria-hidden className="readingPosition" ref={line}/>
+}
+
 function LessonControls(p:Controls){
   const {round,busy,mode}=p
   const restricted=!!(round?.blind&&(round.assessment||!round.passed[p.id]))
@@ -26,6 +55,7 @@ function LessonControls(p:Controls){
   return <>
     {tabs.map(([id,label,Icon])=><button key={id} id={id} aria-controls="read" aria-pressed={mode===id}
       className={mode===id?"selected":undefined} hidden={id==="theory"&&restricted} onClick={()=>p.read(id)}><Icon aria-hidden size={16}/>{label}</button>)}
+    {mode==="theory"&&<ReadingPosition id={p.id}/>}
     {createPortal(<>
       <button id="prev" title={theory?backLabel:"Назад"} aria-label={theory?backLabel:"Назад"}
         disabled={busy||round?.pos===0} onClick={()=>go(-1)}><ArrowLeft size={17} aria-hidden/></button>

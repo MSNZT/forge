@@ -1,3 +1,4 @@
+import {Check as StepCheck} from "lucide-react"
 export {renderLauncher} from "./Launcher"
 export {renderControls,mountShell} from "./Shell"
 import {Snippet,CodeLesson} from "./Snippet"
@@ -38,7 +39,7 @@ function Steps({steps}:{steps:Step[]}) {
     <div role="navigation" aria-label="Задания урока">
       {steps.map((step,i)=><a key={step.href} {...link(step.href)}
         className={step.done?"passed":undefined} aria-current={step.current?"step":undefined}
-        title={step.title} aria-label={`${i+1}. ${step.title}${step.done?" · выполнено":""}`}>{i+1}</a>)}
+        title={step.title} aria-label={`${i+1}. ${step.title}${step.done?" · выполнено":""}`}>{step.done&&!step.current?<StepCheck aria-hidden size={16} strokeWidth={2.5}/>:i+1}</a>)}
     </div>
   </div>
 }

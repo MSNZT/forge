@@ -10,15 +10,6 @@ nav a.sub {display:flex;align-items:center;font-size:13px;width:100%;padding:10p
 #crumb span {color:#b4afc8}
 #crumb b {font-weight:500;margin-left:6px}
 .courseLibrary {display:block}
-#campus .courseGroups>section {margin:24px 0 34px}
-#campus .courseGroups>section>h3 {font-size:14px;letter-spacing:.04em;text-transform:uppercase;color:#68647b;display:flex;align-items:center;gap:16px}
-#campus .courseGroups>section>h3:after {content:"";flex:1;background:#e3e1ec;height:1px}
-#campus .courseGroups .trackGrid {grid-template-columns:repeat(auto-fit,minmax(min(100%,238px),1fr))}
-#campus .courseGroups .trackCard {padding:18px;min-width:0}
-#campus .courseGroups .trackCard h2 {font-size:17px}
-#campus .courseGroups .trackCard .counts {gap:6px;flex-wrap:wrap}
-#campus .courseGroups .cardTitle .badge {align-self:start;margin:0}
-#campus .courseGroups .trackCard p {font-size:14px;line-height:1.6}
 #campus .results:empty {display:none}
 #campus .results .hit {padding-left:34px}
 @media(min-width:741px) and (max-width:1160px) {

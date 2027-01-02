@@ -2,11 +2,11 @@ import {NextPractice,type Training} from "./NextPractice"
 import {href,link} from "./Navigation"
 import {Course as Syllabus,type TrackProps} from "./Course"
 import {StudyPlan,type Career} from "./Careers"
-import {useState} from "react"
+import {useState,useRef,useEffect} from "react"
 import {createRoot,type Root} from "react-dom/client"
 import {flushSync} from "react-dom"
 import {CodeXml,Cpu,Terminal,Database,Boxes,Workflow,Globe,Network,Table2,
-  ChartColumn,Activity,MessagesSquare,Server,GitBranch,BookOpen,ArrowUpRight,Search} from "lucide-react"
+  ChartColumn,Activity,MessagesSquare,Server,GitBranch,BookOpen,ArrowUpRight,Search,ArrowRight,Play,CheckCircle2} from "lucide-react"
 
 type Track={key:string;name:string;description:string;lessons:number;total:number;passed:number}
 export type Hit={href:string;title:string;kind:"lessonLink"|"searchLesson"|"hit";track?:string;excerpt?:[string,string,string]}
@@ -25,36 +25,43 @@ const groups:[string,string[]][]=[
 ]
 const planned=new Set(groups.flatMap(([,keys])=>keys))
 
-function Course({course:c,reading}:{course:Track;reading:boolean}){
+function Course({course:c,reading,family}:{course:Track;reading:boolean;family:number}){
   const Icon=icons[c.key]||BookOpen
   const path="/tracks/"+c.key
-  return <a className="routeLink trackCard" data-track={c.key} data-finished={c.passed===c.total} data-forge={path} href={href(path)}>
+  return <a className="routeLink trackCard" data-family={family} data-track={c.key} data-finished={c.passed===c.total} data-forge={path} href={href(path)}>
     <div className="cardTitle">
       <span className="badge"><Icon size={22} strokeWidth={1.8} aria-hidden/></span>
-      <h2>{c.name}</h2><ArrowUpRight className="openArrow" size={18} aria-hidden/>
+      <h2>{c.name}</h2>
+      {c.passed===c.total&&!reading?<CheckCircle2 className="openArrow" size={20} aria-label="Пройдено"/>:<ArrowUpRight className="openArrow" size={19} aria-hidden/>}
     </div>
     <p>{c.description}</p>
-    <div className="counts"><span>Уроки · {c.lessons}</span>
-      <span>{reading?"Задания · "+c.total:`${c.passed} / ${c.total} заданий`}</span>
+    <div className="counts"><span><BookOpen size={15} aria-hidden/> {c.lessons} {noun(c.lessons,"урок","урока","уроков")}</span>
+      <span>{reading||!c.passed?c.total+" "+noun(c.total,"задача","задачи","задач"):`Решено ${c.passed} из ${c.total}`}</span>
     </div>
     {!reading && <progress max={c.total} value={c.passed} aria-label={c.name}/>}
   </a>
 }
 
+const plural=new Intl.PluralRules("ru")
+function noun(n:number,one:string,few:string,many:string){
+  const form=plural.select(n)
+  return form==="one"?one:form==="few"?few:many
+}
+
 function Welcome({banner,art}:{banner:Banner;art:string}){
   return <section className="focusLesson">
-    <div>{"first" in banner ? <>
-      <small>Старт · Go-бэкенд</small>
-      <h1>Начни с первой функции на Go</h1>
-      <p>Открой редактор, напиши функцию расчёта стоимости билетов и проверь результат на Go.</p>
-      <a className="routeLink cta" {...link(banner.first)}>Начать первый урок →</a>
-      <a className="routeLink back" {...link("/careers/backend")}>Программа Go-бэкенда</a>
+    <div className="focusCopy">{"first" in banner ? <>
+      <small>Go-бэкенд · первый урок</small>
+      <h1>Первая функция на Go</h1>
+      <p>Разберись, как функция получает данные и возвращает результат. Затем рассчитай стоимость билетов в редакторе.</p>
+      <a className="routeLink cta" {...link(banner.first)}><Play size={16} fill="currentColor" aria-hidden/> Начать урок</a>
+      <a className="routeLink back" {...link("/careers/backend")}>Весь маршрут <ArrowRight size={16} aria-hidden/></a>
     </> : <>
       <small>{banner.track}</small>
       <h1>{banner.title}</h1>
       <p>{banner.description}</p>
       <div className="focusCount"><progress value={banner.solved} max={banner.total} aria-label="Прогресс урока"/>{banner.solved} из {banner.total} заданий</div>
-      <button className="cta" onClick={banner.resume}>{banner.label}</button>
+      <button className="cta" onClick={banner.resume}><Play size={15} fill="currentColor" aria-hidden/> {banner.label.replace(/ →$/,"")}</button>
     </>}</div>
     <img src={art} alt=""/>
   </section>
@@ -62,6 +69,20 @@ function Welcome({banner,art}:{banner:Banner;art:string}){
 
 function Library({query:initial="",courses,reading,search,remember}:Props){
   const [query,setQuery]=useState(initial)
+  const field=useRef<HTMLInputElement>(null)
+  useEffect(()=>{
+    function searchKey(e:KeyboardEvent){
+      if(e.key==="Escape"&&document.activeElement===field.current&&!field.current?.value){field.current?.blur();return}
+      if(e.key!=="/"||e.ctrlKey||e.altKey||e.metaKey||e.isComposing||e.defaultPrevented||
+        (e.target instanceof Element&&e.target.closest("input,textarea,select,[contenteditable]"))||
+        document.querySelector("dialog[open]")||!document.body.classList.contains("portal"))return
+      e.preventDefault()
+      field.current?.focus()
+      field.current?.select()
+    }
+    document.addEventListener("keydown",searchKey)
+    return ()=>document.removeEventListener("keydown",searchKey)
+  },[])
   const [group,selectGroup]=useState("")
   const hits=query.trim()?search(query):null
   const extra=courses.filter(c=>!planned.has(c.key)).map(c=>c.key)
@@ -69,10 +90,10 @@ function Library({query:initial="",courses,reading,search,remember}:Props){
   return <>
 
     <div className="sectionTitle">
-      <h2>Направления</h2>
+      <h2>Направления <span className="catalogSize">{courses.length}</span></h2>
       <label className="librarySearch"><Search size={18} aria-hidden/>
-        <input type="search" defaultValue={initial} placeholder="Урок, термин или задача" aria-label="Урок, термин или задача"
-          onInput={e=>{const value=e.currentTarget.value;setQuery(value);remember(value)}}/>
+        <input type="search" ref={field} aria-keyshortcuts="/" defaultValue={initial} placeholder="Урок, термин или задача" aria-label="Урок, термин или задача"
+          onInput={e=>{const value=e.currentTarget.value;setQuery(value);remember(value)}}/><kbd aria-hidden>/</kbd>
       </label>
     </div>
     <div className="results" aria-live="polite">
@@ -86,12 +107,10 @@ function Library({query:initial="",courses,reading,search,remember}:Props){
       {["",...sections.filter(([,keys])=>courses.some(c=>keys.includes(c.key))).map(([title])=>title)].map(title=>
         <button key={title} aria-pressed={group===title} onClick={()=>selectGroup(title)}>{title||"Все"}</button>)}
     </div>}
-    {!hits && <div className="courseGroups">{sections.map(([title,keys])=>{
+    {!hits && <div className="courseGroups trackGrid">{sections.map(([title,keys],family)=>{
       if(group&&group!==title)return null
       const list=keys.flatMap(key=>courses.filter(c=>c.key===key))
-      return list.length?<section key={title} data-family={groups.findIndex(([name])=>name===title)}>{!group&&<h3>{title}</h3>}<div className="trackGrid">
-        {list.map(c=><Course key={c.key} course={c} reading={reading}/>)}
-      </div></section>:null
+      return list.map(c=><Course key={c.key} course={c} reading={reading} family={family}/>)
     })}</div>}
   </>
 }

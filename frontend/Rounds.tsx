@@ -70,6 +70,18 @@ function PracticeSetup(p:Practice){
         {sizes.map(n=><option key={n}>{n}</option>)}
       </select></label>
     </div>
+    <div className="startRound">
+    <p className="roundCount" role="status">{p.reading?"Для запуска открой Forge через bash start.sh.":
+      !count&&p.duty&&area==="ready"?"Пока нет подготовленных тем. Пройди указанные уроки или выбери любую смену вручную.":
+      !count&&topic==="completed"&&!p.duty&&pool==="all"?"Пока нет доступных завершённых уроков. Можно выбрать тему вручную.":
+      !count?"Подходящих задач нет. Измени фильтры.":count<size?
+      `По фильтрам доступно только ${count} из ${size}. В серию войдут все подходящие задачи без повторов.`:
+      `В серии — ${count}. Всего подходит — ${ids.length}.`}</p>
+    {!p.duty && !p.reading && unavailable.length>0 && <p>Исключены задачи, для которых требуется {unavailable.join(" или ")}.</p>}
+    <button className="primary" disabled={p.reading||!count} onClick={()=>p.start(sample(ids,count),blind)}>
+      {p.duty?"Начать смену":"Начать серию"}
+    </button>
+    </div>
     {p.duty?<div className="shiftGuide">
       <b>Когда выходить на смену</b>
       <p>Начни с одного инцидента. Найди причину, исправь сбой и повтори запрос клиента. Для первой смены достаточно подготовить одну тему.</p>
@@ -83,19 +95,9 @@ function PracticeSetup(p:Practice){
       </div>)}</div>
     </div>:p.interview?<p>После первых задач на алгоритмы попробуй решить задачу без подсказок. Проговори подход, граничные случаи и сложность до написания кода.</p>:
     <div className="practiceGuide"><b>Когда переходить к практике</b>
-      <p>{topic==="completed"?"Заверши задания одного урока. Затем реши их в другом порядке без подсказок. Сюда попадают только уроки, где зачтены все задания.":chosen&&completed(chosen,c.progress)?"Этот урок пройден. Попробуй решить задачи без подсказок и объяснить свой подход.":"Выбрана ручная подборка. В неё могут попасть задачи из ещё не пройденных уроков."}</p>
+      <p>{topic==="completed"&&count?"В подборке только пройденные уроки. Попробуй решить знакомые задачи в другом порядке без подсказок.":topic==="completed"?"Заверши задания одного урока. Затем реши их в другом порядке без подсказок. Сюда попадают только уроки, где зачтены все задания.":chosen&&completed(chosen,c.progress)?"Этот урок пройден. Попробуй решить задачи без подсказок и объяснить свой подход.":"Выбрана ручная подборка. В неё могут попасть задачи из ещё не пройденных уроков."}</p>
       {topic==="completed"&&!count&&pool==="all"&&first&&<button onClick={()=>p.lesson(first.id)}>К уроку «{first.title}» →</button>}
     </div>}
-    <p className="roundCount" role="status">{p.reading?"Для запуска открой Forge через bash start.sh.":
-      !count&&p.duty&&area==="ready"?"Пока нет подготовленных тем. Пройди указанные уроки или выбери любую смену вручную.":
-      !count&&topic==="completed"&&!p.duty&&pool==="all"?"Пока нет доступных завершённых уроков. Можно выбрать тему вручную.":
-      !count?"Подходящих задач нет. Измени фильтры.":count<size?
-      `По фильтрам доступно только ${count} из ${size}. В серию войдут все подходящие задачи без повторов.`:
-      `В серии — ${count}. Всего подходит — ${ids.length}.`}</p>
-    {!p.duty && !p.reading && unavailable.length>0 && <p>Исключены задачи, для которых требуется {unavailable.join(" или ")}.</p>}
-    <button className="primary" disabled={p.reading||!count} onClick={()=>p.start(sample(ids,count),blind)}>
-      {p.duty?"Начать смену":"Начать серию"}
-    </button>
   </section>{p.interview&&<Interview store={p.drafts}/>}</>
 }
 function AssessmentSetup(p:Assessment){

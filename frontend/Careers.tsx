@@ -16,10 +16,15 @@ function pendingBlock(role:Career){
 }
 export function StudyPlan({role}:{role:Career}){
   const pending=pendingBlock(role)
+  const progress=totals(role.blocks.flatMap(b=>b.lessons))
   const start=Math.max(0,Math.min(pending<0?Infinity:pending,role.blocks.length-3))
   return <section className="studyPlan" aria-label="Ближайшие блоки профессии">
     <div className="planHeader"><h2>{role.name}</h2>
       <a className="routeLink back" {...link(role.path)}>Программа →</a>
+    </div>
+    <div className="routeMeter">
+      <progress value={progress.solved} max={progress.total} aria-label="Задачи профессии"/>
+      <span>{Math.floor(100*progress.solved/Math.max(1,progress.total))}%</span>
     </div>
     <ol>{role.blocks.slice(start,start+3).map((block,i)=>{
       const index=start+i
@@ -54,7 +59,7 @@ function Directory({careers}:{careers:Career[]}){
     <div className="roleCards">{careers.map(role=>{
       const Icon=role.key==="backend"?CodeXml:Server
       return <a key={role.key} className="routeLink roleCard" data-role={role.key} {...link(role.path)}>
-        <Icon size={30} aria-hidden/><h2>{role.name}</h2><p>{role.result}</p>
+        <div className="roleTop"><Icon size={28} aria-hidden/><span>Блоки · {role.blocks.length}</span></div><h2>{role.name}</h2><p>{role.result}</p>
         <Progress role={role}/>
         <span className="careerAction">Смотреть программу <ArrowRight size={17} aria-hidden/></span>
       </a>
@@ -68,7 +73,7 @@ function Program({role,index,remember,assess}:Extract<Page,{role:Career}>){
   const go=role.key==="backend"
   return <>
     <a className="routeLink back" {...link("/careers")}><ArrowLeft size={16} aria-hidden/> Все профессии</a>
-    <div className="heading"><h1>{role.name}</h1><p>{role.result}</p></div>
+    <div className="heading careerHeading"><h1>{role.name}</h1><p>{role.result}</p></div>
     <section className="careerIntro">
       <div>
         <h2>{go?"Как устроен бэкенд":"Как команда выпускает изменения"}</h2>
