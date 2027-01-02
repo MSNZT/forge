@@ -311,7 +311,15 @@ window.addEventListener("load", async () => {
       for (const block of role.blocks) {
         const ids=[...assessmentIds(block,false),...assessmentIds(block,true)];
         expect(new Set(ids).size === ids.length, "Повтор задачи "+block[0]);
-        for (const id of ids) expect(byID(id) && blockModules(block).includes(locate(byID(id))), id);
+        for(const exam of [false,true]){
+          const selected=assessmentIds(block,exam), lessons=blockModules(block);
+          expect(selected.length===lessons.length,"Состав проверки "+block[0]);
+          selected.forEach((id,i)=>{
+            const task=byID(id);
+            expect(task && locate(task)===lessons[i] && task.assessmentOnly===(exam?"exam":"entry") &&
+              !lessons[i].items.includes(task) && !task.answer,"Самостоятельная проверка "+id);
+          });
+        }
       }
     }
     for(const [roleKey,firstId,count] of [["backend",1,10],["backend",9,6],["backend",34,4],["backend",102,4],["backend",106,9],["backend",36,2],["backend",10,8],["backend",134,2],["backend",94,4],["backend",99,3],["platform",1,3],["platform",4,3],["platform",7,5],["platform",10,6],["platform",9,6],["platform",102,5],["platform",153,2],["platform",152,1],["platform",154,1],["backend",155,1],["backend",156,1]]){
@@ -492,21 +500,24 @@ window.addEventListener("load", async () => {
     catalog();
     const reserveKey = "forge-passed-60-reserve";
     draftStore.setItem(reserveKey,"ordinary-draft");
-    const reserveIds = ["60-reserve", "60-final"];
     const block60 = entryRole.blocks.find(b=>b[2].includes(60));
-    await transition(byID(reserveIds[0]), {
-      kind:"Экзамен", ids:reserveIds, pos:0, start:Date.now(), attempts:0, passed:{}, blind:true,
-      assessment:{role:"backend",key:blockKey(entryRole,block60),exam:true}
-    });
-    await openRoundTask(byID("60-final"));
-    expect(!$("#read .previousWork"), "Нет кода из обычной практики на экзамене");
-    await openRoundTask(byID("60-reserve"));
-    markCheck(true,"func Reserve() {}");
-    markCheck(false);
-    session=null;
-    restoreSession("60-reserve");
-    await openRoundTask(byID("60-final"));
-    expect($("#read .previousWork pre")?.textContent==="func Reserve() {}", "Принятый Reserve после восстановления серии");
+    for(const exam of [false,true]){
+      const ids=assessmentIds(block60,exam);
+      const id=exam?"60-exam":"60-entry";
+      expect(ids.length===1 && ids[0]===id,"Отдельный проект бронирования "+id);
+      await transition(byID(id), {
+        kind:exam?"Экзамен":"Проверка уровня",ids,pos:0,start:Date.now(),attempts:0,passed:{},blind:true,
+        assessment:{role:"backend",key:blockKey(entryRole,block60),exam}
+      });
+      markCheck(false);
+      session=null;
+      restoreSession(id);
+      expect(session?.checks[id]===1 && session.assessment.exam===exam,"Восстановление проекта "+id);
+      expect(!$("#read .previousWork") && !$("#read .clues"),"Подсказки скрыты "+id);
+      await transition(moduleBy("76").items[0],null);
+    }
+    await transition(byID("60-final"),null);
+    expect($("#read .previousWork pre")?.textContent==="ordinary-draft","Сохранённое решение доступно в практике");
     await transition(moduleBy("76").items[0],null);
     expect(draftStore.getItem(reserveKey)==="ordinary-draft", "Экзамен не изменил обычное решение");
     draftStore.removeItem(reserveKey);

@@ -88,9 +88,20 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all(all(c.values()) for c in spec["coaching"].values()))
         self.assertCountEqual([t["id"] for m in modules for t in m["items"] + m.get("assessments", [])], list(tasks))
 
+    def test_assessment_coverage(self):
+        for lesson in modules:
+            with self.subTest(lesson=lesson["id"]):
+                variants = lesson.get("assessments", [])
+                self.assertCountEqual([v["assessmentOnly"] for v in variants], ["entry", "exam"])
+                practice = {item["id"] for item in lesson["items"]}
+                for item in variants:
+                    self.assertNotIn(item["id"], practice)
+                    self.assertEqual(tasks[item["id"]]["assessmentOnly"], item["assessmentOnly"])
+                    self.assertFalse({"check", "answer", "run", "setup", "test", "hint", "note"} & item.keys())
+
     def test_independent_go_exam(self):
         for lesson in modules:
-            if int(lesson["id"]) not in (76,77,78,79,34,83,84,35,36,37,38):
+            if int(lesson["id"]) not in (76,77,78,79,34,83,84,35,36,37,38,52,60,66,97):
                 continue
             variants = lesson["assessments"]
             self.assertEqual({v["assessmentOnly"] for v in variants}, {"entry","exam"})

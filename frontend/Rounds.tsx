@@ -13,7 +13,7 @@ type Practice={
   start:(ids:string[],blind:boolean)=>void
 }
 type Assessment={
-  type:"assessment";missing:string;tasks:{id:string;title:string;independent:boolean}[]
+  type:"assessment";missing:string;tasks:{id:string;title:string}[]
   exam:boolean;reading:boolean;start:()=>void
 }
 type Summary={
@@ -101,9 +101,9 @@ function PracticeSetup(p:Practice){
 function AssessmentSetup(p:Assessment){
   return <section className="roundSetup">
     <ol className="assessmentList">{p.tasks.map(t=><li key={t.id}>
-      <span>{t.title}</span><small>{t.independent?"Отдельное условие":"Из практики"}</small>
+      <span>{t.title}</span><small>{p.exam?"Экзамен":"Проверка уровня"}</small>
     </li>)}</ol>
-    {p.tasks.some(t=>t.independent)&&<p>Задачи с отдельными условиями не меняют прогресс в обычной практике.</p>}
+    <p>Здесь отдельные задания. Результат не изменит прогресс в обычной практике.</p>
     {p.missing&&<p role="status">Для этой серии требуется {p.missing}. Запусти стенд на отдельной учебной виртуальной машине.</p>}
     <button className="primary" disabled={p.reading||!!p.missing||!p.tasks.length} onClick={p.start}>
       {p.exam?"Начать экзамен":"Проверить уровень"}

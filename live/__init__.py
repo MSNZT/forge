@@ -153,7 +153,7 @@ def attach(modules, tasks):
         if not names:
             continue
         for t in m["items"] + m.get("assessments", []):
-            # Pure Go assessments here do not contact the lesson service.
+            # These assessments use no external service. Lesson 66 still starts its local PostgreSQL.
             if t.get("assessmentOnly") and m["id"] in {"64","65","66","71","75"}:
                 continue
             use = names

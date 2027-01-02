@@ -117,7 +117,7 @@ export function mountStudy(c:Context){
       "В конце увидишь, какие уроки стоит повторить. Зачёт экзамена не выставляется."));
     renderRound(panel,{
       type:"assessment",exam,missing,reading:!!c.state.reading,
-      tasks:ids.map(id=>({id,title:byID(id).title,independent:!!byID(id).assessmentOnly})),
+      tasks:ids.map(id=>({id,title:byID(id).title})),
       start:()=>transition(byID(ids[0]),practiceSession.create(kind,ids,true,{
         role:role.key,key:blockKey(role,block),exam
       }))

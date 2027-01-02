@@ -74,47 +74,14 @@ export const blockKey = (role:Role,block:Block) => role.key + "-" +
   (block[2].includes(89) ? 89 : block[2].includes(21) ? 11 : block[2][0]) +
   (block[2].includes(83) ? "-methods" : "");
 export const roleBy=(key:string|null)=>professions.find(p=>p.key===key)
-// Entry probes and exit tasks are intentionally different. Never pick by list order.
-const assessmentPairs:Record<number,string> = {
-  1:"pwd append",2:"copy find",3:"exec audit",4:"count status",5:"port tsv",6:"list compare",
-  7:"pid env",8:"default pipeline",9:"stage revert",10:"body probe",11:"pick join",
-  12:"once log",13:"cmd script",14:"read http",15:"config scale",16:"logs atomic",
-  17:"fd term",18:"pids health",21:"missing cursor",22:"qty unique",31:"lint canary",
-  32:"health host",34:"snapshot dedup",35:"wrap limit",36:"send deadline",37:"count pool",
-  38:"parse middleware",39:"rows race",40:"present aside",41:"codes stream",42:"prefix diff",
-  43:"two sub",44:"fixed chars",45:"balance fifo",46:"heap lru",47:"lower capacity",
-  48:"height bst",49:"bfs topo",50:"dijkstra rooms",51:"coins bag",
-  134:"feed partial",135:"plan stats",136:"versions vacuum",137:"blockers nowait",
-  141:"repeat outbox",142:"observe rate",143:"latency dashboard",144:"missing trace",145:"load recover",
-  138:"undo recover",139:"bytes flush",140:"base target",
-  130:"peak duration",131:"prefix ledger",132:"nearest route",133:"compatible revenue",
-  52:"plan locked",53:"peak pool",54:"key commit",55:"ack retry",56:"auth owner",
-  57:"counter budget",58:"p95 gate",59:"probe roll",61:"link port",62:"pipe publish",
-  63:"log grace",64:"seek group",65:"routing dlx",66:"relay inbox",67:"fraction board",
-  68:"smoke threshold",69:"metric retain",70:"unary watch",71:"child error",72:"service undo",
-  73:"copy handler",75:"token policy",76:"add batch",77:"limit debit",78:"count filter",
-  79:"lookup freq",80:"review merge",81:"admin probe",82:"env verify",
-  83:"subtotal batch",84:"last index",85:"budget fetch",86:"offer limit",87:"health drain",89:"sku line",90:"snapshot split",91:"base daily",92:"first weighted",
-  93:"length exchange",94:"snapshot claim",95:"rule decorator",96:"timeout history",97:"lock apply",
-  98:"read once",99:"inventory repair",100:"format missing",101:"body conditional",102:"names latest",103:"receipt revenue",104:"inspect restore",105:"guest resale",
-  106:"owner frame",107:"unpack empty",108:"frames parts",109:"hubs move",110:"split conflict",111:"history audit",
-  146:"fetch integrate",112:"rescue file",113:"pick replay",114:"locate repair",
-  115:"trace rotate",116:"status atomic",117:"observe decide",118:"fallback audit",
-  119:"alias switch",120:"archive restore",
-  121:"decode pages",122:"count header",123:"counter reuse",124:"window clone",
-  125:"admit join",126:"publish handoff",127:"mark prune",128:"format label",129:"normalize unwrap"
-};
+// Assessment content belongs to the catalogue. Practice tasks never substitute for it.
 export function assessmentTasks(lessons:Lesson[],exam:boolean) {
-  return lessons.flatMap(m => {
-    if(m.assessments){
-      const phase=exam?"exam":"entry";
-      return m.assessments.filter(t=>t.assessmentOnly===phase).map(t=>t.id);
-    }
-    if(m.id==="88") return exam ? ["88-import","88-boundary"] : ["88-init","88-build"];
-    if(m.id==="60") return exam ? ["60-reserve","60-final"] : ["60-input","60-stock"];
-    const slug=assessmentPairs[Number(m.id)].split(" ")[Number(exam)];
-    return [m.id+"-"+slug];
-  });
+  const phase=exam?"exam":"entry"
+  return lessons.map(lesson=>{
+    const candidates=lesson.assessments?.filter(task=>task.assessmentOnly===phase)
+    if(candidates?.length!==1)throw Error("Проверь состав "+phase+" для урока "+lesson.id)
+    return candidates[0].id
+  })
 }
 
 // The same lesson and task objects must be used by navigation, progress and drafts.

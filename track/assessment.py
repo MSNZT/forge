@@ -1861,13 +1861,184 @@ variant(52, "exam", "Число открытых заявок",
         """    db,err:=sql.Open("postgres","sslmode=disable")
     if err!=nil {t.Fatal(err)}
     defer db.Close()
-    got,err:=NewCount(context.Background(),db)
-    if err!=nil || got!=120 {t.Fatalf("%d %v",got,err)}
-    var want int
-    if err:=db.QueryRow("SELECT count(*) FROM traffic WHERE status='new'").Scan(&want); err!=nil {t.Fatal(err)}
-    if got!=want {t.Fatalf("%d != %d",got,want)}""",
+    reset:="TRUNCATE traffic; INSERT INTO traffic SELECT i,i%1000,CASE WHEN i%500=0 THEN 'new' ELSE 'paid' END FROM generate_series(1,60000) i"
+    if _,err=db.Exec(reset); err!=nil { t.Fatal(err) }
+    defer db.Exec(reset)
+    for _,tc:=range []struct{name,change string; want,total int}{
+        {"исходная таблица","",120,60000},
+        {"часть заявок закрыта","UPDATE traffic SET status='paid' WHERE id<=5000",110,60000},
+        {"новых нет","UPDATE traffic SET status='paid' WHERE status='new'",0,60000},
+        {"новые клиенты","INSERT INTO traffic VALUES(60001,9,'new'),(60002,9,'new'),(60003,8,'cancelled')",2,60003},
+    } {
+        if tc.change!="" {
+            if _,err=db.Exec(tc.change); err!=nil { t.Fatal(err) }
+        }
+        got,err:=NewCount(context.Background(),db)
+        if err!=nil || got!=tc.want {t.Fatalf("%s: получено %d, ошибка %v, ожидалось %d",tc.name,got,err,tc.want)}
+        var total,opened int
+        if err:=db.QueryRow("SELECT count(*), count(*) FILTER(WHERE status='new') FROM traffic").Scan(&total,&opened); err!=nil {t.Fatal(err)}
+        if opened!=tc.want || total!=tc.total {t.Fatal("Не меняй строки traffic")}
+    }
+    ctx,cancel:=context.WithCancel(context.Background())
+    cancel()
+    if _,err=NewCount(ctx,db); err==nil { t.Fatal("Отменённый контекст должен вернуть ошибку") }""",
         types='import (\n    "context"\n    "database/sql"\n)',
         test_imports='\n    "context"\n    "database/sql"\n    _ "github.com/lib/pq"')
+
+# The booking project is assessed independently of the student's Reserve solution.
+_db_types = 'import (\n    "context"\n    "database/sql"\n)'
+_db_imports = '\n    "context"\n    "database/sql"\n    _ "github.com/lib/pq"'
+
+variant(60, "entry", "Сверка брони после потери ответа",
+        "Клиент не получил ответ на POST и хочет проверить результат по ключу. Реализуй LookupBooking. "
+        "В requests(key text PRIMARY KEY, amount int) найди точное совпадение key. Передай ctx в запрос. "
+        "Для существующей брони верни (amount, true, nil), для отсутствующей — (0, false, nil). "
+        "При ошибке БД или отменённом контексте верни (0, false, err). Не меняй данные. "
+        "Ключ может содержать пробелы и апострофы.\nПример\n"
+        "В requests есть ('cart-9', 3). Ключ cart-9 даёт (3, true, nil), а CART-9 даёт (0, false, nil).",
+        "LookupBooking(ctx context.Context, db *sql.DB, key string) (int, bool, error)",
+        """var amount int
+err := db.QueryRowContext(ctx, "SELECT amount FROM requests WHERE key=$1", key).Scan(&amount)
+if err == sql.ErrNoRows {
+    return 0, false, nil
+}
+if err != nil {
+    return 0, false, err
+}
+return amount, true, nil""",
+        """    db, err := sql.Open("postgres", "sslmode=disable")
+    if err != nil { t.Fatal(err) }
+    defer db.Close()
+    if _,err = db.Exec("TRUNCATE requests; INSERT INTO requests VALUES ('cart-9',3), ('Sam''s bag',5)"); err!=nil { t.Fatal(err) }
+    for _,tc := range []struct{key string; amount int; found bool}{
+        {"CART-9",0,false}, {"cart-9",3,true}, {"Sam's bag",5,true}, {"cart-9 ",0,false},
+    } {
+        t.Run(tc.key, func(t *testing.T){
+            n,ok,err := LookupBooking(context.Background(),db,tc.key)
+            if err!=nil || n!=tc.amount || ok!=tc.found {
+                t.Fatalf("ключ %q: получено (%d, %t, %v), нужно (%d, %t, nil)",tc.key,n,ok,err,tc.amount,tc.found)
+            }
+        })
+    }
+    var intact bool
+    err=db.QueryRow("SELECT count(*)=2 AND bool_and((key='cart-9' AND amount=3) OR (key='Sam''s bag' AND amount=5)) FROM requests").Scan(&intact)
+    if err!=nil || !intact { t.Fatal("Проверь, что исходные брони сохранены",err) }
+    ctx,cancel:=context.WithCancel(context.Background())
+    cancel()
+    if n,ok,e:=LookupBooking(ctx,db,"cart-9"); n!=0 || ok || !errors.Is(e,context.Canceled) {
+        t.Fatalf("отмена запроса: получено (%d, %t, %v), ожидается context.Canceled",n,ok,e)
+    }""", types=_db_types, test_imports=_db_imports+'\n    "errors"')
+
+variant(60, "exam", "Отмена брони без двойного возврата",
+        "Реализуй CancelAPI(db). Обработчик уже подключён к маршруту /booking. Для любого метода кроме DELETE "
+        "ответь 405. Для DELETE без непустого заголовка Idempotency-Key ответь 400. В обоих случаях данные не меняй.\n"
+        "Ключ однозначно задаёт бронь в requests(key text PRIMARY KEY, amount int). Удали её и прибавь amount "
+        "к stock.qty товара id=1 в одной транзакции. Другие товары и брони не меняй. После успешного COMMIT "
+        "ответь 204 без тела. Если ключа нет в таблице, в том числе при повторе, ответь 404. "
+        "Из одновременных отмен одной брони только одна должна вернуть 204.\n"
+        "Если товара нет, запрос к БД завершился ошибкой или транзакцию не удалось зафиксировать, ответь 500. "
+        "При ошибке до фиксации откати изменения. Используй контекст HTTP-запроса.\nПример\n"
+        "Остаток 2, бронь A на 3 единицы. Первый DELETE с ключом A даёт 204 и остаток 5. Повтор даёт 404 и остаток 5.",
+        "CancelAPI(db *sql.DB) http.Handler",
+        """return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+    if r.Method != http.MethodDelete {
+        w.WriteHeader(405)
+        return
+    }
+    key := r.Header.Get("Idempotency-Key")
+    if key == "" {
+        w.WriteHeader(400)
+        return
+    }
+    ctx := r.Context()
+    tx, err := db.BeginTx(ctx, nil)
+    if err != nil {
+        w.WriteHeader(500)
+        return
+    }
+    defer tx.Rollback()
+    var amount int
+    err = tx.QueryRowContext(ctx, "DELETE FROM requests WHERE key=$1 RETURNING amount", key).Scan(&amount)
+    if err == sql.ErrNoRows {
+        w.WriteHeader(404)
+        return
+    }
+    if err != nil {
+        w.WriteHeader(500)
+        return
+    }
+    var qty int
+    err = tx.QueryRowContext(ctx, "UPDATE stock SET qty=qty+$1 WHERE id=1 RETURNING qty", amount).Scan(&qty)
+    if err != nil || tx.Commit() != nil {
+        w.WriteHeader(500)
+        return
+    }
+    w.WriteHeader(204)
+})""",
+        """    db,err:=sql.Open("postgres","sslmode=disable")
+    if err!=nil { t.Fatal(err) }
+    defer db.Close()
+    exec:=func(query string){
+        t.Helper()
+        if _,err:=db.Exec(query); err!=nil { t.Fatal(err) }
+    }
+    exec("TRUNCATE requests,stock; INSERT INTO stock VALUES(1,2),(2,19); INSERT INTO requests VALUES('A',3),('B',1),('C',4)")
+    h:=CancelAPI(db)
+    send:=func(ctx context.Context,method,key string) int {
+        r:=httptest.NewRequest(method,"/booking",nil).WithContext(ctx)
+        if key!="" { r.Header.Set("Idempotency-Key",key) }
+        w:=httptest.NewRecorder()
+        h.ServeHTTP(w,r)
+        if w.Code==204 && w.Body.Len()!=0 { t.Errorf("204 не допускает тела ответа") }
+        return w.Code
+    }
+    ctx:=context.Background()
+    status:=func(method,key string,want int){
+        t.Helper()
+        if got:=send(ctx,method,key); got!=want { t.Fatalf("%s ключ %q: HTTP %d, ожидался %d",method,key,got,want) }
+    }
+    state:=func(want int,keys string){
+        t.Helper()
+        var qty,other int
+        var bookings string
+        err:=db.QueryRow("SELECT COALESCE((SELECT qty FROM stock WHERE id=1),-1), (SELECT qty FROM stock WHERE id=2), COALESCE(string_agg(key||'='||amount,',' ORDER BY key),'') FROM requests").Scan(&qty,&other,&bookings)
+        if err!=nil { t.Fatal(err) }
+        if qty!=want || other!=19 || bookings!=keys {
+            t.Fatalf("остатки (%d,%d), брони %q. Ожидались (%d,19), %q",qty,other,bookings,want,keys)
+        }
+    }
+    status("POST","A",405)
+    status("GET","",405)
+    status("DELETE","",400)
+    status("DELETE","missing",404)
+    stopped,cancel:=context.WithCancel(ctx)
+    cancel()
+    if got:=send(stopped,"DELETE","A"); got!=500 { t.Fatalf("отменённый контекст: HTTP %d вместо 500",got) }
+    state(2,"A=3,B=1,C=4")
+    start:=make(chan struct{})
+    results:=make(chan int,8)
+    for i:=0;i<cap(results);i++ {
+        go func(){ <-start; results<-send(ctx,"DELETE","A") }()
+    }
+    close(start)
+    counts:=map[int]int{}
+    for i:=0;i<cap(results);i++ { counts[<-results]++ }
+    if counts[204]!=1 || counts[404]!=7 { t.Fatalf("одновременные отмены: %v, нужны один 204 и семь 404",counts) }
+    status("DELETE","A",404)
+    state(5,"B=1,C=4")
+    exec("DELETE FROM stock WHERE id=1")
+    status("DELETE","B",500)
+    state(-1,"B=1,C=4")
+    exec("INSERT INTO stock VALUES(1,2147483647)")
+    status("DELETE","C",500)
+    state(2147483647,"B=1,C=4")
+    exec("UPDATE stock SET qty=0 WHERE id=1")
+    status("DELETE","C",204)
+    state(4,"B=1")
+    status("DELETE","B",204)
+    state(5,"")""",
+        types='import (\n    "database/sql"\n    "net/http"\n)',
+        test_imports=_db_imports+'\n    "net/http/httptest"')
 
 variant(66, "entry", "Сколько событий ждёт отправки",
         "Дан срез sent флагов: true означает уже отправленное событие, false — ожидающее. Верни количество неотправленных событий, сохраняя вход неизменным. Для пустого среза верни 0.\nПример\n[true,false,false] → 2",
@@ -1878,14 +2049,71 @@ variant(66, "entry", "Сколько событий ждёт отправки",
         """    for _,c:=range []struct{s []bool; w int}{
         {[]bool{true,false,false},2},{[]bool{true,true},0},{nil,0},{[]bool{false},1},
     } {
-        if got:=Pending(c.s); got!=c.w {t.Fatalf("%v: %d",c.s,got)}
+        before:=append([]bool(nil),c.s...)
+        if got:=Pending(c.s); got!=c.w {t.Fatalf("флаги %v: получено %d, нужно %d",before,got,c.w)}
+        if !reflect.DeepEqual(before,c.s) {t.Fatalf("изменён вход: %v → %v",before,c.s)}
     }""")
 
-variant(66, "exam", "Повторная доставка уже обработана",
-        "Функция Apply вставляет ключ сообщения через INSERT … ON CONFLICT DO NOTHING и получает rowsAffected. Верни true, если сообщение уже обработано ранее (rowsAffected == 0), и false, если вставка произошла (rowsAffected == 1). Для других значений верни false.\nПример\nAlreadyDone(0) → true\nAlreadyDone(1) → false",
-        "AlreadyDone(rowsAffected int64) bool",
-        """return rowsAffected==0""",
-        """    if !AlreadyDone(0) || AlreadyDone(1) || AlreadyDone(2) || AlreadyDone(-1) {t.Fatal("неверное решение")}""")
+variant(66, "exam", "Повтор подтверждения отправки",
+        "Брокер уже подтвердил приём сообщения. Теперь нужно отметить отправку в PostgreSQL. "
+        "Реализуй ConfirmSent для таблицы events(id bigint PRIMARY KEY, order_id int UNIQUE, sent boolean). "
+        "Аргумент id — номер события, а не заказа. В этом сценарии sent всегда true или false.\n"
+        "Если строка существует и sent=false, установи sent=true и верни (true, nil). Для повтора или "
+        "отсутствующей записи верни (false, nil). Не создавай и не удаляй строки. "
+        "При одновременных подтверждениях одного события true должен получить только один вызов. "
+        "Передай ctx в запрос. При ошибке верни (false, err). Сам брокер в этой задаче не вызывается.\n"
+        "Пример\nСобытие 81 для заказа 3 ещё не отмечено. Два вызова с id=81 дают сначала true, затем false. "
+        "В таблице остаётся одна строка события 81 с sent=true.",
+        "ConfirmSent(ctx context.Context, db *sql.DB, id int64) (bool, error)",
+        """result, err := db.ExecContext(ctx, "UPDATE events SET sent=true WHERE id=$1 AND sent=false", id)
+if err != nil {
+    return false, err
+}
+n, err := result.RowsAffected()
+return n == 1, err""",
+        """    db,err:=sql.Open("postgres","sslmode=disable")
+    if err!=nil { t.Fatal(err) }
+    defer db.Close()
+    _,err=db.Exec("TRUNCATE events; INSERT INTO events(id,order_id,sent) OVERRIDING SYSTEM VALUE VALUES (81,3,false),(82,4,true),(5000000000,6,false)")
+    if err!=nil {t.Fatal(err)}
+    ctx:=context.Background()
+    confirm:=func(id int64,want bool){
+        t.Helper()
+        got,err:=ConfirmSent(ctx,db,id)
+        if err!=nil || got!=want {t.Fatalf("событие %d: получено %t, ошибка %v, ожидалось %t",id,got,err,want)}
+    }
+    confirm(3,false)
+    confirm(82,false)
+    stopped,cancel:=context.WithCancel(ctx)
+    cancel()
+    if ok,e:=ConfirmSent(stopped,db,81); ok || !errors.Is(e,context.Canceled) {
+        t.Fatalf("отмена контекста: ожидались false и context.Canceled, получены %t и %v",ok,e)
+    }
+    type outcome struct{ changed bool; err error }
+    start:=make(chan struct{})
+    results:=make(chan outcome,8)
+    for i:=0;i<cap(results);i++ {
+        go func(){
+            <-start
+            changed,err:=ConfirmSent(ctx,db,81)
+            results<-outcome{changed,err}
+        }()
+    }
+    close(start)
+    changed:=0
+    for i:=0;i<cap(results);i++ {
+        result:=<-results
+        if result.err!=nil {t.Error(result.err)}
+        if result.changed {changed++}
+    }
+    if changed!=1 { t.Fatalf("из восьми подтверждений true вернули %d, ожидалось одно",changed) }
+    confirm(81,false)
+    confirm(5000000000,true)
+    var valid bool
+    err=db.QueryRow("SELECT count(*)=3 AND bool_and(sent IS TRUE AND (id,order_id) IN ((81,3),(82,4),(5000000000,6))) FROM events").Scan(&valid)
+    if err!=nil || !valid {t.Fatalf("Проверь сохранность id, order_id и флагов отправки: %v",err)}""",
+        types=_db_types, test_imports=_db_imports+'\n    "errors"')
+
 
 variant(97, "entry", "Число обещаний в outbox",
         "Через переданное подключение db посчитай количество строк таблицы dispatch_outbox. Используй контекст ctx. Верни число и ошибку запроса. Таблицу не меняй.\nПример\nЕсли в outbox две строки, верни 2.",
@@ -1902,12 +2130,20 @@ variant(97, "entry", "Число обещаний в outbox",
     if _,err:=db.Exec("INSERT INTO dispatch_outbox(order_id,action) VALUES(42,'ship'),(42,'check')"); err!=nil {t.Fatal(err)}
     defer db.Exec("DELETE FROM dispatch_outbox")
     got,err=OutboxCount(context.Background(),db)
-    if err!=nil || got!=2 {t.Fatalf("%d %v",got,err)}""",
+    if err!=nil || got!=2 {t.Fatalf("%d %v",got,err)}
+    if _,err=db.Exec("INSERT INTO dispatch_outbox VALUES(77,'check')"); err!=nil {t.Fatal(err)}
+    got,err=OutboxCount(context.Background(),db)
+    if err!=nil || got!=3 { t.Fatalf("Два заказа, три команды. Получено %d, ошибка %v",got,err) }
+    var intact bool
+    if err=db.QueryRow("SELECT count(*)=3 AND bool_and((order_id,action) IN ((42,'ship'),(42,'check'),(77,'check'))) FROM dispatch_outbox").Scan(&intact); err!=nil || !intact { t.Fatal("Изменены данные outbox",err) }
+    ctx,cancel:=context.WithCancel(context.Background())
+    cancel()
+    if _,err=OutboxCount(ctx,db); err==nil {t.Fatal("Не потеряй отмену контекста")}""",
         types='import (\n    "context"\n    "database/sql"\n)',
         test_imports='\n    "context"\n    "database/sql"\n    _ "github.com/lib/pq"')
 
 variant(97, "exam", "Текущее состояние доставки",
-        "В переданной транзакции tx прочитай state из deliveries для строки id. Используй контекст ctx. Верни state и ошибку; блокировку строки не запрашивай. Если строки нет, верни пустую строку и ошибку Scan.\nПример\nДля id=42 на исходных данных верни pending.",
+        "В переданной транзакции tx прочитай state из deliveries для строки id. Используй контекст ctx. Учитывай изменения, ещё не зафиксированные в tx. Не меняй данные, не запрашивай блокировку строки и не завершай транзакцию. Если строки нет, верни пустую строку и sql.ErrNoRows. Остальные ошибки передай вызывающему коду.\nПример\nДля id=42 на исходных данных верни pending.",
         "ReadState(ctx context.Context, tx *sql.Tx, id int) (string, error)",
         """var state string
     err:=tx.QueryRowContext(ctx,"SELECT state FROM deliveries WHERE id=$1",id).Scan(&state)
@@ -1922,7 +2158,22 @@ variant(97, "exam", "Текущее состояние доставки",
         got,err:=ReadState(context.Background(),tx,id)
         if err!=nil || got!=want {t.Fatalf("%d: %q %v",id,got,err)}
     }
-    if got,err:=ReadState(context.Background(),tx,999); err==nil || got!="" {t.Fatalf("нет строки: %q %v",got,err)}""",
+    if got,err:=ReadState(context.Background(),tx,999); err!=sql.ErrNoRows || got!="" {t.Fatalf("нет строки: %q %v, нужен sql.ErrNoRows",got,err)}
+    // A second transaction can lock a row after a plain SELECT, even before tx ends.
+    probe,err:=db.Begin()
+    if err!=nil { t.Fatal(err) }
+    defer probe.Rollback()
+    if _,err=probe.Exec("SELECT id FROM deliveries WHERE id IN (42,77) FOR UPDATE NOWAIT"); err!=nil {
+        t.Fatalf("Чтение не должно удерживать блокировку строки: %v",err)
+    }
+    if err=probe.Rollback(); err!=nil {t.Fatal(err)}
+    if _,err=tx.Exec("UPDATE deliveries SET state='shipped' WHERE id=42"); err!=nil { t.Fatal(err) }
+    if got,err:=ReadState(context.Background(),tx,42); err!=nil || got!="shipped" {
+        t.Fatalf("В переданной транзакции состояние уже shipped, получено %q %v",got,err)
+    }
+    ctx,cancel:=context.WithCancel(context.Background())
+    cancel()
+    if _,err:=ReadState(ctx,tx,42); err==nil { t.Fatal("Передай ctx в запрос") }""",
         types='import (\n    "context"\n    "database/sql"\n)',
         test_imports='\n    "context"\n    "database/sql"\n    _ "github.com/lib/pq"')
 
