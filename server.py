@@ -18,6 +18,7 @@ from pathlib import Path
 from aiohttp import WSMsgType, web
 
 from course import modules, tasks
+from backend.sql_example import LESSONS as SQL_LESSONS
 from live.dashboard import Dashboard
 from roadmap import stages
 from runtime import Lab, LabError, docker
@@ -185,11 +186,17 @@ async def action(req):
             )
         last = time.monotonic()
         if op == "example":
-            if not t.get("go") or t["engine"] or t.get("kind"):
-                raise LabError("Для запуска примера открой упражнение Go.")
             source = await req.read()
             if not source or len(source) > 48000:
                 raise LabError("Пример должен занимать от 1 до 48 000 байт.")
+            if uid.partition("-")[0] in SQL_LESSONS and t.get("file") == "answer.sql":
+                try:
+                    query = source.decode("utf-8")
+                except UnicodeDecodeError:
+                    raise LabError("Сохрани запрос в кодировке UTF-8.") from None
+                return web.json_response(await lab.sql_example(query))
+            if not t.get("go") or t["engine"] or t.get("kind"):
+                raise LabError("В этой лаборатории запуск примеров недоступен.")
             code, output = await lab.go_example(source)
             if code == 124:
                 output = "Пример не завершился за 15 секунд. Проверь циклы и ожидание данных.\n" + output

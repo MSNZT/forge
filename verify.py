@@ -6,8 +6,28 @@ import time
 
 import aiohttp
 from live.dashboard import Dashboard
-from course import tasks
+from course import modules, tasks
 from runtime import Lab, LabError
+
+
+async def check_sql_examples(lab, lesson):
+    before = await lab.edit("answer.sql")
+    for query in lesson["sqlExamples"]:
+        result = await lab.sql_example(query)
+        if not result["ok"] or not result.get("columns"):
+            raise ValueError(f"Пример SQL · {query[:90]} · {result['output']}")
+    if lesson["id"] == "102":
+        result = await lab.sql_example("SELECT 1 AS id, NULL AS id, '' AS name")
+        if result.get("columns") != ["id", "id", "name"] or result.get("rows") != [["1", None, ""]]:
+            raise ValueError("Пример должен сохранять порядок полей, NULL и пустую строку")
+        for query in ("DELETE FROM orders", "SELECT 1; SELECT 2", "SELECT bad_column FROM orders"):
+            if (await lab.sql_example(query))["ok"]:
+                raise ValueError("Пример должен отклонять запрос " + query)
+        result = await lab.sql_example("SELECT n FROM generate_series(1, 51) t(n)")
+        if not result.get("more") or len(result["rows"]) != 50:
+            raise ValueError("В просмотре показываются первые 50 строк")
+    if await lab.edit("answer.sql") != before:
+        raise ValueError("Пример изменил содержимое answer.sql")
 
 
 async def check_viewer(container):
@@ -194,6 +214,7 @@ async def main(*, only_ids=None):
     count = len(selected)
     if not count:
         raise SystemExit("Нет заданий для проверки.")
+    previews = {m["id"]: m for m in modules if m.get("sqlExamples")}
     for index, (uid, t) in enumerate(selected, 1):
         started = time.monotonic()
         print(f"[{index}/{count}] {uid} · {t['title']}", flush=True)
@@ -202,6 +223,10 @@ async def main(*, only_ids=None):
         failure = None
         try:
             await lab.start(t)
+            lesson = previews.pop(uid.partition("-")[0], None)
+            if lesson:
+                lab.stage = "Проверка примеров SQL из теории"
+                await check_sql_examples(lab, lesson)
             if uid=="143-dashboard":
                 lab.stage="Проверка просмотра Grafana"
                 await check_viewer(lab.name)

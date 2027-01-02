@@ -419,7 +419,7 @@ function executeTool(op){
 }
 document.addEventListener("keydown", (e) => {
   if ($("dialog[open]") || document.body.classList.contains("portal")) return;
-  if (e.target.closest?.("#jumpLine, .tryGo")) return;
+  if (e.target.closest?.("#jumpLine, .tryGo, .sqlExample")) return;
   if(e.altKey && e.code==="Backquote" && !e.repeat && !e.isComposing && item?.file && shellSession.live && !busy){
     e.preventDefault();
     e.stopPropagation();

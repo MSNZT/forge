@@ -1,6 +1,7 @@
 import {createContext,useContext,useLayoutEffect,useRef,useState,type ReactNode} from "react"
+import {SQLExample} from "./SQLExample"
 import {program,GoPlayground,type Runner} from "./GoPlayground"
-type Lesson={id:string;theoryView?:boolean;runExample?:Runner;go?:boolean;capstone?:boolean;trace?:unknown;algorithmSections?:unknown}
+type Lesson={id:string;sqlExamples?:string[];theoryView?:boolean;runExample?:Runner;go?:boolean;capstone?:boolean;trace?:unknown;algorithmSections?:unknown}
 
 export const CodeLesson=createContext<Lesson>({id:""})
 function CopyWindow({children,payload,shell,language}:{children:ReactNode;payload:string;shell:boolean;language?:string}){
@@ -117,6 +118,8 @@ export function Snippet({children:raw,primer=false,className,...attrs}:Props){
   const payload = solution ? raw : transcript ? inputs.join("\n") : plainShell ? raw : "";
   const block=<pre {...attrs} className={className?className+" snippet":"snippet"} data-lang={lang}>{parts}</pre>
   if(m.theoryView&&!solution&&!transcript){
+    if(!primer&&lang==="SQL"&&m.sqlExamples?.includes(raw)&&m.runExample)
+      return <>{block}<SQLExample key={raw} source={raw} run={m.runExample}/></>
     const source=!primer&&program(m.id,raw)
     if(source)return <>{block}<GoPlayground key={source} source={source} run={m.runExample}/></>
     const hint=primer?"":m.id==="88"&&raw.includes("example.test/cafe/internal/menu")?"Файл main.go учебного кафе. Для запуска обоих пакетов используй блок Bash ниже.":lang==="Go"&&/\b(func|return|var|defer|type|package|import|go|for|select)\b|:=/.test(raw)

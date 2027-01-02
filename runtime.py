@@ -2,6 +2,7 @@
 
 import asyncio as a
 import base64
+import json
 import os
 import secrets
 import shlex
@@ -209,6 +210,19 @@ class Lab:
         return await docker(
             "exec", "-w", "/lab", self.name, "bash", "-c", script, **opts
         )
+
+    async def sql_example(self, query):
+        from backend.spec import SCHEMA
+        from backend.sql_example import PREVIEW
+        payload = json.dumps(dict(schema=SCHEMA, query=query)).encode()
+        _, output = await docker(
+            "exec", "-i", "-w", "/tmp", self.name, "python3", "-c", PREVIEW,
+            payload=payload, timeout=18, limit=128000,
+        )
+        try:
+            return json.loads(output)
+        except ValueError as exc:
+            raise LabError("Не удалось прочитать результат PostgreSQL.") from exc
 
     async def go_example(self, source):
         # The file goes over stdin, never through shell interpolation or /lab.

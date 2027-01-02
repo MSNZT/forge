@@ -627,7 +627,7 @@ window.addEventListener("load", async () => {
         // Model controls change the illustration. All authored text must already be visible.
         expect(opening.offsetHeight && !opening.querySelector("details"),"Открытое введение "+m.id);
         for (const button of opening.querySelectorAll("button")) {
-          expect(button.matches(".runtimeLab .runtimeChoices > button, .runtimeLab .traceControls > button, .snippetBar > button.copyCode, .tryGo > div > button"),
+          expect(button.matches(".runtimeLab .runtimeChoices > button, .runtimeLab .traceControls > button, .snippetBar > button.copyCode, .tryGo > div > button, .sqlExample > div > button"),
             "Неожиданная кнопка во введении "+m.id+" · "+button.textContent);
         }
         const blocks = [...opening.querySelectorAll(":scope > h3, :scope > p, :scope > pre, :scope > .codeWindow > pre")];
@@ -1173,6 +1173,26 @@ window.addEventListener("load", async () => {
         const sample=$("#read .primer pre");
         expect(sample?.dataset.lang === m.intro.language && sample.textContent === m.intro.example,
           "Код для самопроверки "+m.id);
+      }
+      if (m.id === "102") {
+        const sample=$("#read .lessonOpening .sqlExample");
+        const toggle=sample?.querySelector("[aria-expanded]");
+        expect(toggle,"Редактор примера SELECT");
+        const draft=$("#source").value;
+        toggle.click();
+        await idle();
+        const field=sample.querySelector("textarea");
+        expect(field?.value.includes("SELECT id, amount") && field.value.includes("LIMIT 3"),"Запрос из введения");
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(field,"SELECT 1");
+        field.dispatchEvent(new Event("input",{bubbles:true}));
+        await idle();
+        expect(sample.querySelector(".queryActions button").textContent==="Выполнить изменения" &&
+          $("#source").value===draft,"SQL примера отдельно от answer.sql");
+        sample.querySelector(".queryActions button:last-child").click();
+        await idle();
+        expect(field.value.includes("LIMIT 3"),"Сброс SQL примера");
+        toggle.click();
+        await idle();
       }
       if (m.id === "77") {
         const expressions=[...document.querySelectorAll("#read .lessonOpening p code")].map(n=>n.textContent);

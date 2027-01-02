@@ -215,7 +215,7 @@ function writingProps(mode,m){
 
 function lessonBody(root,m){
   ForgeTask.mountTheory(root,{
-    lesson:m,runExample:state.reading||!item?.go?undefined:lab.example,coach:state.school.coaching[m.id],model:ForgeTask.goExamples[m.id],format:formatLessonText,
+    lesson:m,runExample:state.reading||(!item?.go&&item?.file!=='answer.sql')?undefined:lab.example,coach:state.school.coaching[m.id],model:ForgeTask.goExamples[m.id],format:formatLessonText,
     deps:(session?[]:missing(m)).map(pre=>({title:trackFor(pre).name+" / "+pre.title,open:()=>learn(pre)}))
   });
 }

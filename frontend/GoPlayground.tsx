@@ -1,6 +1,7 @@
 import {useState} from "react"
 
-export type Runner=(source:string)=>Promise<{ok:boolean;output:string}>
+export type ExampleResult={ok:boolean;output:string;columns?:string[];rows?:(string|null)[][];more?:boolean}
+export type Runner=(source:string)=>Promise<ExampleResult>
 const indent=(s:string)=>s.split("\n").map(line=>line?"    "+line:"").join("\n")
 
 // Only known teaching fragments get a harness. Do not guess missing variables

@@ -76,7 +76,17 @@ import primer
 
 primer.attach(modules)
 from scaffolds import examples as guided_examples
+from backend.sql_example import LESSONS as SQL_LESSONS
 for lesson in modules:
+    if lesson["id"] in SQL_LESSONS:
+        # Keep quiz answers, exercise templates and partial snippets out of the runner.
+        sources = [lesson["example"]["code"]]
+        sources.extend(row[2] for row in lesson.get("guide", []))
+        sources.extend(block[5:] for section in lesson.get("opening", [])
+                       for block in section if block.startswith(">SQL "))
+        lesson["sqlExamples"] = list(dict.fromkeys(
+            query for query in sources if query and query.lstrip().upper().startswith(("SELECT ", "WITH "))
+        ))
     for exercise in lesson["items"]:
         if exercise["id"] in guided_examples:
             exercise["hintExample"] = guided_examples[exercise["id"]]

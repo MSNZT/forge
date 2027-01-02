@@ -635,3 +635,32 @@ body:not(.portal) #check.primary:enabled:hover {background:#ffe3a3}
 #read .tryGo textarea { resize:vertical; border:1px solid #313d62; background:#10182f; color:#f4f6ff; }
 #read .tryGo output:not(:empty) { background:white; color:#233662; border-left:3px solid #6159ce; }
 #read .tryGo output.failed:not(:empty) { background:#fff4f1; color:#8d3122; border-color:#ca533e; }
+
+#read .sqlExample {
+  margin:-.5rem 0 1.5rem; padding:.9rem 1rem; border:1px solid #d5dff9;
+  border-radius:12px; background:#f4f7ff; color:#354774; min-width:0;
+}
+#read .sqlExample .queryActions {display:flex;flex-wrap:wrap;gap:.5rem}
+#read .queryActions button {
+  color:#334988;background:white;border:1px solid #cdd8f5;border-radius:9px;
+  padding:.65rem .9rem;font-weight:600;font-size:.88rem;cursor:pointer
+}
+#read .queryActions button:hover {background:#e2eafe}
+#read .queryActions button:first-child {background:#434bb1;border-color:#434bb1;color:white}
+#read .queryActions button:first-child:hover {background:#32398e}
+#read .queryActions button:disabled {opacity:.72;cursor:default}
+#read .sqlExample small {display:block;margin-top:.55rem;font-size:.84rem;line-height:1.55}
+#read .sqlExample textarea {
+  display:block;margin-top:.7rem;width:100%;padding:.9rem;box-sizing:border-box;resize:vertical;
+  border:1px solid #273767;border-radius:9px;background:#10182f;color:white;
+  font:14px/1.6 "JetBrains Mono Variable",monospace;white-space:pre;tab-size:2
+}
+#read .queryTable {margin-top:.8rem;overflow:auto;max-height:21rem;border-radius:9px;background:white;border:1px solid #d7dff3}
+#read .queryTable table {margin:0;width:100%;font-size:.87rem;border-collapse:collapse;color:#1c3058}
+#read .queryTable :is(th,td,caption) {padding:.52rem .8rem;text-align:left;white-space:pre}
+#read .queryTable caption {font-weight:600;color:#435183}
+#read .queryTable th {position:sticky;top:0;background:#e6ebff;color:#25376b}
+#read .queryTable td {font-family:"JetBrains Mono Variable",monospace;border-top:1px solid #edf1fc}
+#read .queryTable tr:hover td {background:#f4f6ff}
+#read .queryTable i {color:#755291}
+#read .queryError {padding:.7rem;margin-top:.8rem;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:8px;color:#8d3122;background:#fff0eb}

@@ -203,7 +203,7 @@ export function laboratory(view:LabView,store:StoragePort){
       view.update()
       const data=await reply(await post(t,"example",{},source),t)
       if(typeof data.ok!=="boolean"||typeof data.output!=="string")throw Error("Нет результата выполнения.")
-      return {ok:data.ok as boolean,output:data.output as string}
+      return data as import("./GoPlayground").ExampleResult
     }finally{
       view.lock(false)
       view.update()
