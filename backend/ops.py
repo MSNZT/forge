@@ -268,6 +268,8 @@ task("entry","Изолированный контейнер",
     "Собери флаги --network none --read-only --tmpfs /tmp в docker run -d.",
     "docker run -d --name locked --network none --read-only --tmpfs /tmp busybox:1.36 sleep 3600",
     """set -eu
+docker inspect locked | jq -e '.[0] | .Config.Image=="busybox:1.36" and .Path=="sleep" and .Args==["3600"]' || { echo 'Ожидается busybox:1.36 с командой sleep 3600'; exit 1; }
+docker exec locked grep -q ' /tmp tmpfs ' /proc/mounts || { echo 'Проверь тип монтирования /tmp. Нужен tmpfs.'; exit 1; }
 test "$(docker inspect -f '{{.HostConfig.NetworkMode}} {{.HostConfig.ReadonlyRootfs}} {{.State.Running}}' locked)" = 'none true true'
 docker exec locked sh -c 'echo ok > /tmp/ok && test "$(cat /tmp/ok)" = ok'
 if docker exec locked sh -c 'echo bad > /etc/blocked' 2>/dev/null; then echo 'Запись в /etc должна быть запрещена'; exit 1; fi""")
@@ -278,6 +280,7 @@ task("exam","Ограничения и метка",
     "Используй --restart on-failure:2, --memory 64m, --pids-limit 64, --label release=7.",
     "docker run -d --name worker --restart on-failure:2 --memory 64m --pids-limit 64 --label release=7 busybox:1.36 sleep 3600",
     """set -eu
+docker inspect worker | jq -e '.[0] | .Config.Image=="busybox:1.36" and .Path=="sleep" and .Args==["3600"]' || { echo 'Ожидается busybox:1.36 с командой sleep 3600'; exit 1; }
 test "$(docker inspect -f '{{.State.Running}} {{.HostConfig.RestartPolicy.Name}} {{.HostConfig.RestartPolicy.MaximumRetryCount}}' worker)" = 'true on-failure 2'
 test "$(docker inspect -f '{{.HostConfig.Memory}}' worker)" = 67108864
 test "$(docker inspect -f '{{.HostConfig.PidsLimit}}' worker)" = 64

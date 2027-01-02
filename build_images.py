@@ -6,7 +6,7 @@ SPECS={
     "linux":("forge-linux:1","Dockerfile",()),
     "backend":("forge-backend:2","Dockerfile.backend",("backend-requirements.txt",)),
     "go":("forge-go:4","Dockerfile.go",("sdk/go.mod","sdk/go.sum","sdk/warm.go")),
-    "engine":("forge-engine:2","Dockerfile.engine",())
+    "engine":("forge-engine:3","Dockerfile.engine",())
 }
 
 def context(name,root=ROOT):

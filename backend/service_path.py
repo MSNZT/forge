@@ -427,6 +427,7 @@ docker exec blue wget -qO- http://127.0.0.1:8080/""",
     subject="Docker",env="docker",setup=cluster)
 network_check="""set -eu
 docker inspect -f '{{.Id}} {{.State.StartedAt}}' shop blue green | cmp - /tmp/instances
+docker inspect shop blue green | jq -e 'all(.[]; .State.Running and (.NetworkSettings.Ports // {} | all(.[]; . == null)))'
 for c in blue green; do
   docker inspect -f '{{with .NetworkSettings.Networks.private}}yes{{end}}' "$c" | grep -qx yes
   test -z "$(docker port "$c")"
@@ -438,6 +439,7 @@ def alias_check(active,other,version):
     return network_check+"""
 docker inspect -f '{{range .NetworkSettings.Networks.edge.Aliases}}{{println .}}{{end}}' ACTIVE | grep -qx catalog
 test "$(docker inspect -f '{{len .NetworkSettings.Networks}}' OTHER)" = 1
+test "$(docker inspect -f '{{len .NetworkSettings.Networks}}' ACTIVE)" = 2
 test "$(docker exec shop wget -T 3 -qO- http://catalog:8080/)" = VERSION
 """.replace("ACTIVE",active).replace("OTHER",other).replace("VERSION",version)
 
@@ -461,7 +463,8 @@ task("entry","Свой псевдоним в новой сети",
      """docker network create labnet
 docker run -d --name store --network labnet --network-alias store --network-alias cache busybox:1.36 sleep 3600""",
      '''set -eu
-test "$(docker inspect -f '{{.State.Running}}' store)" = true
+docker inspect store | jq -e '.[0] | .State.Running and .Config.Image=="busybox:1.36" and .Path=="sleep" and .Args==["3600"]'
+docker run --rm --network labnet busybox:1.36 sh -ec 'nslookup -type=A store >/dev/null; nslookup -type=A cache >/dev/null'
 for a in store cache; do
   docker inspect -f '{{range .NetworkSettings.Networks.labnet.Aliases}}{{println .}}{{end}}' store | grep -qx "$a"
 done
@@ -475,6 +478,9 @@ task("exam","Резервный адрес в edge",
 docker exec shop wget -T 3 -qO- http://backup:8080/ > backup.txt""",
      network_check+"""docker inspect -f '{{range .NetworkSettings.Networks.edge.Aliases}}{{println .}}{{end}}' green | grep -qx backup
 test "$(docker inspect -f '{{len .NetworkSettings.Networks}}' blue)" = 1
+test "$(docker inspect -f '{{len .NetworkSettings.Networks}}' green)" = 2
+docker exec shop wget -T 3 -qO- http://backup:8080/ > /tmp/live-backup
+cmp /tmp/live-backup backup.txt
 test "$(cat backup.txt)" = v2""")
 
 volume="""docker volume create source
@@ -500,29 +506,64 @@ tar -tf preview.tar""",
         ("Отдельное хранилище", "Том source переживает удаление подключённого контейнера. Повторное подключение этого же тома даёт доступ к текущим данным. Для восстановления вчерашнего состояния нужна независимая копия байтов на момент резервирования. Открой исходный том только для чтения и сохрани всё дерево, включая скрытые имена. При обходе через * файл .schema легко пропустить. Архивирование каталога через точку включает его содержимое целиком."),
         ("Расположение архива", "Если команда tar внутри контейнера выводит архив в стандартный поток, перенаправление > backup.tar после docker run выполняется внешней оболочкой. Файл появится в текущем каталоге лаборатории. Наоборот, перенаправление внутри строки sh -c относится к файловой системе контейнера. Для двоичного архива не выделяй псевдотерминал. При восстановлении через стандартный ввод параметр -i позволяет передать поток в контейнер."),
         ("Восстановление в пустой том", "Просмотри список членов архива. Проверь относительные пути и наличие .schema. Создай новый пустой том и распакуй архив туда. Если использовать заполненный том, старые файлы могут скрыть пропуск в архиве. Сравни значения, структуру каталогов и права, необходимые процессу для открытия файлов."),
-        ("Независимость копии", "После создания архива исходный том может измениться. Восстановление должно вернуть состояние на момент создания копии. Если вместо чтения архива скопировать нынешнее содержимое рабочего тома, получится уже другая версия. Убедись, что чтение восстановленных данных возможно даже без подключения исходного тома."),
+        ("Независимость копии", "Проверяй архив пробным восстановлением. Список tar -tf показывает имена, но по нему нельзя узнать, сохранилось ли содержимое orders/current. Представь, что в момент копирования в файле было 42, а затем приложение записало 99. Восстанови архив в пустой том и прочитай файл в обоих томах. Два значения 99 означают, что старое состояние не удалось получить. Два значения 42 могут означать, что ты перезаписал рабочий том. Ожидаемый результат — 42 в копии и 99 в рабочем томе. Убедись, что чтение восстановленных данных возможно даже без подключения исходного тома."),
         ("Согласованность снимка", "В лаборатории файлы неподвижны во время копирования. Для активно изменяемого набора файлов tar может прочитать части состояния в разные моменты. Для базы данных используй предусмотренный ею способ резервирования. При проверке восстановления учитывай ещё и допустимую потерю последних изменений и время возвращения сервиса в работу."),
     ],
     ("Как отличить резервную копию от второй ссылки на рабочие данные?", "Восстанови прошлое состояние в отдельный том и сравни его с текущим. Изменения в одном томе не должны отражаться в другом."),
     ("Архив за прошлую неделю","Восстановление прошло успешно, но отсутствуют вчерашние заказы. Что упустили?", "Помимо технической целостности проверь время последней успешной копии и допустимую потерю данных. Старая исправная копия может быть слишком старой для бизнеса."),
     subject="Docker",env="docker",setup=volume)
 archive="docker run --rm -v source:/data:ro busybox:1.36 tar -C /data -cf - . > backup.tar"
-verify_copy="""set -eu
-test -s backup.tar
-check_data='test "$(cat /data/.schema)" = 2 && test "$(cat /data/orders/current)" = 42 && test "$(cat /data/orders/previous)" = 180 && test -d /data/empty'
+
+
+def copy_check(filename, target=None, *, orders_only=False, current=42):
+    """Compare the source, an independent extraction and any restored volume."""
+    import shlex
+
+    def tree(value, partial=False):
+        commands = [
+            'cd /data',
+            'test -d orders',
+            'test -f orders/current',
+            'test -f orders/previous',
+            f'echo {value} | cmp - orders/current',
+            'echo 180 | cmp - orders/previous',
+            'test -z "$(find . -type l -print)"',
+        ]
+        if not partial:
+            commands += ['test -d empty', 'test -f .schema', 'echo 2 | cmp - .schema']
+        # Includes the root. Reject extra entries, even hidden files inside empty.
+        commands.append(f'test "$(find . -print | wc -l)" -eq {4 if partial else 6}')
+        return "; ".join(commands)
+
+    def verify_volume(name, value):
+        return f"""docker volume inspect {name} >/dev/null
+docker run --rm --network none -v {name}:/data:ro busybox:1.36 sh -ec {shlex.quote(tree(value))} || {{
+  echo 'Проверь состав и содержимое тома {name}, включая .schema и пустой каталог empty.'
+  exit 1
+}}
 """
+
+    extract = "mkdir /data; tar -C /data -xf -; " + tree(42, orders_only)
+    script = "set -eu\n" + verify_volume("source", current)
+    script += f"""test -s {filename}
+docker run --rm -i --network none busybox:1.36 sh -ec {shlex.quote(extract)} < {filename} || {{
+  echo 'Не удалось восстановить ожидаемое дерево из {filename}. Проверь tar -tf {filename}.'
+  exit 1
+}}
+"""
+    if target:
+        script += verify_volume(target, 42)
+    return script
+
+
 task("archive","Сохранить полное дерево","Создай tar-архив /lab/backup.tar из корня тома source. Сохрани всё дерево, включая .schema, orders и пустой каталог empty. Не добавляй внешний каталог data и не изменяй источник.\nПример\nПосле распаковки в /data путь /data/orders/current содержит 42, /data/orders/previous содержит 180, /data/.schema содержит 2. Существует каталог /data/empty.",
     "Для чтения тома используй временный busybox:1.36 с подключением :ro.","Передай tar точку вместо маски *.",archive,
-    verify_copy+"""docker run --rm -v source:/data:ro busybox:1.36 sh -ec "$check_data"
-docker run --rm -i busybox:1.36 sh -ec "mkdir /data; tar -C /data -xf -; $check_data" < backup.tar""")
+    copy_check("backup.tar"))
 task("restore","Восстановить вчерашний заказ","Восстанови /lab/backup.tar в корень нового именованного тома restored. Перенеси все файлы, включая .schema и пустой каталог empty. Сохрани архив и текущее содержимое рабочего тома source.\nПример\nВ restored файл orders/current содержит 42, в source тот же путь содержит 99. В восстановленном томе orders/previous содержит 180 и .schema содержит 2.",
     "Сравни номер заказа в двух томах.","Подключи restored для записи и передай поток в tar через docker run -i.",
     """docker volume create restored
 docker run --rm -i -v restored:/data busybox:1.36 tar -C /data -xf - < backup.tar""",
-    verify_copy+"""cmp backup.tar /tmp/original.tar
-docker volume inspect restored >/dev/null
-docker run --rm -v restored:/data:ro busybox:1.36 sh -ec "$check_data"
-docker run --rm -v source:/data:ro busybox:1.36 sh -ec 'test "$(cat /data/orders/current)" = 99 && test "$(cat /data/.schema)" = 2 && test "$(cat /data/orders/previous)" = 180 && test -d /data/empty'""",
+    copy_check("backup.tar", "restored", current=99) + "cmp backup.tar /tmp/original.tar",
     archive+"""
 cp backup.tar /tmp/original.tar
 docker run --rm -v source:/data busybox:1.36 sh -c 'echo 99 > /data/orders/current'""")
@@ -532,21 +573,13 @@ task("entry","Архив только заказов",
      "Укажи tar один каталог orders вместо точки.",
      "Подключи source только для чтения и передай orders как аргумент tar.",
      "docker run --rm -v source:/data:ro busybox:1.36 tar -C /data -cf - orders > audit.tar",
-     """set -eu
-test -s audit.tar
-docker run --rm -v source:/data:ro busybox:1.36 sh -ec 'test "$(cat /data/orders/current)" = 42 && test "$(cat /data/.schema)" = 2 && test -d /data/empty'
-docker run --rm -i busybox:1.36 sh -ec 'mkdir /out; tar -C /out -xf -; test "$(cat /out/orders/current)" = 42 && test "$(cat /out/orders/previous)" = 180 && test ! -e /out/.schema && test ! -d /out/empty' < audit.tar""")
+     copy_check("audit.tar", orders_only=True))
 
 task("exam","Восстановление в новый том",
-     "Создай /lab/restore.tar из всего содержимого тома source и восстанови его в новый именованный том restored2. Сохрани исходный том без изменений.\nПример\nВ restored2 есть .schema=2, orders/current=42, orders/previous=180 и пустой каталог orders? Проверь каталог empty.",
+     "Создай /lab/restore.tar из всего содержимого тома source и восстанови его в новый именованный том restored2. Сохрани исходный том без изменений.\nПример\nВ restored2 есть .schema=2, orders/current=42, orders/previous=180 и пустой каталог empty. Каталог orders содержит два файла. После распаковки restore.tar в пустой каталог должно получиться то же дерево.",
      "Создание и распаковка архива разделены: сначала tar, затем новый том.",
      "Создай том restored2 и распакуй в него поток архива через docker run -i.",
      """docker run --rm -v source:/data:ro busybox:1.36 tar -C /data -cf - . > restore.tar
 docker volume create restored2
 docker run --rm -i -v restored2:/data busybox:1.36 tar -C /data -xf - < restore.tar""",
-     """set -eu
-test -s restore.tar
-docker volume inspect restored2 >/dev/null
-check='test "$(cat /data/.schema)" = 2 && test "$(cat /data/orders/current)" = 42 && test "$(cat /data/orders/previous)" = 180 && test -d /data/empty'
-docker run --rm -v restored2:/data:ro busybox:1.36 sh -ec "$check"
-docker run --rm -v source:/data:ro busybox:1.36 sh -ec 'test "$(cat /data/orders/current)" = 42 && test "$(cat /data/.schema)" = 2'""")
+     copy_check("restore.tar", "restored2"))

@@ -1,5 +1,5 @@
 FROM docker:28-dind
-RUN apk add --no-cache bash coreutils nano grep && docker compose version
+RUN apk add --no-cache bash coreutils nano grep jq && docker compose version
 ENV DOCKER_HOST=unix:///var/run/docker.sock DOCKER_TLS_CERTDIR="" TERM=xterm-256color
 WORKDIR /lab
 # Keep docker:dind's entrypoint: it delegates cgroup v2 controllers before

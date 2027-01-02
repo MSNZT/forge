@@ -2,6 +2,7 @@ from pathlib import Path
 
 import backend
 from backend.spec import publish
+from backend.compose_checks import project_check
 import linux_assessments
 import git_assessments
 
@@ -38,6 +39,8 @@ for path in sorted(Path(__file__).with_name("lessons").glob("*.txt")):
         # Decode embedded newlines only after separating physical task records.
         slug, name, goal, note, hint, answer, check, *extra = row.replace("↵", "\n").split("~")
         uid = key + "-" + slug
+        if key == "15" and check == "@compose":
+            check = project_check(slug)
         assert (
             uid not in tasks
             and len(extra) <= 1

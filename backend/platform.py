@@ -268,9 +268,10 @@ task("entry","Запуск без сети",
     "Совмести флаги --network none --read-only --tmpfs /scratch --label stage=prod.",
     "docker run -d --name api --network none --read-only --tmpfs /scratch --label stage=prod busybox:1.36 sleep 3600",
     """set -eu
+docker inspect api | jq -e '.[0] | .Config.Image=="busybox:1.36" and .Path=="sleep" and .Args==["3600"]' || { echo 'Ожидается busybox:1.36 с командой sleep 3600'; exit 1; }
+docker exec api grep -q ' /scratch tmpfs ' /proc/mounts || { echo 'Проверь тип монтирования /scratch. Нужен tmpfs.'; exit 1; }
 test "$(docker inspect -f '{{.State.Running}} {{.HostConfig.NetworkMode}} {{.HostConfig.ReadonlyRootfs}}' api)" = 'true none true'
 docker inspect -f '{{index .Config.Labels "stage"}}' api | grep -qx prod
-docker inspect --format '{{with .HostConfig.Tmpfs}}{{.}}{{end}}' api | grep -q '/scratch'
 docker exec api sh -c 'echo ok > /scratch/ok && test "$(cat /scratch/ok)" = ok'""")
 
 task("exam","Журнал и срок остановки",
@@ -279,6 +280,7 @@ task("exam","Журнал и срок остановки",
     "Укажи --log-driver, два --log-opt и --stop-timeout.",
     "docker run -d --name api --log-driver json-file --log-opt max-size=1m --log-opt max-file=2 --stop-timeout 15 busybox:1.36 sleep 3600",
     """set -eu
+docker inspect api | jq -e '.[0] | .Config.Image=="busybox:1.36" and .Path=="sleep" and .Args==["3600"]' || { echo 'Ожидается busybox:1.36 с командой sleep 3600'; exit 1; }
 test "$(docker inspect -f '{{.HostConfig.LogConfig.Type}} {{index .HostConfig.LogConfig.Config "max-size"}} {{index .HostConfig.LogConfig.Config "max-file"}}' api)" = 'json-file 1m 2'
 test "$(docker inspect -f '{{.Config.StopTimeout}}' api)" = 15
 test "$(docker inspect -f '{{.State.Running}}' api)" = true""")

@@ -38,6 +38,41 @@ async def check_viewer(container):
         await viewer.close()
 
 
+# Mutations run only inside the disposable nested Docker environment, after
+# the reference solution passed. A valid model can disagree with live state.
+ENGINE_MUTATIONS = {
+    "15-entry": ("команда api изменена только в файле",
+                 "compose.yaml", """sed -i '/^  api:/,$s/3600/3601/g' compose.yaml"""),
+    "82-entry": ("параметры верны, команда api неверна",
+                 "compose.yaml", "sed -i 's/60/61/g' compose.yaml"),
+    "82-exam": ("команда worker не соответствует профилю jobs",
+                "compose.yaml", "sed -i 's/90/91/g' compose.yaml"),
+    "120-entry": ("в архив попал лишний файл",
+                  "audit.tar", "docker run --rm -v source:/data:ro busybox:1.36 tar -C /data -cf - orders .schema > audit.tar"),
+    "120-archive": ("в копии потерян пустой каталог",
+                    "backup.tar", "docker run --rm -v source:/data:ro busybox:1.36 tar -C /data -cf - orders .schema > backup.tar"),
+    "120-exam": ("архив повреждён при правильном томе",
+                 "restore.tar", "printf broken > restore.tar"),
+}
+
+
+async def check_engine_mutation(lab, uid, task):
+    reason, path, mutate = ENGINE_MUTATIONS[uid]
+    await lab.shell(f"cp {path} /tmp/reference-copy")
+    try:
+        await lab.shell(mutate)
+        await lab.shell(f"test -s {path} && ! cmp -s /tmp/reference-copy {path}")
+        if path == "compose.yaml":
+            await lab.shell("docker compose --profile '*' config -q")
+        if (await lab.check(task))[0]:
+            raise ValueError(f"Ошибочный зачёт — {reason}")
+    finally:
+        await lab.shell(f"mv /tmp/reference-copy {path}")
+    ok, detail = await lab.check(task)
+    if not ok:
+        raise ValueError(f"После возврата эталона проверка не прошла — {detail}")
+
+
 async def check_pg_scenarios(lab, uid, task):
     if uid == "94-exam":
         for qty, finish, expected in [(5,"commit",3),(5,"rollback",1),(6,"commit",0),(3,"rollback",3)]:
@@ -171,6 +206,9 @@ async def main(*, only_ids=None):
             ok, detail = await lab.check(t)
             if not ok:
                 raise ValueError(f"ответ завершился с {code}, {out}, {detail}")
+            if uid in ENGINE_MUTATIONS:
+                lab.stage = "Проверка ошибочного решения"
+                await check_engine_mutation(lab, uid, t)
             if uid == "18-limit":
                 # Inspect records the request even when runc cannot apply it.
                 lab.stage = "Проверка лимита памяти процесса api"

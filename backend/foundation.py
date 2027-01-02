@@ -1,4 +1,5 @@
 """Small work situations using real Git, local HTTP and the Compose parser."""
+from .compose_checks import profile_check
 from .spec import module, task, write
 
 module(80, "Git", "Две ветки, один файл",
@@ -130,7 +131,7 @@ module(82,"Docker","YAML для Compose","Прочитай конфигурац�
 
 В записи command: ["sleep", "60"] два элемента списка образуют имя программы и один аргумент. Поле environment можно представить как словарь имён и значений. Значения переменных окружения передаются процессу как строки. Если флаг должен содержать текст "false", поставь кавычки, чтобы YAML не разобрал его как логическое значение. Параметр read_only, напротив, ожидает логическое значение.
 
-У каждого сервиса собственная конфигурация. Если у api указано read_only: true, это не изменит поведение worker. Профиль позволяет включать необязательные компоненты. При обычном запуске сервис без profiles активен, а для профиля debug можно передать docker compose --profile debug up -d. Просмотри список сервисов с тем же набором параметров, который будешь использовать для запуска.
+У каждого сервиса собственная конфигурация. Если у api указано read_only: true, это не изменит поведение worker. Профиль позволяет добавить к обычному запуску вспомогательный сервис. Например, api работает постоянно, а отладочный worker нужен только при разборе ошибки. Помести profiles: [debug] внутрь worker. Сравни docker compose config --services и docker compose --profile debug config --services. В первом списке останется api, во втором появится и worker. Если явно указать worker в команде up, Compose может запустить его и без флага профиля. Поэтому успешный запуск отдельного сервиса ещё не доказывает правильность группировки.
 
 В выражении busybox:${VER:-1.36} Compose выбирает 1.36, если VER отсутствует или пуста. Форма ${VER:?задай VER} требует непустое значение. Команда VER=1.35 docker compose config --images покажет результат подстановки без скачивания образа. Подстановка в YAML и передача переменной в окружение контейнера — две отдельные операции. С помощью docker compose config -q можно проверить модель до запуска. Вывод полной конфигурации может содержать секреты.""",
        ('services:\n  api:\n    image: busybox:1.36\n    command: ["sleep", "60"]\n    environment:\n      REGION: "west"',
@@ -138,41 +139,29 @@ module(82,"Docker","YAML для Compose","Прочитай конфигурац�
        "Гарантирует ли корректный YAML запуск приложения?",
        "Нет. Нужно проверить схему Compose, доступность образа и фактическую работу процесса.",
        "docker", write("compose.yaml","services:\n  api:\n    image: busybox:1.36\n    command: [sleep, '60']"))
-for slug,title,goal,extra,check in [
-    ("env","Строка или флаг","В compose.yaml сохрани команду api и добавь в окружение сервиса DEBUG со строковым значением false. Проверь итоговую модель Compose. Контейнер запускать не требуется.\nПример\nВ нормализованном JSON в environment нужна пара \"DEBUG\":\"false\".",'    environment:\n      DEBUG: "false"',"""docker compose config --format json | tr -d '[:space:]' | grep -Fq '"DEBUG":"false"' """),
-    ("service","Профиль отладки","Сохрани api с его исходной командой в compose.yaml. Добавь сервис worker на busybox:1.36 с командой sleep 120 только в профиль debug. Запусти оба сервиса с включённым профилем.\nПример\nБез профиля список сервисов содержит только api. С профилем debug видны api и worker.",'  worker:\n    profiles: [debug]\n    image: busybox:1.36\n    command: ["sleep", "120"]',"""test "$(docker compose config --services)" = api && docker compose --profile debug config --services | grep -qx worker && test "$(docker inspect -f '{{.Config.Image}} {{.Path}} {{join .Args " "}}' "$(docker compose --profile debug ps -q worker)")" = 'busybox:1.36 sleep 120' && test -n "$(docker compose ps -q api)" """),
-    ("readonly","Файлы образа","В compose.yaml сохрани команду api и включи для него корневую файловую систему только для чтения. Запусти сервис с новой конфигурацией.\nПример\nУ контейнера api значение HostConfig.ReadonlyRootfs должно быть true.",'    read_only: true',"""test "$(docker inspect -f '{{.HostConfig.ReadonlyRootfs}}' "$(docker compose ps -q api)")" = true"""),
-    ("verify","Версия по умолчанию","В compose.yaml сохрани команду api. Подставляй тег busybox из переменной TAG. Если она не задана или пуста, используй 1.36. Не запускай контейнеры, проверь только модель Compose.\nПример\nTAG=1.35 → busybox:1.35\nTAG без значения → busybox:1.36",'    image: busybox:${TAG:-1.36}',
-     'test "$(TAG=1.35 docker compose config --images)" = busybox:1.35 && '
-     'test "$(TAG= docker compose config --images)" = busybox:1.36 && '
-     'test -z "$(docker compose ps -aq)"')]:
+for slug,title,goal,extra in [
+    ("env","Строка или флаг","В compose.yaml сохрани команду api и добавь в окружение сервиса DEBUG со строковым значением false. Проверь итоговую модель Compose. Контейнер запускать не требуется.\nПример\nВ нормализованном JSON в environment нужна пара \"DEBUG\":\"false\".",'    environment:\n      DEBUG: "false"'),
+    ("service","Профиль отладки","Сохрани api с его исходной командой в compose.yaml. Добавь сервис worker на busybox:1.36 с командой sleep 120 только в профиль debug. Запусти оба сервиса с включённым профилем.\nПример\nБез профиля список сервисов содержит только api. С профилем debug видны api и worker.",'  worker:\n    profiles: [debug]\n    image: busybox:1.36\n    command: ["sleep", "120"]'),
+    ("readonly","Файлы образа","В compose.yaml сохрани команду api и включи для него корневую файловую систему только для чтения. Запусти сервис с новой конфигурацией.\nПример\nУ контейнера api значение HostConfig.ReadonlyRootfs должно быть true.",'    read_only: true'),
+    ("verify","Версия по умолчанию","В compose.yaml сохрани команду api. Подставляй тег busybox из переменной TAG. Если она не задана или пуста, используй 1.36. Не запускай контейнеры, проверь только модель Compose.\nПример\nTAG=1.35 → busybox:1.35\nTAG без значения → busybox:1.36",'    image: busybox:${TAG:-1.36}'),
+]:
     config = "services:\n  api:\n" + ("" if slug=="verify" else "    image: busybox:1.36\n") + '    command: ["sleep", "60"]\n' + extra
     task(slug,title,goal,
          "Для отступов используй только пробелы.",
          {"env":"Добавь environment под api.","service":"У worker укажи profiles: [debug]. Активируй профиль через --profile debug.","readonly":"Параметр read_only принимает логическое значение.","verify":"Синтаксис значения по умолчанию — ${TAG:-1.36}."}[slug],
          write("compose.yaml",config)+("\ndocker compose up -d" if slug=="readonly" else "\ndocker compose --profile debug up -d" if slug=="service" else ""),
-         "docker compose config -q && docker compose config --services | grep -qx api && docker compose config --format json | tr -d '[:space:]' | grep -Fq '\"command\":[\"sleep\",\"60\"]' && "+check)
+         profile_check(slug))
 
 task("entry","Отладка и только чтение",
     "В compose.yaml опиши сервис api на busybox:1.36 с командой sleep 60, переменной DEBUG со значением false, окружением MODE=prod и корневой файловой системой только для чтения. Контейнеры не запускай, проверь конфигурацию через docker compose config.\nПример\nВ нормализованной конфигурации есть DEBUG=\"false\", MODE=prod и read_only=true.",
     "Для строкового false нужны кавычки; read_only принимает логическое значение.",
     "Запиши compose.yaml и выполни docker compose config --format json.",
     write("compose.yaml", "services:\n  api:\n    image: busybox:1.36\n    command: [\"sleep\", \"60\"]\n    read_only: true\n    environment:\n      DEBUG: \"false\"\n      MODE: prod\n"),
-    """set -eu
-docker compose config -q
-test "$(docker compose config --services)" = api
-docker compose config --format json | tr -d '[:space:]' | grep -Fq '"DEBUG":"false"'
-docker compose config --format json | tr -d '[:space:]' | grep -Fq '"MODE":"prod"'
-docker compose config --format json | tr -d '[:space:]' | grep -Fq '"read_only":true'""")
+    profile_check("entry"))
 
 task("exam","Профиль задач",
     "В compose.yaml сохрани сервис api на busybox:1.36 с командой sleep 60. Добавь сервис worker на busybox:1.36 с командой sleep 90, доступный только в профиле jobs. Запускать контейнеры не требуется.\nПример\ndocker compose config --services содержит только api. С --profile jobs видны api и worker.",
     "Профиль задаётся списком внутри сервиса worker.",
     "Добавь profiles: [jobs] и проверь с docker compose --profile jobs config --services.",
     write("compose.yaml", "services:\n  api:\n    image: busybox:1.36\n    command: [\"sleep\", \"60\"]\n  worker:\n    profiles: [jobs]\n    image: busybox:1.36\n    command: [\"sleep\", \"90\"]\n"),
-    """set -eu
-docker compose config -q
-test "$(docker compose config --services)" = api
-docker compose --profile jobs config --services | grep -qx worker
-test "$(docker compose --profile jobs config --images | sort | tr '\n' ' ')" = 'busybox:1.36 busybox:1.36 '
-docker compose --profile jobs config --format json | tr -d '[:space:]' | grep -Fq '"command":["sleep","60"]'""")
+    profile_check("exam"))
