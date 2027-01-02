@@ -382,6 +382,22 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
                 )
             )
 
+    def test_kind_contracts(self):
+        for uid in ("72-service", "72-selector", "72-exam",
+                    "154-selector", "154-port", "154-entry"):
+            with self.subTest(uid=uid):
+                task = tasks[uid]
+                self.assertTrue(task["kind"])
+                for step in ("ownerReferences", "targetRef.uid", "podIPs",
+                             "endpointslices", "kubectl run", "forge-route-check-missing",
+                             "kubectl delete pod"):
+                    self.assertIn(step, task["check"])
+        for uid in ("72-undo", "154-rollback", "154-exam"):
+            with self.subTest(uid=uid):
+                self.assertIn("> original.json", tasks[uid]["setup"])
+                self.assertIn("diff -u original.json", tasks[uid]["check"])
+                self.assertIn("updatedReplicas==1", tasks[uid]["check"])
+
     def test_syntax(self):
         for uid, t in tasks.items():
             for key in ("setup", "check", "run"):

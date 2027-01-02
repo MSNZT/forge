@@ -1,4 +1,5 @@
 """Additional on-call shifts. Each shift unlocks after its prerequisite lessons."""
+from .kube_checks import endpoint_check, rollback_setup, rollback_check, rollout
 from .authoring import add_lesson, prediction, opening_item, case_study, flag
 from .spec import modules, tasks, task, write
 from .projects import proxy150_base, nginx_check, release_setup
@@ -612,13 +613,15 @@ shift154 = add_lesson(
     "Разбери Service без адресов, неверную пробу готовности, неправильный targetPort и откат Deployment.",
     [
         "В Kubernetes желаемое состояние хранится в объектах API, а контроллеры постепенно приводят к нему Pod. Deployment создаёт ReplicaSet и Pod, Service выбирает Pod по меткам. Если Service не находит адреса, сначала сравни selector сервиса с метками Pod: kubectl get pods --show-labels и kubectl get svc -o yaml. Посмотри kubectl get endpointslices -o yaml. Пустой список endpoints и адрес с conditions.ready=false требуют разных действий. В первом случае проверь метки и наличие Pod. Во втором контроллер уже нашёл Pod, но тот пока не готов принимать обычный трафик.",
+        "Как проверить путь целиком? В заданиях на Service временный Pod отправляет запрос по ClusterIP на порт 80. Для заведомо отсутствующего файла httpd возвращает HTTP 404. Такой ответ подтверждает, что сервер получил запрос и разобрал его. Тайм-аут означает, что ответа не дождались. Сначала проверь готовность Pod и порт в EndpointSlice, затем сравни его с портом процесса. Поскольку запрос идёт по IP, эта проверка не выявит ошибку DNS.",
         "Проба готовности readinessProbe решает, включать ли Pod в адреса Service. tcpSocket проверяет только открытие соединения на указанном порту; она не подтверждает статус HTTP и содержимое ответа. Если в шаблоне указан неверный порт, контейнер работает, но остаётся NotReady, и адрес может оставаться в EndpointSlice с ready=false. При обновлении старая реплика тем временем может оставаться готовой. Сравни kubectl get rs и kubectl describe pods, чтобы увидеть, какая версия проходит пробу. Исправлять нужно шаблон Deployment, а не отдельный Pod: контроллер пересоздаст Pod из шаблона.",
         "Service публикует порт для клиента и передаёт его в targetPort на Pod. В задании приложение httpd слушает 8080; Service с port 80 и targetPort 8081 принимает запросы, но не может доставить их приложению. Проверь поля ports[0].port и ports[0].targetPort через kubectl get svc -o jsonpath. Исправление делай точечным patch, сохраняя UID и остальные поля.",
         "Неудачный выпуск в Deployment проявляется как новая ревизия, чьи Pod завершаются с ошибкой. Старые реплики могут продолжать работать. Например, READY 1/1 показывает одну готовую реплику, но она может принадлежать предыдущему ReplicaSet. Сравни шаблон с командой запущенного Pod и посмотри, завершился ли rollout. Команда kubectl rollout history показывает ревизии, kubectl rollout undo возвращает предыдущий шаблон. После отката дождись rollout status и проверь и число готовых реплик, и команду контейнера. Откат не отменяет миграции базы данных, поэтому его планируют заранее.",
-        "Одноузловой кластер kind удобен для отработки объектов, но не показывает потерю узла. Для смены достаточно проверить объекты API, события и готовность Pod. После задания кластер удаляется, поэтому сохраняй команды и вывод в заметках.",
+        "Одноузловой кластер kind удобен для отработки объектов, но не показывает потерю узла. В заданиях на Service проверка дополнительно запускает клиентский Pod и удаляет его после запроса. После задания кластер удаляется, поэтому сохраняй команды и вывод в заметках.",
     ],
     [
         "Selector и готовность Pod",
+        "Проверка маршрута по HTTP",
         "Проба готовности",
         "Порт Service",
         "Откат Deployment",
@@ -672,7 +675,6 @@ def kube_task(slug, title, goal, note, hint, answer, check, setup=":", review=""
         modules[-1]["items"][-1]["review"] = review
 
 
-kube_wait = "kubectl rollout status deployment/api --timeout=85s"
 kube_web = """kubectl create deployment web --image=busybox:1.36 -- httpd -f -p 8080
 kubectl rollout status deployment/web --timeout=85s
 kubectl expose deployment web --port=80 --target-port=8080
@@ -680,46 +682,9 @@ kubectl get deploy web -o json | jq -S '[.metadata.uid,.spec]' > web-deployment.
 kubectl get svc web -o json | jq -S '[.metadata.uid,.spec]' > web-service.json"""
 
 
-def endpoint_check(service):
-    return """for i in {1..25}; do
-  pods=$(kubectl get pods -l app=SERVICE -o json | jq -c '[.items[] |
-    select(.metadata.deletionTimestamp==null and .status.phase=="Running") |
-    select(any(.status.conditions[]?; .type=="Ready" and .status=="True")) |
-    .metadata.uid]')
-  if kubectl get endpointslices -l kubernetes.io/service-name=SERVICE -o json |
-      jq -e --argjson pods "$pods" 'any(.items[];
-        any(.ports[]?; .port==8080 and .protocol=="TCP") and
-        any(.endpoints[]?; .conditions.ready==true and
-            .targetRef.kind=="Pod" and (.targetRef.uid as $id | $pods | index($id)!=null)))' >/dev/null
-  then exit 0; fi
-  sleep 1
-done
-echo 'Нет готового адреса Pod приложения SERVICE на TCP 8080. Проверь selector, targetPort и готовность Pod.'
-exit 1""".replace("SERVICE", service)
-
-
 kube_service_check = """kubectl get svc web -o json | jq -S '[.metadata.uid,.spec]' | diff -u web-service.json -
 kubectl get deploy web -o json | jq -S '[.metadata.uid,.spec]' | diff -u web-deployment.json -
 """ + endpoint_check("web")
-
-
-def rollback_setup(name, seconds):
-    return f"""kubectl create deployment {name} --image=busybox:1.36 -- sleep {seconds}
-kubectl rollout status deployment/{name} --timeout=85s
-kubectl get deploy {name} -o json | jq -S '[.metadata.uid,.spec.template,.spec.replicas]' > original.json
-kubectl patch deploy {name} --type=json -p '[{{"op":"replace","path":"/spec/template/spec/containers/0/command","value":["sh","-c","exit 1"]}}]'
-for i in {{1..30}}; do
-  if kubectl get rs -l app={name} -o json | jq -e 'any(.items[]; .spec.template.spec.containers[0].command==["sh","-c","exit 1"])' >/dev/null
-  then break; fi
-  sleep 1
-done
-kubectl get rs -l app={name} -o json | jq -e '(.items | length)>=2'"""
-
-
-def rollback_check(name):
-    return f"""kubectl get deploy {name} -o json | jq -S '[.metadata.uid,.spec.template,.spec.replicas]' | diff -u original.json -
-kubectl rollout status deployment/{name} --timeout=85s
-kubectl get deploy {name} -o json | jq -e '.status.observedGeneration>=.metadata.generation and .status.updatedReplicas==1 and .status.readyReplicas==1 and .status.availableReplicas==1'"""
 
 
 kube_task(
@@ -749,8 +714,7 @@ kube_task(
     """kubectl patch deploy api --type=json -p '[{"op":"replace","path":"/spec/template/spec/containers/0/readinessProbe/tcpSocket/port","value":8080}]'
 kubectl rollout status deployment/api --timeout=85s""",
     """kubectl get deploy api -o json | jq -S '[.metadata.uid,.spec]' | diff -u expected-probe.json -
-""" + kube_wait + """
-kubectl get deploy api -o json | jq -e '.status.readyReplicas==1'""",
+""" + rollout("api"),
     kube_probe_setup,
     review="Проверка готовности должна проверять тот порт и протокол, которые реально обслуживает приложение. Неверная проба исключает Pod из выдачи.",
 )
@@ -771,7 +735,7 @@ kubectl patch svc web --type=json -p '[{"op":"replace","path":"/spec/ports/0/tar
 kube_task(
     "rollback",
     "Плохая ревизия Deployment",
-    "Новая ревизия Deployment api запускает команду, которая сразу завершается с ошибкой. Откати шаблон к предыдущей рабочей ревизии и дождись успешного rollout. Проверь, что команда контейнера снова sleep 3600 и реплика готова.\nПример\nkubectl rollout history deployment/api содержит две ревизии\nПосле отката command равен [sleep 3600], readyReplicas равен 1",
+    "Новая ревизия Deployment api запускает команду, которая сразу завершается с ошибкой. Восстанови шаблон предыдущей рабочей ревизии в том же Deployment с одной репликой и дождись успешного rollout. Проверь, что команда контейнера снова sleep 3600 и реплика готова.\nПример\nkubectl rollout history deployment/api содержит две ревизии\nПосле отката command равен [sleep 3600], readyReplicas равен 1",
     "Старые Pod могут оставаться доступными во время неудачного обновления.",
     "Посмотри rollout history, затем выполни kubectl rollout undo deployment/api.",
     """kubectl rollout undo deployment/api
@@ -914,13 +878,10 @@ def _kube_assess(lesson_id, slug, title, goal, note, hint, answer, check, setup=
 
 
 _kube_cache_check = """kubectl get deploy cache -o json | jq -e '.spec.template.spec.containers[0].image=="busybox:1.36" and .spec.template.spec.containers[0].command==["httpd","-f","-p","8080"] and .spec.template.spec.containers[0].readinessProbe.tcpSocket.port==8080'
-kubectl rollout status deployment/cache --timeout=85s
-kubectl get deploy cache -o json | jq -e '.status.readyReplicas==1'
-kubectl get svc cache -o json | jq -e '.spec.type=="ClusterIP" and .spec.selector.app=="cache" and any(.spec.ports[]; .port==80 and .targetPort==8080)'
-""" + endpoint_check("cache")
+""" + rollout("cache") + "\n" + endpoint_check("cache")
 _kube_assess(
     154, "entry", "Сервис с проверкой сокета",
-    "Создай Deployment cache с одной репликой busybox:1.36 и командой httpd -f -p 8080. Добавь первому контейнеру readinessProbe tcpSocket на порт 8080. Создай Service cache типа ClusterIP, выбирающий Pod с меткой app=cache, с port 80 и targetPort 8080. Дождись готовности реплики и появления адреса в EndpointSlice.\nПример\nkubectl get deploy cache показывает READY 1/1\nВ шаблоне readinessProbe.tcpSocket.port равен 8080\nService cache направляет порт 80 на 8080.",
+    "Создай Deployment cache с одной репликой busybox:1.36 и командой httpd -f -p 8080. Добавь первому контейнеру readinessProbe tcpSocket на порт 8080. Создай Service cache типа ClusterIP, выбирающий Pod с меткой app=cache, с портом TCP 80 и числовым targetPort 8080. Дождись готовности реплики и появления адреса в EndpointSlice.\nПример\nkubectl get deploy cache показывает READY 1/1\nВ шаблоне readinessProbe.tcpSocket.port равен 8080\nService cache направляет порт 80 на 8080.",
     "Сначала создай Deployment, затем добавь пробу в шаблон и опубликуй сервис.",
     "Создай deployment и service, а пробу добавь JSON Patch в /spec/template/spec/containers/0/readinessProbe.",
     """kubectl create deployment cache --image=busybox:1.36 -- httpd -f -p 8080
@@ -933,7 +894,7 @@ kubectl expose deployment cache --port=80 --target-port=8080""",
 
 _kube_assess(
     154, "exam", "Откат worker",
-    "Новая ревизия Deployment worker запускает команду, которая сразу завершается с ошибкой. Откати шаблон к предыдущей рабочей ревизии и дождись успешного rollout. Проверь, что команда контейнера снова состоит из sleep и 900, а реплика готова.\nПример\nkubectl rollout history deployment/worker содержит две ревизии\nПосле отката command равен [sleep 900], readyReplicas равен 1.",
+    "Новая ревизия Deployment worker запускает команду, которая сразу завершается с ошибкой. Восстанови шаблон предыдущей рабочей ревизии в том же Deployment с одной репликой и дождись успешного rollout. Проверь, что команда контейнера снова состоит из sleep и 900, а реплика готова.\nПример\nkubectl rollout history deployment/worker содержит две ревизии\nПосле отката command равен [sleep 900], readyReplicas равен 1.",
     "Старые Pod не отменяют необходимости вернуть шаблон Deployment.",
     "Посмотри rollout history и выполни kubectl rollout undo deployment/worker.",
     "kubectl rollout undo deployment/worker\nkubectl rollout status deployment/worker --timeout=85s",
