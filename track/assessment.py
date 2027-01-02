@@ -559,7 +559,7 @@ variant(55, "exam", "Пауза перед повтором",
     }""")
 
 variant(64, "entry", "Следующий offset",
-        "После пакетной обработки записей с позициями от first до last включительно нужно сохранить следующий offset. Верни last+1. Если пакет пуст (last < first) верни first. Если first отрицателен, верни 0. Записи считаются успешно обработанными в порядке возрастания.\nПример\nNextOffset(10, 10) → 11\nNextOffset(4, 3) → 4\nNextOffset(-3, 2) → 3",
+        "Рассчитай следующую позицию чтения для одного раздела Kafka. Сначала замени отрицательный first на 0. Если last меньше полученного начала, пакет пуст и нужно вернуть это начало. Иначе все записи от начала до last включительно успешно обработаны по порядку. Верни last + 1. Результат помещается в int.\nПример\nNextOffset(10, 10) → 11\nNextOffset(4, 3) → 4\nNextOffset(-3, 2) → 3",
         "NextOffset(first, last int) int",
         """if first<0 { first=0 }
     if last<first { return first }
@@ -569,7 +569,7 @@ variant(64, "entry", "Следующий offset",
     }""")
 
 variant(64, "exam", "Повторная доставка ключей",
-        "На вход приходят идентификаторы событий events в порядке доставки. Верни срез уникальных идентификаторов в порядке первого появления. Пустой вход даёт nil. Вход не меняй. Время линейное по числу событий.\nПример\n[\"a\",\"b\",\"a\",\"c\",\"b\"] → [\"a\",\"b\",\"c\"]",
+        "На вход приходят идентификаторы событий events в порядке доставки. Верни срез уникальных идентификаторов в порядке первого появления. Для nil и пустого среза верни nil. Сравнивай строки точно, без изменения регистра. Пустая строка тоже считается идентификатором в этой задаче. Вход не меняй. Время линейное по числу событий.\nПример\n[\"a\",\"b\",\"a\",\"c\",\"b\"] → [\"a\",\"b\",\"c\"]",
         "UniqueEvents(events []string) []string",
         """if len(events)==0 { return nil }
     seen:=make(map[string]bool,len(events))
@@ -587,7 +587,7 @@ variant(64, "exam", "Повторная доставка ключей",
         test_imports="")
 
 variant(65, "entry", "Глубина очереди",
-        "В очереди ready сообщений, а обработчик забрал taken и ещё не подтвердил их. Верни размер доступной для новых доставок глубины с учётом неподтверждённых: ready - taken, но не меньше 0. Если ready или taken отрицательны, верни -1.\nПример\nAvailable(12, 4) → 8\nAvailable(3, 5) → 0",
+        "В начале интервала в очереди было ready доступных сообщений. После этого обработчики получили taken сообщений без подтверждения. Новых публикаций, возвратов и удалений за интервал не было. Сколько сообщений остаётся для выдачи? Верни ready − taken, ограничив результат снизу нулём. Для отрицательного аргумента верни -1. Если смотришь на текущее messages_ready в RabbitMQ, выданные сообщения там уже не учитываются.\nПример\nAvailable(12, 4) → 8\nAvailable(3, 5) → 0",
         "Available(ready, taken int) int",
         """if ready<0 || taken<0 { return -1 }
     left:=ready-taken
@@ -598,7 +598,7 @@ variant(65, "entry", "Глубина очереди",
     }""")
 
 variant(65, "exam", "Проверка маршрута",
-        "Маршрут состоит из сегментов, разделённых точкой, например billing.paid.vip. Верни true, если все сегменты непусты и каждый состоит только из строчных латинских букв, цифр или дефиса. Пустая строка и двойная точка запрещены. Верхний регистр недопустим.\nПример\nValidRoute(\"billing.paid\") → true\nValidRoute(\"billing..paid\") → false\nValidRoute(\"Billing.paid\") → false",
+        "Проверь соглашение приложения об именах routing key. Это правило нашего сервиса, сам RabbitMQ допускает и другие ключи. Маршрут состоит из сегментов, разделённых точкой, например billing.paid.vip. Верни true, если все сегменты непусты и каждый состоит только из строчных латинских букв, цифр или дефиса. Пустая строка и двойная точка запрещены. Верхний регистр недопустим.\nПример\nValidRoute(\"billing.paid\") → true\nValidRoute(\"billing..paid\") → false\nValidRoute(\"Billing.paid\") → false",
         "ValidRoute(route string) bool",
         """if route=="" { return false }
     part:=0
@@ -2306,7 +2306,7 @@ return n == 1, err""",
         """    db,err:=sql.Open("postgres","sslmode=disable")
     if err!=nil { t.Fatal(err) }
     defer db.Close()
-    _,err=db.Exec("TRUNCATE events; INSERT INTO events(id,order_id,sent) OVERRIDING SYSTEM VALUE VALUES (81,3,false),(82,4,true),(5000000000,6,false)")
+    _,err=db.Exec("TRUNCATE events; INSERT INTO events(id,order_id,sent) OVERRIDING SYSTEM VALUE VALUES (81,3,false),(82,4,true),(83,1,false),(5000000000,6,false)")
     if err!=nil {t.Fatal(err)}
     ctx:=context.Background()
     confirm:=func(id int64,want bool){
@@ -2341,8 +2341,9 @@ return n == 1, err""",
     if changed!=1 { t.Fatalf("из восьми подтверждений true вернули %d, ожидалось одно",changed) }
     confirm(81,false)
     confirm(5000000000,true)
+    confirm(5000000000,false)
     var valid bool
-    err=db.QueryRow("SELECT count(*)=3 AND bool_and(sent IS TRUE AND (id,order_id) IN ((81,3),(82,4),(5000000000,6))) FROM events").Scan(&valid)
+    err=db.QueryRow("SELECT count(*)=4 AND bool_and(sent IS NOT DISTINCT FROM (id<>83) AND (id,order_id) IN ((81,3),(82,4),(83,1),(5000000000,6))) FROM events").Scan(&valid)
     if err!=nil || !valid {t.Fatalf("Проверь сохранность id, order_id и флагов отправки: %v",err)}""",
         types=_db_types, test_imports=_db_imports+'\n    "errors"')
 

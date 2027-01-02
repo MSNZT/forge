@@ -41,6 +41,14 @@ async def check_viewer(container):
 # Mutations run only inside disposable labs, after
 # the reference solution passed. A valid model can disagree with live state.
 FILE_MUTATIONS = {
+    "64-batch": ("потерян повторный статус", "solution.go",
+                 "sed -i '/for _, s := range states {/a if len(a)>0 { if string(a[len(a)-1].Value)==s {continue} }' solution.go"),
+    "65-dlx": ("валидатор вызывается дважды", "solution.go",
+               "sed -i 's/if valid(d.Body)/valid(d.Body); if valid(d.Body)/' solution.go"),
+    "66-relay": ("проигнорирована ошибка записи sent", "solution.go",
+                 "sed -i '/_, e := db.ExecContext/,$s/return e$/_ = e; return nil/' solution.go"),
+    "66-inbox": ("сравнение по телу вместо MessageId", "solution.go",
+                 "sed -i 's/d.MessageId/string(d.Body)/g' solution.go"),
     "22-entry": ("пропущен NOT NULL у суммы платежа", "migration.sql",
                  "sed -i 's/amount int NOT NULL/amount int/' migration.sql"),
     "22-exam": ("вместо первичного ключа задана только уникальность", "migration.sql",
@@ -74,8 +82,11 @@ async def check_file_mutation(lab, uid, task):
         await lab.shell(f"test -s {path} && ! cmp -s /tmp/reference-copy {path}")
         if path == "compose.yaml":
             await lab.shell("docker compose --profile '*' config -q")
-        if (await lab.check(task))[0]:
+        accepted, detail = await lab.check(task)
+        if accepted:
             raise ValueError(f"Ошибочный зачёт — {reason}")
+        if path == "solution.go" and "--- FAIL: TestBrokerScenario" not in detail:
+            raise ValueError(f"Не удалось подтвердить причину отказа ({reason}): {detail}")
     finally:
         await lab.shell(f"mv /tmp/reference-copy {path}")
     ok, detail = await lab.check(task)

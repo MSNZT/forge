@@ -278,6 +278,23 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
             body = check.split("<<'FORGE_CLI'\n", 1)[1].split("\nFORGE_CLI", 1)[0]
             compile(body, uid, "exec")
 
+    def test_broker_scenarios(self):
+        from track.broker_checks import KAFKA, RABBIT, CASES
+        lessons = [m for m in modules if m["id"] in {"64", "65", "66"}]
+        practice = {item["id"] for m in lessons for item in m["items"]}
+        self.assertEqual(practice, set(KAFKA) | set(RABBIT))
+        self.assertEqual(set(CASES), {"64-entry","64-exam","65-entry","65-exam","66-entry"})
+        for uid in practice:
+            with self.subTest(uid=uid):
+                task = tasks[uid]
+                self.assertEqual(task["services"], ["kafka" if uid in KAFKA else "rabbit"])
+                for key in ("setup", "check"):
+                    self.assertEqual(task[key].count("func TestBrokerScenario("), 1)
+                    self.assertIn("func TestContract(", task[key])
+                if uid.startswith("66-"):
+                    self.assertIn("initdb -D /tmp/forgepg", task["setup"])
+        self.assertIn("initdb -D /tmp/forgepg", tasks["66-exam"]["setup"])
+
     def test_algorithm_assessments(self):
         from track.algorithm_checks import CASES
         lessons = [*range(42, 52), *range(130, 134)]

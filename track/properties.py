@@ -1,9 +1,11 @@
 """Additional reproducible contracts assembled alongside hand-written examples."""
 
 from .algorithm_checks import CASES as ALGORITHM_CASES
+from .broker_checks import CASES as BROKER_CASES, additional_test
 
 CASES = {
     **ALGORITHM_CASES,
+    **BROKER_CASES,
     "76-add": ("Сумма заказа", """
         fee := rng.Intn(250)
         check([]int{a,fee}, Total(a,fee), a+fee)
@@ -351,6 +353,7 @@ func TestAdditionalInputs(t *testing.T) {
 """
 
 def extend(uid, source):
+    source += additional_test(uid)
     if uid == "45-balance":
         imports, body = 'import forgeStrings "strings"', BRACKETS
     elif uid in CASES:
