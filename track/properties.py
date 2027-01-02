@@ -120,6 +120,180 @@ for key, name, fn, step in [
         check("вход после изменения результата",input,src)
     """.replace("STEP",step).replace("FN",fn))
 
+# These Go variants already import reflect via assessment.variant.
+CASES.update({
+    "69-entry": ("Ограничение числа исполнителей", """
+        cpus:=1+rng.Intn(32)
+        requests:=[]int{-a-1,0,1,cpus-1,cpus,cpus+1,a}
+        for _,n:=range requests {
+            want:=cpus
+            if n>0 && n<cpus {want=n}
+            check([]int{n,cpus},ClampProcs(n,cpus),want)
+        }
+    """),
+    "69-exam": ("Граница кучи и округление", """
+        live:=rng.Intn(1<<30)
+        if i<4 {live=[]int{0,1,101,1<<30}[i]}
+        for _,pct:=range []int{-a,0,1,99,100,1000,1001,a} {
+            p:=max(0,min(1000,pct))
+            want:=live+(live/100)*p+(live%100)*p/100
+            check([]int{live,pct},HeapGoal(live,pct),want)
+        }
+    """),
+    "85-entry": ("Бюджет на границе", """
+        total:=rng.Intn(60001)
+        spent:=rng.Intn(total+1)
+        for _,reserve:=range []int{a,total-spent,min(total-spent+1,60000),60000} {
+            check([]int{total,spent,reserve},BudgetLeft(total,spent,reserve),max(0,total-spent-reserve))
+        }
+    """),
+    "86-exam": ("Снимок без захвата слота", """
+        capacity:=1+rng.Intn(24)
+        busy:=i%(capacity+1)
+        slots:=make(chan struct{},capacity)
+        for j:=0;j<busy;j++ {slots<-struct{}{}}
+        n,ok:=FreeSlots(slots)
+        check([]int{capacity,busy},n,capacity-busy)
+        check("доступность",ok,busy<capacity)
+        check("занято после вызова",len(slots),busy)
+    """),
+    "93-entry": ("Границы сетевой длины", """
+        size:=rng.Intn(1400)
+        if i<7 {size=[]int{0,1,255,256,1024,1025,65535}[i]}
+        raw:=[]byte{byte(size>>8),byte(size),byte(a)}
+        original:=append([]byte(nil),raw...)
+        n,ok:=FrameSize(raw)
+        valid:=size>=1 && size<=1024
+        check(size,ok,valid)
+        if !valid {size=0}
+        check(original,n,size)
+        check("сохранность заголовка",raw,original)
+    """),
+    "93-exam": ("Полный кадр, обрыв и следующий кадр", """
+        n:=1+rng.Intn(1024)
+        if i<5 {n=[]int{1,255,256,1024,1025}[i]}
+        body:=make([]byte,n)
+        rng.Read(body)
+        packet:=append([]byte{byte(n>>8),byte(n)},body...)
+        tail:=[]byte{0,1,byte(a)}
+        for _,limit:=range []int{0,1,2,len(packet)-1,len(packet),len(packet)+3} {
+            raw:=append(append([]byte{},packet...),tail...)[:limit]
+            snapshot:=string(raw)
+            got,rest,ok:=TakeFrame(raw)
+            check("исходный буфер изменён",string(raw)==snapshot,true)
+            input:=[]int{n,limit}
+            valid:=n<=1024 && limit>=len(packet)
+            check(input,ok,valid)
+            if !valid {
+                check(input,got,"")
+                check(input,rest,[]byte(nil))
+                continue
+            }
+            if got!=string(body) {t.Fatalf("Длина %d: тело кадра изменено",n)}
+            check(input,string(rest),snapshot[2+n:])
+        }
+    """),
+    "121-entry": ("Младший байт и старший байт", """
+        expected:=rng.Intn(65536)
+        if i<4 {expected=[]int{0,255,256,65535}[i]}
+        data:=[]byte{byte(expected),byte(expected>>8),byte(a)}
+        before:=string(data)
+        got,ok:=Little(data)
+        check(expected,ok,true)
+        check(expected,got,uint16(expected))
+        check("вход",string(data),before)
+    """),
+    "121-exam": ("Общий байт и касание границ", """
+        x,y:=rng.Intn(20),rng.Intn(20)
+        n,m:=rng.Intn(12),rng.Intn(12)
+        shared:=false
+        for j:=x;j<x+n;j++ { if j>=y && j<y+m {shared=true} }
+        for _,base:=range []uint64{0,1<<63,^uint64(0)-32} {
+            u,v:=base+uint64(x),base+uint64(y)
+            check([]uint64{u,uint64(n),v,uint64(m)},Overlap(u,uint64(n),v,uint64(m)),shared)
+        }
+    """),
+    "123-entry": ("Чередование независимых замыканий", """
+        start:=[]int{a,-a,a}
+        add:=[]func(int)int{NewAdder(a),NewAdder(-a),NewAdder(a)}
+        for j:=0;j<12;j++ {
+            k,d:=rng.Intn(3),rng.Intn(201)-100
+            start[k]+=d
+            check([]int{i,j,k,d},add[k](d),start[k])
+        }
+    """),
+    "123-exam": ("Буфер с резервом и без него", """
+        n:=i%19
+        data:=make([]byte,n,n+i%3)
+        rng.Read(data)
+        before:=string(data)
+        flag:=byte(a%2)
+        got:=AppendFlag(data,flag==1)
+        check(i,string(got),before+string([]byte{flag}))
+        check("префикс",string(data),before)
+    """),
+    "124-entry": ("Пустое окно и собственная память", """
+        src:=make([]byte,i%17)
+        rng.Read(src)
+        before:=string(src)
+        for _,n:=range []int{-1,0,len(src)/2,len(src),len(src)+1} {
+            got:=CopyPrefix(src,n)
+            if n<0 || n>len(src) {check(n,got,[]byte(nil));continue}
+            check(n,got!=nil,true)
+            check(n,string(got),before[:n])
+            for j:=range got {got[j]^=255}
+            check("исходные байты",string(src),before)
+        }
+    """),
+    "124-exam": ("Правки копии не меняют оригинал", """
+        src,want:=map[string]int{},map[string]int{}
+        for j:=0;j<i%15;j++ {
+            k:=forgeNum.Itoa(j)
+            src[k]=a-j
+            want[k]=a-j
+        }
+        got:=CloneCounts(src)
+        check(i,got,want)
+        delete(got,"0")
+        got["new"]=1
+        check("исходные счётчики",src,want)
+    """),
+    "127-exam": ("Очистка в пределах исходной длины", """
+        n:=i%20
+        buf:=make([]int,n+1)
+        buf[n]=77
+        want:=make([]int,n+1)
+        want[n]=77
+        size:=0
+        for j:=0;j<n;j++ {
+            buf[j]=rng.Intn(5)-2
+            if buf[j]!=0 {want[size]=buf[j];size++}
+        }
+        before:=append([]int(nil),buf[:n]...)
+        got:=Compact(buf[:n])
+        check(before,len(got),size)
+        check(before,buf,want)
+        if size>0 {check("общий массив",&got[0]==&buf[0],true)}
+    """),
+    "128-entry": ("Формат числа и префикс", """
+        n:=rng.Int63()
+        if i%2==0 {n = -n}
+        if i<3 {n=[]int64{0,-1<<63,1<<63-1}[i]}
+        prefix:=forgeNum.Itoa(a)+" "
+        check(n,string(AppendSize([]byte(prefix),n)),prefix+"size="+forgeNum.FormatInt(n,10))
+    """),
+    "128-exam": ("Недопустимый ключ и непустой префикс", """
+        prefix:=forgeNum.Itoa(a)+" "
+        n:=rng.Int63()
+        if i%2==0 {n = -n}
+        for _,key:=range []string{"","x=","=y","a=b","bytes","размер"} {
+            want:=prefix
+            if key=="bytes" || key=="размер" {want+=key+"="+forgeNum.FormatInt(n,10)}
+            check(key,string(AppendPair([]byte(prefix),key,n)),want)
+        }
+    """),
+})
+
 BRACKETS = """
 func TestPrefixes(t *testing.T) {
     t.Run("Все строки длиной до 12",func(t *testing.T){

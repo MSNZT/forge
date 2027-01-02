@@ -1245,27 +1245,40 @@ variant(121, "exam", "Пересечение диапазонов памяти",
     }""")
 
 variant(122, "entry", "Прочитать не больше лимита",
-        "Прочитай из r не больше limit байтов и верни прочитанное. Если limit отрицателен, считай его равным 0. Ошибку чтения верни как есть; частично прочитанные данные сохрани. Используй io.LimitReader.\nПример\nr=\"abcdef\", limit=3 → \"abc\"",
+        "Прочитай из r не больше limit байтов и верни прочитанное. Если limit отрицателен, считай его равным 0. Не считывай байты за границей лимита. Обычный конец потока io.EOF считается успехом. Остальные ошибки верни без изменений вместе с уже прочитанными байтами. Используй io.LimitReader.\nПример\nr=\"abcdef\", limit=3 → \"abc\"",
         "ReadLimit(r io.Reader, limit int) ([]byte, error)",
         """if limit<0 { limit=0 }
     return io.ReadAll(io.LimitReader(r,int64(limit)))""",
-        """    got,err:=ReadLimit(strings.NewReader("abcdef"),3)
+        """    reader:=strings.NewReader("abcdef")
+    got,err:=ReadLimit(reader,3)
+    if reader.Len()!=3 {t.Fatalf("после лимита в потоке должно остаться 3 байта, осталось %d",reader.Len())}
+    boom:=errors.New("source failed")
+    src:=io.MultiReader(iotest.OneByteReader(strings.NewReader("ab")),iotest.ErrReader(boom))
+    part,e:=ReadLimit(src,5)
+    if string(part)!="ab" || e!=boom {t.Fatalf("ожидались ab и исходная ошибка, получено %q %v",part,e)}
+    src=io.MultiReader(strings.NewReader("ab"),iotest.ErrReader(boom))
+    part,e=ReadLimit(src,2)
+    if string(part)!="ab" || e!=nil {t.Fatalf("не читай за пределом лимита: %q %v",part,e)}
     if err!=nil || string(got)!="abc" {t.Fatalf("%q %v",got,err)}
     got,err=ReadLimit(strings.NewReader("abc"),-2)
     if err!=nil || len(got)!=0 {t.Fatalf("Отрицательный лимит: %q %v",got,err)}""",
-        types='import "io"', test_imports='\n    "strings"')
+        types='import "io"', test_imports='\n    "strings"\n    "io"\n    "errors"\n    "testing/iotest"')
 
-variant(122, "exam", "Слить два потока в один буфер",
-        "Прочитай все данные из r и допиши их в конец dst. Верни новый срез и количество добавленных байтов. При ошибке верни уже добавленную часть, дописанное количество и ошибку. Исходный префикс dst сохрани.\nПример\ndst=[\"[\"], r=\"ab\" → \"[ab\", 2",
+variant(122, "exam", "Дополнить буфер из потока",
+        "Прочитай все данные из r и допиши их в конец dst. Верни новый срез и количество добавленных байтов. При ошибке верни буфер вместе с уже добавленной частью, число добавленных байтов и исходную ошибку. Обычный конец потока io.EOF считается успехом. Исходный префикс dst сохрани.\nПример\ndst=[\"[\"], r=\"ab\" → \"[ab\", 2",
         "Concat(dst []byte, r io.Reader) ([]byte, int, error)",
         """b,err:=io.ReadAll(r)
     dst=append(dst,b...)
     return dst,len(b),err""",
         """    out,n,err:=Concat([]byte("["),strings.NewReader("ab"))
     if err!=nil || string(out)!="[ab" || n!=2 {t.Fatalf("%q %d %v",out,n,err)}
+    boom:=errors.New("source failed")
+    src:=io.MultiReader(iotest.OneByteReader(strings.NewReader("ёж")),iotest.ErrReader(boom))
+    out,n,err=Concat([]byte("log:"),src)
+    if err!=boom || string(out)!="log:ёж" || n!=len("ёж") {t.Fatalf("проверь частичное чтение и количество байтов: %q %d %v",out,n,err)}
     out,n,err=Concat(nil,strings.NewReader(""))
     if err!=nil || len(out)!=0 || n!=0 {t.Fatalf("%q %d %v",out,n,err)}""",
-        types='import "io"', test_imports='\n    "strings"')
+        types='import "io"', test_imports='\n    "strings"\n    "io"\n    "errors"\n    "testing/iotest"')
 
 variant(123, "entry", "Независимые накопители",
         "Функция NewAdder(start int) возвращает функцию add(delta int) int. Каждый вызов прибавляет delta к собственному состоянию этого экземпляра и возвращает новое значение. Два экземпляра не должны влиять друг на друга.\nПример\na:=NewAdder(10); a(5) → 15; a(-2) → 13",
@@ -1276,19 +1289,19 @@ variant(123, "entry", "Независимые накопители",
     if a(5)!=15 || a(-2)!=13 || b(1)!=1 || a(0)!=13 {t.Fatal("Состояние экземпляров")}""")
 
 variant(123, "exam", "Дописать флаг в буфер",
-        "Допиши в конец dst один байт: 1 для ok=true и 0 для ok=false. Верни обновлённый срез. Если у dst достаточно ёмкости, запись может изменить его резерв, но исходная длина dst не должна увеличиться.\nПример\ndst=[\"a\"], ok=true → [\"a\",1]",
+        "Допиши в конец dst один байт: 1 для ok=true и 0 для ok=false. Верни обновлённый срез. Сохрани все байты исходного префикса. При наличии свободной ёмкости можно использовать тот же массив.\nПример\ndst=[\"a\"], ok=true → [\"a\",1]",
         "AppendFlag(dst []byte, ok bool) []byte",
         """if ok { return append(dst,1) }
     return append(dst,0)""",
         """    base:=[]byte("a")
     got:=AppendFlag(base,true)
-    if string(got[:1])!="a" || len(got)!=2 || got[1]!=1 {t.Fatalf("%v",got)}
+    if len(got)!=2 || string(got[:1])!="a" || got[1]!=1 {t.Fatalf("%v",got)}
     if len(base)!=1 {t.Fatal("Длина dst изменилась")}
     got=AppendFlag(got,false)
     if len(got)!=3 || got[2]!=0 {t.Fatalf("%v",got)}""")
 
 variant(124, "entry", "Копия окна среза",
-        "Верни независимую копию первых n байтов buf. Если n вне диапазона 0..len(buf), верни nil. Изменение результата не должно менять buf. Пустой допустимый результат должен быть не nil? Для n=0 верни пустой срез []byte{}.\nПример\nbuf=[1,2,3], n=2 → [1,2], изменение результата не меняет buf",
+        "Верни независимую копию первых n байтов buf. Если n вне диапазона 0..len(buf), верни nil. Изменение результата не должно менять buf. Для n=0 верни пустой ненулевой срез []byte{}, даже если buf равен nil.\nПример\nbuf=[1,2,3], n=2 → [1,2], изменение результата не меняет buf",
         "CopyPrefix(buf []byte, n int) []byte",
         """if n<0 || n>len(buf) { return nil }
     out:=make([]byte,n)
@@ -1318,7 +1331,7 @@ variant(124, "exam", "Независимая копия счётчиков",
     if got:=CloneCounts(map[string]int{}); got==nil || len(got)!=0 {t.Fatal("Пустая карта")}""")
 
 variant(125, "entry", "Дождаться всех задач",
-        "Запусти все функции tasks конкурентно, каждую ровно один раз, и дождись завершения всех. Пустой список завершает работу сразу. Используй sync.WaitGroup.\nПример\nтри функции увеличивают счётчик → после возврата счётчик равен 3",
+        "Запусти все функции tasks конкурентно, каждую ровно один раз, и дождись завершения всех. Пропусти nil среди задач. Пустой список завершает работу сразу. Функции могут ждать, пока остальные начнут выполнение. Используй sync.WaitGroup.\nПример\nтри функции увеличивают счётчик → после возврата счётчик равен 3",
         "RunAll(tasks []func())",
         """var wg sync.WaitGroup
     for _,f:=range tasks {
@@ -1327,14 +1340,44 @@ variant(125, "entry", "Дождаться всех задач",
         go func(fn func()){ defer wg.Done(); fn() }(f)
     }
     wg.Wait()""",
-        """    var count atomic.Int32
-    RunAll([]func(){func(){count.Add(1)},nil,func(){count.Add(1)},func(){count.Add(1)}})
-    if count.Load()!=3 {t.Fatal(count.Load())}
-    RunAll(nil)""",
-        types='import "sync"', test_imports='\n    "sync/atomic"')
+        """    RunAll(nil)
+    var calls [3]atomic.Int32
+    var finished atomic.Int32
+    entered:=make(chan int,3)
+    release:=make(chan struct{})
+    done:=make(chan struct{})
+    task:=func(i int) func(){
+        return func(){
+            if calls[i].Add(1)==1 {entered<-i}
+            <-release
+            finished.Add(1)
+        }
+    }
+    go func(){RunAll([]func(){task(0),nil,task(1),task(2)});close(done)}()
+    timeout:=time.NewTimer(3*time.Second)
+    defer timeout.Stop()
+    for i:=0;i<3;i++ {
+        select {
+        case <-entered:
+        case <-done:
+            close(release)
+            t.Fatal("RunAll вернулась, пока функции ещё не завершились")
+        case <-timeout.C:
+            close(release)
+            t.Fatal("Не все функции смогли стартовать одновременно. Проверь место вызова Wait")
+        }
+    }
+    close(release)
+    select {
+    case <-done:
+        if finished.Load()!=3 {t.Fatalf("при возврате завершено %d задач из трёх",finished.Load())}
+    case <-timeout.C: t.Fatal("После завершения функций RunAll не вернулась")
+    }
+    for i:=range calls {if calls[i].Load()!=1 {t.Fatalf("задача %d вызвана %d раз",i,calls[i].Load())}}""",
+        types='import "sync"', test_imports='\n    "sync/atomic"\n    "time"')
 
 variant(125, "exam", "Попытаться выполнить в слоте",
-        "Канал slots хранит занятые места. Если место свободно, отправь в него struct{}{}, вызови fn, освободи место и верни её результат и true. Если место занято или slots равен nil, верни 0 и false, не вызывая fn. Не блокируйся.\nПример\nсвободный слот → fn вызвана один раз, true\nзанятый слот → false, fn не вызвана",
+        "Канал slots хранит занятые места. Если место свободно, отправь в него struct{}{}, вызови fn, освободи место и верни её результат и true. Если все места заняты или slots равен nil, верни 0 и false, не вызывая fn. Не блокируйся.\nПример\nсвободный слот → fn вызвана один раз, true\nзанятый слот → false, fn не вызвана",
         "TryCall(slots chan struct{}, fn func() int) (int, bool)",
         """if slots==nil { return 0,false }
     select {
@@ -1352,20 +1395,67 @@ variant(125, "exam", "Попытаться выполнить в слоте",
     slots<-struct{}{}
     v,ok=TryCall(slots,func()int{calls++;return 9})
     if ok || v!=0 || calls!=1 {t.Fatal("Занятый слот вызвал fn")}
-    if _,ok:=TryCall(nil,func()int{return 1}); ok {t.Fatal("nil канал")}""")
+    if v,ok:=TryCall(nil,func()int{calls++;return 1}); ok || v!=0 || calls!=1 {t.Fatal("nil канал")}
+    if len(slots)!=1 {t.Fatal("Нельзя освобождать чужое место")}
+    group:=make(chan struct{},2)
+    group<-struct{}{}
+    v,ok=TryCall(group,func() int {
+        calls++
+        if len(group)!=2 {t.Error("На время fn нужно занять последнее место")}
+        return -31
+    })
+    if !ok || v != -31 || calls!=2 || len(group)!=1 {t.Fatal("После fn освободи только своё место")}""")
 
-variant(126, "entry", "Передача значения через канал",
-        "Запусти одну горутину, которая отправит значение n в небуферизованный канал, и дождись получения в основной горутине. Верни полученное число. Дополнительные синхронизации не нужны: канал задаёт happens-before.\nПример\nHandoff(42) → 42",
-        "Handoff(n int) int",
-        """ch:=make(chan int)
-    go func(){ ch<-n }()
-    return <-ch""",
-        """    for _,n:=range []int{0,42,-7,1000} {
-        if got:=Handoff(n); got!=n {t.Fatal(n,got)}
-    }""")
+variant(126, "entry", "Сигнал после передачи значения",
+        "Реализуй Handoff. Получатель читает из открытого небуферизованного канала dst. "
+        "Верни канал завершения сразу, даже если получатель ещё не начал чтение. В отдельной горутине "
+        "отправь n в dst ровно один раз и только после завершения отправки закрой канал завершения. "
+        "Не отправляй в него значений. Канал dst принадлежит вызывающему коду, оставь его открытым. "
+        "Гарантируется, что получатель прочитает значение.\nПример\n"
+        "done := Handoff(dst, 42) возвращает управление. Чтение из dst даёт 42. Затем чтение из done даёт ok=false.",
+        "Handoff(dst chan<- int, n int) <-chan struct{}",
+        """done:=make(chan struct{})
+go func(){
+    dst<-n
+    close(done)
+}()
+return done""",
+        """    dst:=make(chan int)
+    for _,n:=range []int{42,0,-7} {
+        timer:=time.NewTimer(2*time.Second)
+        result:=make(chan (<-chan struct{}),1)
+        go func(value int){result<-Handoff(dst,value)}(n)
+        var done <-chan struct{}
+        select {
+        case done=<-result:
+            if done==nil {t.Fatal("Нужен ненулевой канал завершения")}
+        case <-timer.C: t.Fatal("Handoff ждёт получателя до возврата канала")
+        }
+        select {
+        case <-done: t.Fatal("Сигнал пришёл раньше получения значения")
+        default:
+        }
+        select {
+        case v,ok:=<-dst:
+            if !ok || v!=n {t.Fatalf("ожидалось %d, получено %d, канал открыт: %t",n,v,ok)}
+        case <-timer.C: t.Fatal("Нет значения в dst")
+        }
+        select {
+        case _,ok:=<-done:
+            if ok {t.Fatal("Закрой done без отправки значения")}
+        case <-timer.C: t.Fatal("После передачи значения done остался открытым")
+        }
+        timer.Stop()
+        select {
+        case _,ok:=<-dst:
+            if !ok {t.Fatal("Не закрывай чужой канал dst")}
+            t.Fatal("Повторная отправка в dst")
+        default:
+        }
+    }""", test_imports='\n    "time"')
 
 variant(126, "exam", "Слияние двух каналов",
-        "Получи все значения из каналов a и b в одном результирующем канале out. Каждый вход читается до закрытия. Закрой out после завершения обоих чтений. Порядок значений между каналами не определён, но потери и дубли запрещены. Функция возвращает out сразу и не блокируется на чтении.\nПример\nв a=[1,2], b=[3] → 3 значения, out закрыт",
+        "Получи все значения из каналов a и b в одном результирующем канале out. Каждый вход читается до закрытия. Закрой out после завершения обоих чтений. Порядок значений между каналами не определён, но потери и дубли запрещены. Функция возвращает out сразу и не блокируется на чтении. Передавай доступные значения, даже когда второй вход открыт и молчит. Оба входа ненулевые.\nПример\nв a=[1,2], b=[3] → 3 значения, out закрыт",
         "Merge(a, b <-chan int) <-chan int",
         """out:=make(chan int)
     var wg sync.WaitGroup
@@ -1381,11 +1471,38 @@ variant(126, "exam", "Слияние двух каналов",
     a<-1; a<-2; close(a); b<-3; close(b)
     got:=map[int]int{}
     for v:=range Merge(a,b) { got[v]++ }
-    if !reflect.DeepEqual(got,map[int]int{1:1,2:1,3:1}) {t.Fatal(got)}""",
-        types='import "sync"')
+    if !reflect.DeepEqual(got,map[int]int{1:1,2:1,3:1}) {t.Fatal(got)}
+    for _,first:=range []int{0,1} {
+        inputs:=[2]chan int{make(chan int,2),make(chan int,2)}
+        returned:=make(chan (<-chan int),1)
+        go func(){returned<-Merge(inputs[0],inputs[1])}()
+        var out <-chan int
+        select {
+        case out=<-returned:
+        case <-time.After(2*time.Second): t.Fatal("Merge должна вернуть канал до появления данных")
+        }
+        inputs[first]<-0
+        select {
+        case v,ok:=<-out:
+            if !ok || v!=0 {t.Fatal("Нулевое значение потеряно или выход закрыт слишком рано")}
+        case <-time.After(2*time.Second): t.Fatalf("Данные входа %d ждут второй канал",first)
+        }
+        close(inputs[first])
+        inputs[1-first]<-7
+        inputs[1-first]<-7
+        close(inputs[1-first])
+        for i:=0;i<3;i++ {
+            select {
+            case v,ok:=<-out:
+                if ok!=(i<2) || (ok && v!=7) {t.Fatalf("Ожидались две семёрки и закрытие, шаг %d: %d, %t",i,v,ok)}
+            case <-time.After(2*time.Second): t.Fatal("Проверь завершение обоих чтений и закрытие out")
+            }
+        }
+    }""",
+        types='import "sync"', test_imports='\n    "time"')
 
 variant(127, "entry", "Сколько объектов достижимо",
-        "Верни количество объектов, достижимых из roots по направленным рёбрам edges: из объекта i ведут рёбра edges[i]. Учитывай только вершины в диапазоне 0..len(edges)-1 и без повторного счёта. Некорректные корни игнорируй.\nПример\nedges=[[1],[]], roots=[0] → 2",
+        "Верни количество объектов, достижимых из roots по направленным рёбрам edges: из объекта i ведут рёбра edges[i]. Учитывай только вершины в диапазоне 0..len(edges)-1 и без повторного счёта. Игнорируй некорректные корни и рёбра за пределы массива. В графе возможны циклы.\nПример\nedges=[[1],[]], roots=[0] → 2",
         "ReachableCount(edges [][]int, roots []int) int",
         """seen:=make([]bool,len(edges))
     todo:=[]int{}
@@ -1403,10 +1520,12 @@ variant(127, "entry", "Сколько объектов достижимо",
     if got:=ReachableCount(edges,[]int{0}); got!=4 {t.Fatal(got)}
     if got:=ReachableCount(edges,[]int{2}); got!=2 {t.Fatal(got)}
     if got:=ReachableCount(edges,nil); got!=0 {t.Fatal(got)}
+    cyclic:=[][]int{{1,1,-1},{0,1,7},{3},{2}}
+    if got:=ReachableCount(cyclic,[]int{1,1}); got!=2 {t.Fatalf("цикл, дубли и отдельная компонента: нужно 2, получено %d",got)}
     if got:=ReachableCount(edges,[]int{-1,9,0}); got!=4 {t.Fatal(got)}""")
 
-variant(127, "exam", "Убрать пустые ссылки из очереди",
-        "В срезе q удали все нулевые элементы, сохранив порядок остальных. Верни новый срез. Хвост исходного массива за пределами новой длины нужно обнулить, чтобы не удерживать данные. Сам массив может изменяться на месте.\nПример\n[1,0,2,0,3] → [1,2,3], хвост обнулён",
+variant(127, "exam", "Очистить хвост очереди",
+        "В срезе q удали все нулевые элементы, сохранив порядок остальных. Уплотни элементы на месте и верни укороченный срез того же массива. Обнули старый хвост до прежней длины q. Не трогай область за пределами исходной длины. Здесь int моделирует идентификатор. В очереди с указателями очистка хвоста позволяет убрать лишние ссылки на объекты.\nПример\n[1,0,2,0,3] → [1,2,3], хвост обнулён",
         "Compact(q []int) []int",
         """n:=0
     for _,x:=range q { if x!=0 { q[n]=x; n++ } }
@@ -1452,7 +1571,9 @@ variant(129, "entry", "Из указателя в error без ловушки",
     return p""",
         """    var err error=ToError(nil)
     if err!=nil {t.Fatal("Typed nil")}
-    err=ToError(&MyErr{Code:7})
+    original:=&MyErr{Code:7}
+    err=ToError(original)
+    if err!=original {t.Fatal("Верни тот же указатель без копирования и обёртки")}
     if err==nil {t.Fatal("Нужна ошибка")}
     var me *MyErr
     if errors.As(err,&me)!=true || me.Code!=7 {t.Fatal("Причина")}""",
@@ -1465,7 +1586,12 @@ variant(129, "exam", "Код в цепочке ошибок",
     if err==nil || !errors.As(err,&p) || p==nil { return 0,false }
     return p.Code,true""",
         """    if code,ok:=CodeOf(fmt.Errorf("wrap: %w",&MyErr{Code:5})); !ok || code!=5 {t.Fatal(code,ok)}
-    if _,ok:=CodeOf(nil); ok {t.Fatal("nil")}
+    var empty *MyErr
+    for _,err:=range []error{nil,empty,fmt.Errorf("outer: %w",empty)} {
+        if n,ok:=CodeOf(err); ok || n!=0 {t.Fatal("Пустая причина должна дать 0 и false")}
+    }
+    if n,ok:=CodeOf(&MyErr{}); !ok || n!=0 {t.Fatal("Код 0 у существующей ошибки допустим")}
+    if n,ok:=CodeOf(fmt.Errorf("outer: %w",fmt.Errorf("inner: %w",&MyErr{Code:-9}))); !ok || n != -9 {t.Fatal("Проверь вложенные причины")}
     if _,ok:=CodeOf(errors.New("other")); ok {t.Fatal("Другой тип")}""",
         types='import "errors"\n\n'+errType, test_imports='\n    "errors"\n    "fmt"')
 
@@ -1479,13 +1605,13 @@ variant(85, "entry", "Остаток бюджета попытки",
     if left<0 { return 0 }
     return left""",
         """    for _,c:=range []struct{t,s,r,w int}{
-        {500,300,50,150},{500,480,50,0},{100,0,0,100},{0,0,0,0},{-5,1,1,0},
+        {500,300,50,150},{500,480,50,0},{100,0,0,100},{0,0,0,0},{60000,59999,1,0},
     } {
         if got:=BudgetLeft(c.t,c.s,c.r); got!=c.w {t.Fatalf("%+v: %d",c,got)}
     }""")
 
 variant(85, "exam", "Временный отказ или постоянный",
-        "Верни true только для временных HTTP-статусов 429, 502, 503 и 504. Для остальных кодов и значений вне 100..599 верни false. Повтор допустим только для этих кодов.\nПример\nRetryStatus(503) → true\nRetryStatus(400) → false",
+        "Верни true только для временных HTTP-статусов 429, 502, 503 и 504. Для остальных кодов и значений вне 100..599 верни false. Такова политика этого клиента. Функция только классифицирует статус. Для реального повтора ещё нужны безопасная операция и запас времени.\nПример\nRetryStatus(503) → true\nRetryStatus(400) → false",
         "RetryStatus(code int) bool",
         """switch code {
     case 429, 502, 503, 504:
@@ -1493,7 +1619,9 @@ variant(85, "exam", "Временный отказ или постоянный",
     default:
         return false
     }""",
-        """    for code,w:=range map[int]bool{429:true,502:true,503:true,504:true,500:false,404:false,200:false,99:false,600:false} {
+        """    allowed:=map[int]bool{429:true,502:true,503:true,504:true}
+    for code:=-1;code<=610;code++ {
+        w:=allowed[code]
         if got:=RetryStatus(code); got!=w {t.Fatalf("%d: %v",code,got)}
     }""")
 
@@ -1511,10 +1639,14 @@ variant(86, "entry", "Положить в очередь без ожидания
     if !TrySend(q,7) || len(q)!=1 {t.Fatal("Свободный буфер")}
     if TrySend(q,8) {t.Fatal("Заполненный буфер")}
     if got:=<-q; got!=7 {t.Fatal(got)}
-    if TrySend(nil,1) {t.Fatal("nil канал")}""")
+    if TrySend(nil,1) {t.Fatal("nil канал")}
+    q=make(chan int,3)
+    q<-4
+    if !TrySend(q,-5) || len(q)!=2 || <-q!=4 || <-q != -5 {t.Fatal("Не затри предыдущее значение очереди")}
+    if TrySend(make(chan int),8) {t.Fatal("Нет получателя на небуферизованном канале")}""")
 
 variant(86, "exam", "Свободные места в ограничителе",
-        "Канал slots хранит занятые места. Верни количество свободных мест и true, если принять новую работу можно. Для nil-канала верни 0 и false. Для небуферизованного канала свободных мест нет, пока идёт операция? В этой задаче используются только буферизованные каналы и nil.\nПример\nmake(chan struct{}, 4) с двумя занятыми местами → 2, true\nЗаполненный канал → 0, false",
+        "Канал slots хранит занятые места. Верни количество свободных мест и true, если принять новую работу можно. Для nil-канала верни 0 и false. В задаче используются только открытые буферизованные каналы и nil. Верни снимок текущего состояния без отправки и чтения. Снимок не резервирует место для следующего вызова.\nПример\nmake(chan struct{}, 4) с двумя занятыми местами → 2, true\nЗаполненный канал → 0, false",
         "FreeSlots(slots chan struct{}) (int, bool)",
         """if slots==nil { return 0,false }
     free:=cap(slots)-len(slots)
@@ -1536,13 +1668,16 @@ variant(87, "entry", "Штатная остановка сервера",
     return err""",
         """    if WaitServer(nil)!=nil {t.Fatal("nil")}
     if WaitServer(fmt.Errorf("stop: %w",http.ErrServerClosed))!=nil {t.Fatal("Обёрнутый ErrServerClosed")}
+    if WaitServer(http.ErrServerClosed)!=nil {t.Fatal("Штатная остановка")}
+    similar:=errors.New(http.ErrServerClosed.Error())
+    if WaitServer(similar)!=similar {t.Fatal("Одинаковый текст не делает ошибки эквивалентными")}
     boom:=errors.New("bind failed")
     if WaitServer(boom)!=boom {t.Fatal("Другая ошибка")}""",
         types='import (\n    "errors"\n    "net/http"\n)',
         test_imports='\n    "errors"\n    "fmt"\n    "net/http"')
 
 variant(87, "exam", "Готовность обработчика",
-        "Верни http.Handler для проверки готовности. На GET /health он отвечает 200 и текстом ready, если ready() возвращает true, и 503 и текстом not-ready в противном случае. На другие пути верни 404. Метод кроме GET верни 405. ready() вызывай на каждом запросе.\nПример\nready=true → GET /health: 200 ready\nready=false → GET /health: 503 not-ready",
+        "Верни http.Handler для проверки готовности. На GET /health он отвечает 200 и текстом ready, если ready() возвращает true, и 503 и текстом not-ready в противном случае. Сначала проверь путь без параметров запроса. Для любого другого пути верни 404. Если путь совпал, но метод отличается от GET, верни 405. Вызывай ready() ровно один раз для каждого GET /health и только для таких запросов.\nПример\nready=true → GET /health: 200 ready\nready=false → GET /health: 503 not-ready",
         "ReadyHandler(ready func() bool) http.Handler",
         """return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
         if r.URL.Path != "/health" { http.NotFound(w,r); return }
@@ -1550,21 +1685,28 @@ variant(87, "exam", "Готовность обработчика",
         if ready() { w.WriteHeader(200); w.Write([]byte("ready")); return }
         w.WriteHeader(503); w.Write([]byte("not-ready"))
     })""",
-        """    state:=true
-    h:=ReadyHandler(func()bool{return state})
-    rr:=httptest.NewRecorder()
-    h.ServeHTTP(rr,httptest.NewRequest("GET","/health?x=1",nil))
-    if rr.Code!=200 || rr.Body.String()!="ready" {t.Fatal(rr.Code,rr.Body.String())}
-    state=false
-    rr=httptest.NewRecorder()
-    h.ServeHTTP(rr,httptest.NewRequest("GET","/health",nil))
-    if rr.Code!=503 || rr.Body.String()!="not-ready" {t.Fatal(rr.Code,rr.Body.String())}
-    rr=httptest.NewRecorder()
-    h.ServeHTTP(rr,httptest.NewRequest("POST","/health",nil))
-    if rr.Code!=405 {t.Fatal(rr.Code)}
-    rr=httptest.NewRecorder()
-    h.ServeHTTP(rr,httptest.NewRequest("GET","/other",nil))
-    if rr.Code!=404 {t.Fatal(rr.Code)}""",
+        """    state,calls:=true,0
+    h:=ReadyHandler(func()bool{calls++;return state})
+    if calls!=0 {t.Fatal("Не вызывай ready при создании обработчика")}
+    for _,tc:=range []struct{method,path string; ready bool; code int; body string}{
+        {"GET","/health?x=1",true,200,"ready"},
+        {"GET","/health",false,503,"not-ready"},
+        {"POST","/health",true,405,""},
+        {"GET","/health/",false,404,""},
+        {"POST","/other",true,404,""},
+        {"HEAD","/health",true,405,""},
+        {"GET","/health",true,200,"ready"},
+    } {
+        state=tc.ready
+        before:=calls
+        rr:=httptest.NewRecorder()
+        h.ServeHTTP(rr,httptest.NewRequest(tc.method,tc.path,nil))
+        wantCalls:=0
+        if tc.body!="" {wantCalls=1}
+        if rr.Code!=tc.code || (wantCalls==1 && rr.Body.String()!=tc.body) || calls-before!=wantCalls {
+            t.Fatalf("%s %s: HTTP %d, тело %q, вызовов ready %d. Нужно HTTP %d, вызовов %d",tc.method,tc.path,rr.Code,rr.Body.String(),calls-before,tc.code,wantCalls)
+        }
+    }""",
         types='import "net/http"',
         test_imports='\n    "net/http/httptest"')
 
@@ -1579,7 +1721,9 @@ variant(93, "entry", "Длина кадра из заголовка",
     return n,true""",
         """    if n,ok:=FrameSize([]byte{0,2,65}); !ok || n!=2 {t.Fatal(n,ok)}
     if _,ok:=FrameSize([]byte{4,1}); ok {t.Fatal("Размер вне диапазона")}
-    if _,ok:=FrameSize([]byte{0}); ok {t.Fatal("Короткий заголовок")}
+    for _,short:=range [][]byte{nil,{}, {0}} {
+        if n,ok:=FrameSize(short); ok || n!=0 {t.Fatal("Короткий заголовок",n,ok)}
+    }
     src:=[]byte{0,2,65}
     _,_ = FrameSize(src)
     if !reflect.DeepEqual(src,[]byte{0,2,65}) {t.Fatal("Вход изменён")}""")
@@ -1596,12 +1740,11 @@ variant(93, "exam", "Отделить тело и остаток потока",
         """    got,rest,ok:=TakeFrame([]byte{0,2,'O','K',9})
     if !ok || got!="OK" || !reflect.DeepEqual(rest,[]byte{9}) {t.Fatal(got,rest,ok)}
     if _,_,ok:=TakeFrame([]byte{0,3,'O','K'}); ok {t.Fatal("Неполное тело")}
-    if _,_,ok:=TakeFrame([]byte{0,0}); ok {t.Fatal("Нулевая длина")}
+    if body,tail,ok:=TakeFrame([]byte{0,0}); ok || body!="" || tail!=nil {t.Fatal("Нулевая длина должна дать пустую строку, nil и false")}
     src:=[]byte{0,1,'A',7}
-    _=src
     _,rest,_=TakeFrame(src)
     if !reflect.DeepEqual(src,[]byte{0,1,'A',7}) {t.Fatal("Вход изменён")}
-    _=rest""")
+    if !reflect.DeepEqual(rest,[]byte{7}) {t.Fatal("Потерян остаток после кадра")}""")
 
 variant(56, "entry", "URL без чувствительных параметров",
         "Разбери URL raw через net/url. Удали из query параметры code, token и state, сохранив остальные. Верни строку URL. Если raw не разбирается как URL, верни исходную строку без изменений.\nПример\nhttps://shop.test/cb?code=1&page=2 → https://shop.test/cb?page=2",
@@ -1663,7 +1806,7 @@ variant(75, "exam", "Токен из Bearer-заголовка",
 
 # Independent entry and exit tasks for Go service lessons 39-41, 69, 70.
 variant(39, "entry", "Число оплат клиента",
-        "Через переданное подключение db посчитай количество заказов client_id = id со статусом paid. Используй контекст ctx и параметризованный запрос. Если клиента нет, верни 0 и nil. При отменённом контексте верни ошибку.\nПример\nНа исходных данных клиент 1 имеет три оплаты, клиент 2 — ноль.",
+        "Через переданное подключение db посчитай количество заказов client_id = id со статусом paid. Используй контекст ctx и параметризованный запрос. Данные не меняй. Если клиента нет, верни 0 и nil. При отменённом контексте верни ошибку.\nПример\nНа исходных данных клиент 1 имеет три оплаты, клиент 2 — ноль.",
         "PaidCount(ctx context.Context, db *sql.DB, id int) (int, error)",
         """var n int
     err:=db.QueryRowContext(ctx,"SELECT count(*) FROM orders WHERE client_id=$1 AND status='paid'",id).Scan(&n)
@@ -1671,17 +1814,24 @@ variant(39, "entry", "Число оплат клиента",
         """    db,err:=sql.Open("postgres","sslmode=disable")
     if err!=nil {t.Fatal(err)}
     defer db.Close()
+    if _,err=db.Exec("DELETE FROM orders WHERE id BETWEEN 701 AND 703"); err!=nil {t.Fatal(err)}
+    defer db.Exec("DELETE FROM orders WHERE id BETWEEN 701 AND 703")
     for _,c:=range []struct{id,want int}{{1,3},{2,0},{3,1},{99,0}} {
         got,err:=PaidCount(context.Background(),db,c.id)
         if err!=nil || got!=c.want {t.Fatalf("клиент %d: %d %v",c.id,got,err)}
     }
     ctx,cancel:=context.WithCancel(context.Background()); cancel()
-    if _,err:=PaidCount(ctx,db,1); err==nil {t.Fatal("отмена контекста")}""",
+    if _,err:=PaidCount(ctx,db,1); err==nil {t.Fatal("отмена контекста")}
+    if _,err=db.Exec("INSERT INTO orders VALUES (701,2,7,'paid',CURRENT_DATE),(702,2,7,'paid',CURRENT_DATE),(703,2,7,'cancelled',CURRENT_DATE)"); err!=nil {t.Fatal(err)}
+    for _,tc:=range []struct{id,want int}{{2,2},{1,3},{4,0}} {
+        got,e:=PaidCount(context.Background(),db,tc.id)
+        if e!=nil || got!=tc.want {t.Fatalf("после новых оплат клиента %d: получили %d и %v, нужно %d",tc.id,got,e,tc.want)}
+    }""",
         types='import (\n    "context"\n    "database/sql"\n)',
         test_imports='\n    "context"\n    "database/sql"\n    _ "github.com/lib/pq"')
 
 variant(39, "exam", "Транзакция с откатом",
-        "Открой транзакцию через db.BeginTx с контекстом ctx. Если начало не удалось, верни ошибку без вызова fn. Вызови fn один раз. При ошибке fn откати транзакцию и верни именно её ошибку. При успехе зафиксируй и верни ошибку Commit.\nПример\nfn вставила строку и вернула ошибку → строка не сохранилась\nfn вставила строку и вернула nil → строка сохранилась",
+        "Открой транзакцию через db.BeginTx с контекстом ctx. Если начало не удалось, верни ошибку без вызова fn. Вызови fn один раз. При ошибке fn откати транзакцию и верни именно её ошибку. Если fn вернула nil, вызови Commit и верни его результат. Даже успешная вставка может нарушить отложенное ограничение при фиксации. После возврата WithTx транзакция должна быть завершена.\nПример\nfn вставила строку и вернула ошибку → строка не сохранилась\nfn вставила строку и вернула nil → строка сохранилась",
         "WithTx(ctx context.Context, db *sql.DB, fn func(*sql.Tx) error) error",
         """tx,err:=db.BeginTx(ctx,nil)
     if err!=nil { return err }
@@ -1690,27 +1840,48 @@ variant(39, "exam", "Транзакция с откатом",
         """    db,err:=sql.Open("postgres","sslmode=disable")
     if err!=nil {t.Fatal(err)}
     defer db.Close()
-    if _,err:=db.Exec("DELETE FROM requests WHERE key LIKE 'tx-test-%'"); err!=nil {t.Fatal(err)}
-    defer db.Exec("DELETE FROM requests WHERE key LIKE 'tx-test-%'")
-    if err:=WithTx(context.Background(),db,func(tx *sql.Tx) error {
-        _,e:=tx.Exec("INSERT INTO requests(key,amount) VALUES('tx-test-1',5)")
-        return e
-    }); err!=nil {t.Fatal(err)}
-    boom:=errors.New("boom")
-    gotErr:=WithTx(context.Background(),db,func(tx *sql.Tx) error {
-        if _,e:=tx.Exec("INSERT INTO requests(key,amount) VALUES('tx-test-2',7)"); e!=nil {return e}
-        return boom
-    })
-    if gotErr!=boom {t.Fatal(gotErr)}
-    var n1,n2 int
-    if err:=db.QueryRow("SELECT count(*) FROM requests WHERE key='tx-test-1'").Scan(&n1); err!=nil {t.Fatal(err)}
-    if err:=db.QueryRow("SELECT count(*) FROM requests WHERE key='tx-test-2'").Scan(&n2); err!=nil {t.Fatal(err)}
-    if n1!=1 || n2!=0 {t.Fatalf("после Commit/rollback: %d %d",n1,n2)}""",
+    ctx:=context.Background()
+    stopped,cancel:=context.WithCancel(ctx)
+    cancel()
+    calls:=0
+    err=WithTx(stopped,db,func(*sql.Tx) error {calls++;return nil})
+    if err==nil || calls!=0 {t.Fatalf("отменённый контекст: fn вызвана %d раз, ошибка %v",calls,err)}
+    if _,err=db.Exec("DROP TABLE IF EXISTS tx_audit; CREATE TABLE tx_audit(id int UNIQUE DEFERRABLE INITIALLY DEFERRED)"); err!=nil {t.Fatal(err)}
+    defer db.Exec("DROP TABLE IF EXISTS tx_audit")
+    boom:=errors.New("отказ операции")
+    for _,tc:=range []struct{name string; id int; result error}{
+        {"фиксация",1,nil},{"откат при ошибке fn",2,boom},{"ошибка на Commit",1,nil},
+    } {
+        t.Run(tc.name,func(t *testing.T){
+            var txUsed *sql.Tx
+            var insertErr error
+            calls:=0
+            got:=WithTx(ctx,db,func(tx *sql.Tx) error{
+                calls++
+                txUsed=tx
+                _,insertErr=tx.Exec("INSERT INTO tx_audit VALUES ($1)",tc.id)
+                if insertErr!=nil {return insertErr}
+                return tc.result
+            })
+            if txUsed!=nil {
+                if e:=txUsed.Rollback(); !errors.Is(e,sql.ErrTxDone) {t.Fatalf("транзакция осталась открытой: %v",e)}
+            }
+            if calls!=1 || insertErr!=nil {t.Fatalf("вызовов fn: %d, ошибка вставки %v",calls,insertErr)}
+            if tc.name=="ошибка на Commit" {
+                var cause *pq.Error
+                if !errors.As(got,&cause) || cause.Code!="23505" {t.Fatalf("верни ошибку уникальности из Commit, получено %v",got)}
+            } else if got!=tc.result {t.Fatalf("верни %v, получено %v",tc.result,got)}
+            var total,valid int
+            if e:=db.QueryRow("SELECT count(*), count(*) FILTER(WHERE id=1) FROM tx_audit").Scan(&total,&valid); e!=nil {t.Fatal(e)}
+            if total!=1 || valid!=1 {t.Fatalf("после операции в таблице должна остаться только строка 1, всего строк %d",total)}
+        })
+        if t.Failed() {return}
+    }""",
         types='import (\n    "context"\n    "database/sql"\n)',
-        test_imports='\n    "context"\n    "database/sql"\n    "errors"\n    _ "github.com/lib/pq"')
+        test_imports='\n    "context"\n    "database/sql"\n    "errors"\n    "github.com/lib/pq"')
 
 variant(40, "entry", "Счётчик просмотров",
-        "Увеличь на единицу целочисленный счётчик в Redis по ключу visits:<page> и верни новое значение. Используй переданный контекст и клиент. Для новой страницы первый вызов возвращает 1.\nПример\nVisit для страницы home дважды → 1, затем 2",
+        "Атомарно увеличь на единицу целочисленный счётчик в Redis по ключу visits:<page> и верни новое значение. Используй переданный контекст и клиент. Для новой страницы первый вызов возвращает 1. Сохрани срок жизни существующего ключа. Если значение не является целым числом или ctx отменён, верни ошибку и сохрани прежнее значение.\nПример\nVisit для страницы home дважды → 1, затем 2",
         "Visit(ctx context.Context, rdb *redis.Client, page string) (int64, error)",
         """return rdb.Incr(ctx,"visits:"+page).Result()""",
         """    rdb:=redis.NewClient(&redis.Options{Addr:"127.0.0.1:6379"})
@@ -1721,29 +1892,65 @@ variant(40, "entry", "Счётчик просмотров",
         got,err:=Visit(ctx,rdb,"home")
         if err!=nil || got!=want {t.Fatalf("%d %v",got,err)}
     }
-    if got,err:=Visit(ctx,rdb,"other"); err!=nil || got!=1 {t.Fatalf("другая страница: %d %v",got,err)}""",
+    if got,err:=Visit(ctx,rdb,"other"); err!=nil || got!=1 {t.Fatalf("другая страница: %d %v",got,err)}
+    if err:=rdb.Set(ctx,"visits:offers",41,time.Minute).Err(); err!=nil {t.Fatal(err)}
+    start:=make(chan struct{})
+    type result struct {n int64; err error}
+    results:=make(chan result,16)
+    for i:=0;i<cap(results);i++ {
+        go func(){
+            <-start
+            n,e:=Visit(ctx,rdb,"offers")
+            results<-result{n,e}
+        }()
+    }
+    close(start)
+    seen:=map[int64]bool{}
+    for i:=0;i<cap(results);i++ {
+        r:=<-results
+        if r.err!=nil {t.Error(r.err)}
+        seen[r.n]=true
+    }
+    for n:=int64(42);n<=57;n++ {if !seen[n] {t.Fatalf("среди ответов не хватает номера %d",n)}}
+    if ttl,e:=rdb.PTTL(ctx,"visits:offers").Result(); e!=nil || ttl<=0 || ttl>time.Minute {t.Fatalf("потерян срок ключа: %v %v",ttl,e)}
+    stopped,cancel:=context.WithCancel(ctx); cancel()
+    if _,e:=Visit(stopped,rdb,"offers"); e==nil {t.Fatal("пропущена отмена")}
+    if e:=rdb.Set(ctx,"visits:bad","offline",0).Err(); e!=nil {t.Fatal(e)}
+    if _,e:=Visit(ctx,rdb,"bad");e==nil {t.Fatal("ожидалась ошибка Redis для offline")}
+    for key,want:=range map[string]string{"offers":"57","home":"3","other":"1","bad":"offline"} {
+        if v,e:=rdb.Get(ctx,"visits:"+key).Result(); e!=nil || v!=want {t.Fatalf("visits:%s: %q, нужно %q, ошибка %v",key,v,want,e)}
+    }""",
         types='import (\n    "context"\n    "github.com/redis/go-redis/v9"\n)',
-        test_imports='\n    "context"\n    "github.com/redis/go-redis/v9"')
+        test_imports='\n    "context"\n    "time"\n    "github.com/redis/go-redis/v9"')
 
 variant(40, "exam", "Одноразовая блокировка с TTL",
-        "Попробуй установить ключ key со значением value и сроком ttl, только если ключа ещё нет. Верни true при создании и false, если ключ уже существует. Используй SetNX и переданный контекст. Срок должен применяться к новому ключу.\nПример\nПервый Claim с ключом lock → true, второй → false; значение остаётся первым",
+        "Попробуй установить ключ key со значением value и сроком ttl, только если ключа ещё нет. Верни true при создании и false, если ключ уже существует. Используй SetNX и переданный контекст. ttl положителен и кратен миллисекунде. При отказе сохрани значение и исходный срок чужого ключа. Ошибку клиента передай вызывающему коду.\nПример\nПервый Claim с ключом lock → true, второй → false; значение остаётся первым",
         "Claim(ctx context.Context, rdb *redis.Client, key, value string, ttl time.Duration) (bool, error)",
         """return rdb.SetNX(ctx,key,value,ttl).Result()""",
         """    rdb:=redis.NewClient(&redis.Options{Addr:"127.0.0.1:6379"})
     defer rdb.Close()
     ctx:=context.Background()
     if err:=rdb.FlushDB(ctx).Err(); err!=nil {t.Fatal(err)}
-    ok,err:=Claim(ctx,rdb,"lock","owner-a",2*time.Second)
+    first:=37500*time.Millisecond
+    started:=time.Now()
+    ok,err:=Claim(ctx,rdb,"lock","owner-a",first)
     if err!=nil || !ok {t.Fatal("первый захват",ok,err)}
-    ok,err=Claim(ctx,rdb,"lock","owner-b",2*time.Second)
-    if err!=nil || ok {t.Fatal("второй захват должен быть false",ok,err)}
+    ok,err=Claim(ctx,rdb,"lock","owner-b",2*time.Minute)
+    if err!=nil || ok {t.Fatal("занятый ключ должен дать false и nil",ok,err)}
     if got:=rdb.Get(ctx,"lock").Val(); got!="owner-a" {t.Fatal("значение изменилось",got)}
-    if ttl:=rdb.TTL(ctx,"lock").Val(); ttl<=0 || ttl>2*time.Second {t.Fatal("TTL",ttl)}""",
+    ttl,e:=rdb.PTTL(ctx,"lock").Result()
+    if e!=nil || ttl<=0 || ttl>first || ttl<first-time.Since(started)-100*time.Millisecond {t.Fatalf("после повторного захвата PTTL=%v, исходный срок %v, ошибка %v",ttl,first,e)}
+    if e:=rdb.Set(ctx,"existing","fixed",0).Err(); e!=nil {t.Fatal(e)}
+    if ok,e:=Claim(ctx,rdb,"existing","new",time.Minute); ok || e!=nil {t.Fatal("ключ без срока уже занят",ok,e)}
+    if rdb.PTTL(ctx,"existing").Val()>=0 || rdb.Get(ctx,"existing").Val()!="fixed" {t.Fatal("изменён бессрочный ключ")}
+    stopped,cancel:=context.WithCancel(ctx); cancel()
+    if ok,e:=Claim(stopped,rdb,"free","worker",time.Minute); ok || e==nil {t.Fatal("отменённый контекст",ok,e)}
+    if ok,e:=Claim(ctx,rdb,"free","worker",time.Minute); !ok || e!=nil {t.Fatal("независимый ключ должен быть свободен",ok,e)}""",
         types='import (\n    "context"\n    "time"\n    "github.com/redis/go-redis/v9"\n)',
         test_imports='\n    "context"\n    "time"\n    "github.com/redis/go-redis/v9"')
 
 variant(41, "entry", "Код gRPC в HTTP-статус",
-        "Преобразуй ошибку gRPC в HTTP-код. Для nil верни 200. Для codes.InvalidArgument — 400, codes.NotFound — 404, codes.AlreadyExists — 409, codes.PermissionDenied — 403, для остальных — 500. Используй status.Code(err).\nПример\nstatus.Error(codes.NotFound,\"нет\") → 404\nerrors.New(\"boom\") → 500",
+        "Преобразуй ошибку gRPC в HTTP-код по правилам этого шлюза. Учитывай ошибки, обёрнутые через %w. Для nil верни 200. Для codes.InvalidArgument — 400, codes.NotFound — 404, codes.AlreadyExists — 409, codes.PermissionDenied — 403, для остальных — 500. Используй status.Code(err).\nПример\nstatus.Error(codes.NotFound,\"нет\") → 404\nerrors.New(\"boom\") → 500",
         "HTTPCode(err error) int",
         """if err==nil { return 200 }
     switch status.Code(err) {
@@ -1758,14 +1965,16 @@ variant(41, "entry", "Код gRPC в HTTP-статус",
         {status.Error(codes.NotFound,"x"),404},{status.Error(codes.AlreadyExists,"x"),409},
         {status.Error(codes.PermissionDenied,"x"),403},{status.Error(codes.Unavailable,"x"),500},
         {errors.New("plain"),500},
+        {fmt.Errorf("rpc: %w",status.Error(codes.NotFound,"missing")),404},
+        {errors.New("NotFound"),500},
     } {
         if got:=HTTPCode(c.err); got!=c.code {t.Fatalf("%v: %d",c.err,got)}
     }""",
         types='import (\n    "google.golang.org/grpc/codes"\n    "google.golang.org/grpc/status"\n)',
-        test_imports='\n    "errors"\n    "google.golang.org/grpc/codes"\n    "google.golang.org/grpc/status"')
+        test_imports='\n    "errors"\n    "fmt"\n    "google.golang.org/grpc/codes"\n    "google.golang.org/grpc/status"')
 
 variant(41, "exam", "Исходящий идентификатор запроса",
-        "Верни контекст, к исходящим метаданным которого добавлено значение id для ключа x-request-id. Прежние значения других ключей сохрани. Исходный ctx не меняй. Если id пустой, верни ctx без изменений.\nПример\nПосле вызова metadata.FromOutgoingContext(ctx) содержит x-request-id=[abc], а прежний ctx — нет",
+        "Верни контекст, к исходящим метаданным которого добавлено значение id для ключа x-request-id. Если x-request-id уже есть, добавь id после прежних значений. Сохрани другие ключи, значения контекста и отмену родителя. Исходный ctx не меняй. Если id пустой, верни ctx без изменений.\nПример\nПосле вызова metadata.FromOutgoingContext(ctx) содержит x-request-id=[abc], а прежний ctx — нет",
         "WithRequestID(ctx context.Context, id string) context.Context",
         """if id=="" { return ctx }
     return metadata.AppendToOutgoingContext(ctx,"x-request-id",id)""",
@@ -1778,12 +1987,24 @@ variant(41, "exam", "Исходящий идентификатор запрос�
     if len(old.Get("x-request-id"))!=0 {t.Fatal("исходный ctx изменён")}
     same:=WithRequestID(base,"")
     got,_:=metadata.FromOutgoingContext(same)
-    if len(got.Get("x-request-id"))!=0 {t.Fatal("пустой id")}""",
+    if same!=base || len(got.Get("x-request-id"))!=0 {t.Fatal("для пустого id верни исходный контекст")}
+    type key struct{}
+    parent,cancel:=context.WithCancel(context.WithValue(ctx,key{},42))
+    defer cancel()
+    next:=WithRequestID(parent,"xyz")
+    attrs,_:=metadata.FromOutgoingContext(next)
+    check(attrs.Get("x-request-id"),[]string{"abc","xyz"})
+    check(attrs.Get("existing"),[]string{"keep"})
+    check(next.Value(key{}),42)
+    previous,_:=metadata.FromOutgoingContext(parent)
+    check(previous.Get("x-request-id"),[]string{"abc"})
+    cancel()
+    if next.Err()!=context.Canceled {t.Fatal("Отмена родителя потеряна")}""",
         types='import (\n    "context"\n    "google.golang.org/grpc/metadata"\n)',
         test_imports='\n    "context"\n    "google.golang.org/grpc/metadata"')
 
 variant(69, "entry", "Предел процессоров Go",
-        "Верни итоговое значение GOMAXPROCS: n, если 1 <= n <= cpus; cpus, если n <= 0 или n > cpus. cpus положителен.\nПример\nClampProcs(0, 8) → 8\nClampProcs(4, 8) → 4\nClampProcs(16, 8) → 8",
+        "Выбери значение для настройки GOMAXPROCS по правилу учебного сервиса. Не меняй параметры runtime. Верни n, если 1 <= n <= cpus; cpus, если n <= 0 или n > cpus. cpus положителен.\nПример\nClampProcs(0, 8) → 8\nClampProcs(4, 8) → 4\nClampProcs(16, 8) → 8",
         "ClampProcs(n, cpus int) int",
         """if n<1 || n>cpus { return cpus }
     return n""",
@@ -1792,7 +2013,7 @@ variant(69, "entry", "Предел процессоров Go",
     }""")
 
 variant(69, "exam", "Цель кучи по GOGC",
-        "В упрощённой модели для 64-битной платформы живая куча занимает live байтов. Коэффициент роста percent задаётся в процентах. Реальный GC учитывает также корни и ограничения памяти. Верни целевую границу кучи live + live*percent/100 без переполнения для live до 1 ГБ. При percent < 0 считай 0, при percent > 1000 ограничь 1000.\nПример\nHeapGoal(100, 100) → 200\nHeapGoal(100, -5) → 100",
+        "В упрощённой модели для 64-битной платформы живая куча занимает live байтов. Коэффициент роста percent задаётся в процентах. Дробную часть прироста в байтах отбрось. Реальный GC учитывает также корни и ограничения памяти. Верни целевую границу кучи live + live*percent/100 без переполнения для live от 0 до 1 ГиБ включительно. В этой функции ограничь percent диапазоном от 0 до 1000. Это условие задачи. В реальной настройке отрицательное значение через debug.SetGCPercent отключает обычный запуск GC по росту кучи, но лимит памяти всё ещё действует.\nПример\nHeapGoal(100, 100) → 200\nHeapGoal(100, -5) → 100",
         "HeapGoal(live, percent int) int",
         """if live<=0 { return 0 }
     if percent<0 { percent=0 }
@@ -1817,13 +2038,16 @@ variant(70, "entry", "Разбор адреса gRPC",
     if err!=nil || host!="127.0.0.1" || port!="9000" {t.Fatal(host,port,err)}
     host,port,err=SplitAddress("[::1]:50051")
     if err!=nil || host!="::1" || port!="50051" {t.Fatal(host,port,err)}
-    for _,bad:=range []string{"127.0.0.1","::1:9000",":9000","host:","host:http","host:-1","host:0","host:65536"} {
+    for _,p:=range []string{"00001","1","65535"} {
+        if h,v,e:=SplitAddress("rpc.test:"+p); e!=nil || v!=p || h!="rpc.test" {t.Fatalf("порт %q должен сохраниться: %q %q %v",p,h,v,e)}
+    }
+    for _,bad:=range []string{"host:+9","host: 5","host:1_0","host:000","127.0.0.1","::1:9000",":9000","host:","host:http","host:-1","host:0","host:65536"} {
         if h,p,err:=SplitAddress(bad); err==nil || h!="" || p!="" {t.Fatal("принят неверный адрес",bad)}
     }""",
         types='import (\n    "errors"\n    "net"\n    "strconv"\n)', test_imports='')
 
 variant(70, "exam", "Повтор после сбоя соединения",
-        "Верни true, если ошибка gRPC имеет код Unavailable, DeadlineExceeded или ResourceExhausted. Для nil и остальных кодов верни false. Используй status.Code.\nПример\nstatus.Error(codes.Unavailable,\"down\") → true\nstatus.Error(codes.InvalidArgument,\"bad\") → false",
+        "Сервис выполняет идемпотентное чтение. Определи, разрешает ли его политика рассмотреть повтор. Бюджет времени, паузу и лимит попыток проверяет вызывающий код. Верни true, если ошибка gRPC имеет код Unavailable, DeadlineExceeded или ResourceExhausted. Для nil и остальных кодов верни false. Используй status.Code.\nПример\nstatus.Error(codes.Unavailable,\"down\") → true\nstatus.Error(codes.InvalidArgument,\"bad\") → false",
         "RetryableError(err error) bool",
         """if err==nil { return false }
     switch status.Code(err) {
@@ -1832,15 +2056,17 @@ variant(70, "exam", "Повтор после сбоя соединения",
     default:
         return false
     }""",
-        """    if RetryableError(nil) {t.Fatal("nil")}
+        """    if RetryableError(nil) || RetryableError(fmt.Errorf("Unavailable")) {t.Fatal("Нужен код статуса, одного текста недостаточно")}
     for code,want:=range map[codes.Code]bool{
         codes.Unavailable:true,codes.DeadlineExceeded:true,codes.ResourceExhausted:true,
         codes.InvalidArgument:false,codes.OK:false,codes.Unknown:false,
     } {
-        if got:=RetryableError(status.Error(code,"x")); got!=want {t.Fatalf("%v: %v",code,got)}
+        err:=status.Error(code,"x")
+        if got:=RetryableError(err); got!=want {t.Fatalf("%v: %v",code,got)}
+        if err!=nil && RetryableError(fmt.Errorf("rpc: %w",err))!=want {t.Fatalf("потерян код обёрнутой ошибки %v",code)}
     }""",
         types='import (\n    "google.golang.org/grpc/codes"\n    "google.golang.org/grpc/status"\n)',
-        test_imports='\n    "google.golang.org/grpc/codes"\n    "google.golang.org/grpc/status"')
+        test_imports='\n    "fmt"\n    "google.golang.org/grpc/codes"\n    "google.golang.org/grpc/status"')
 
 
 # Independent entry and exit tasks for PostgreSQL application lessons 52, 60, 66, 97.
@@ -2041,7 +2267,7 @@ variant(60, "exam", "Отмена брони без двойного возвр�
         test_imports=_db_imports+'\n    "net/http/httptest"')
 
 variant(66, "entry", "Сколько событий ждёт отправки",
-        "Дан срез sent флагов: true означает уже отправленное событие, false — ожидающее. Верни количество неотправленных событий, сохраняя вход неизменным. Для пустого среза верни 0.\nПример\n[true,false,false] → 2",
+        "Дан срез флагов sent: true означает уже отправленное событие, false — ожидающее. Верни количество неотправленных событий, сохраняя вход неизменным. Для пустого среза верни 0.\nПример\n[true,false,false] → 2",
         "Pending(sent []bool) int",
         """n:=0
     for _,ok:=range sent { if !ok { n++ } }
