@@ -1,5 +1,6 @@
 """Hands-on Redis inspection and PostgreSQL restore exercises."""
 from .spec import module, task
+from .redis_checks import script_check, state_check
 
 module(98, "Данные сервиса", "Redis в бэкенде · кеш, счётчики и временные данные",
        "Оцени стоимость кеша, выбери срок хранения и научись обновлять данные при одновременных запросах.",
@@ -25,9 +26,9 @@ SET demo:price 900 EX 60 записывает строку на 60 секунд.
 
 После успешного COMMIT приложение удаляет старую копию. При следующем промахе обработчик читает новую цену. У этого алгоритма есть гонка. Первый запрос уже прочитал старую цену, второй успел обновить базу и удалить ключ, а первый только теперь записал старые данные в кеш. Для строгой проверки цены обращайся к источнику в момент оформления. Если нужна защита самой копии, можно хранить версию и атомарно отклонять запоздалые записи, сохраняя сведения о последней версии даже при удалении значения.
 
-Два обработчика могут одновременно прочитать 10 и оба записать 11. Команда INCRBY demo:hits 1 выполняет прибавление как одну операцию внутри Redis. Два успешных вызова увеличат значение до 12. При отсутствии ключа счёт начинается с нуля. Тайм-аут после отправки команды не гарантирует, что она не выполнилась. Слепой повтор INCRBY может посчитать запрос дважды.
+Два обработчика могут одновременно прочитать 10 и оба записать 11. Команда INCRBY demo:hits 1 выполняет прибавление как одну операцию внутри Redis. Два успешных вызова увеличат значение до 12. У INCRBY есть собственный ответ — новое значение сразу после прибавления. Если после INCRBY отдельно выполнить GET, между командами может успеть другой обработчик. Тогда оба клиента увидят 12, хотя один из них должен был получить 11. Итоговая сумма при этом будет правильной. При отсутствии ключа счёт начинается с нуля. Тайм-аут после отправки команды не гарантирует, что она не выполнилась. Слепой повтор INCRBY может посчитать запрос дважды.
 
-SET demo:job busy NX EX 30 создаёт ключ только при его отсутствии. Победитель получает OK, при существующем ключе команда не меняет ни значение, ни срок. В упражнении с notify это позволяет выбрать одного отправителя на время действия отметки. Если процесс остановится после записи ключа и до отправки, письмо может не уйти. Если отметка исчезнет, повтор возможен. Для гарантии обработки внешней операции нужен устойчивый идентификатор и проверка результата у получателя.
+SET demo:job busy NX EX 30 создаёт ключ только при его отсутствии. Победитель получает OK, при существующем ключе команда не меняет ни значение, ни срок. Допустим, ключ создан в 12:00:00 на 30 секунд. Повтор в 12:00:20 должен оставить дедлайн 12:00:30. Если снова задать EX 30 без условия NX, он сдвинется до 12:00:50. При частых повторах ключ может вообще не исчезнуть. Сравни PTTL до и после повтора для оставшегося времени в миллисекундах или PEXPIRETIME для абсолютного момента удаления. В упражнении с notify условие NX позволяет выбрать одного отправителя на время действия отметки. Если процесс остановится после записи ключа и до отправки, письмо может не уйти. Если отметка исчезнет, повтор возможен. Для гарантии обработки внешней операции нужен устойчивый идентификатор и проверка результата у получателя.
 
 При достижении maxmemory политика allkeys-lru позволяет вытеснять давно не использовавшиеся ключи по приближённой оценке. При noeviction операции, требующие дополнительной памяти, могут получить ошибку. Это отдельный механизм от TTL. Для сохранения на диске Redis поддерживает периодические снимки RDB и журнал операций AOF. Объём возможной потери после аварии зависит от настроек записи и синхронизации. Даже сохранённый на диске ключ может быть удалён по правилам вытеснения. В учебном контейнере автоматические снимки и AOF отключены. Для наблюдения за настройками выполни redis-cli CONFIG GET save appendonly. Пустое расписание save и значение no у appendonly относятся к этому стенду.
 
@@ -49,41 +50,33 @@ task("read","Сколько стоит образец",
      "Значение 0 и результат проверки существования 0 отвечают на разные вопросы.",
      "Направь вывод redis-cli --raw в файл через >.",
      "redis-cli --raw GET price:77 > price.txt\nredis-cli EXISTS price:999 > exists.txt",
-     'test "$(cat price.txt)" = 0 && test "$(cat exists.txt)" = 0 && test "$(redis-cli GET price:77)" = 0 && test "$(redis-cli EXISTS price:999)" = 0')
+     'set -eu\ntest "$(cat price.txt)" = 0\ntest "$(cat exists.txt)" = 0\n' + state_check())
 
 task("expiry","Цена после переоценки",
-     "Запиши в price:42 новую цену 1000 с ограниченным сроком жизни. При проверке должно оставаться от 1 до 300 секунд. Сохрани price:77.\nПример\nСразу после записи значение равно 1000. Через несколько секунд оставшийся срок может быть 295. Срок −1 означает, что ключ бессрочный.",
+     "Запиши в price:42 новую цену 1000 с ограниченным сроком жизни. При проверке должно оставаться от 1 до 300 секунд. Остальные исходные ключи и их сроки действия сохрани.\nПример\nСразу после записи значение равно 1000. Через несколько секунд оставшийся срок может быть 295. Срок −1 означает, что ключ бессрочный.",
      "Срок лучше передать в той же команде, что и значение.",
      "Используй SET с EX. Перед повторной проверкой можно заново выполнить команду.",
      "redis-cli SET price:42 1000 EX 300",
-     'ttl=$(redis-cli TTL price:42) && test "$ttl" -gt 0 && test "$ttl" -le 300 && test "$(redis-cli GET price:42)" = 1000 && test "$(redis-cli GET price:77)" = 0')
+     state_check(price="1000", expiring=True))
 
 task("hash","Изменить остаток",
-     "В card:42 установи available равным 3. Сохрани имя товара и остальные данные. Цена price:42 должна остаться 900.\nПример\nКарточка с name=Tea и available=8 должна сохранить имя при замене остатка на 3. Не подменяй всю карточку строкой.",
+     "В card:42 установи available равным 3. Сохрани имя товара, другие исходные значения и сроки действия. Цена price:42 должна остаться 900.\nПример\nКарточка с name=Tea и available=5 должна сохранить имя при замене остатка на 3. Не подменяй всю карточку строкой.",
      "Одно поле можно изменить без перезаписи всей карточки.","Уточни TYPE и посмотри HGETALL.",
      "redis-cli HSET card:42 available 3",
-     'test "$(redis-cli HGET card:42 available)" = 3 && test "$(redis-cli HGET card:42 name)" = Tea && test "$(redis-cli HLEN card:42)" = 2 && test "$(redis-cli GET price:42)" = 900')
+     state_check(stock=3))
 
 task("invalidate","Отозвать одну копию",
      "Сайт при следующем запросе сам перечитает товар 42. Удали только price:42. Оставь цену образца, карточку, счётчик и сессию.\nПример\nПосле отзыва чтение price:42 даёт отсутствие значения, но поле name в card:42 по-прежнему доступно.",
      "На одном сервере могут жить и временные копии, и данные пользователей.","Передай в DEL точное имя.",
      "redis-cli DEL price:42",
-     'test "$(redis-cli EXISTS price:42)" = 0 && test "$(redis-cli GET price:77)" = 0 && test "$(redis-cli GET session:17)" = active && test "$(redis-cli GET visits)" = 10 && test "$(redis-cli HGET card:42 available)" = 5 && test "$(redis-cli HGET card:42 name)" = Tea')
+     state_check(price=None))
 
 task("increment","Счётчик без потерь",
      "Создай в /lab сценарий visit. При вызове bash visit N увеличь общий счётчик visits в Redis на положительное целое N без потерь при конкурентных вызовах. Напечатай только значение, полученное твоей операцией увеличения. Начальный счётчик 10 задаёт стенд. Не сбрасывай его в сценарии.\nПример\nПри начальном значении 10 последовательные вызовы bash visit 3 и bash visit 2 выводят 13 и 15. При одновременном запуске итог также равен 15.",
      "Разделение чтения и записи создаёт окно для потери данных.",
      'Используй redis-cli INCRBY с первым аргументом скрипта.',
      """echo 'redis-cli INCRBY visits "$1"' > visit""",
-     """set -e
-test -s visit
-redis-cli SET visits 17 >/dev/null
-trap 'redis-cli SET visits 10 >/dev/null' EXIT
-test "$(bash visit 3)" = 20
-pids=()
-for i in 1 2 3 4 5 6 7 8; do bash visit 2 >/dev/null & pids+=("$!"); done
-for pid in "${pids[@]}"; do wait "$pid"; done
-test "$(redis-cli GET visits)" = 36 || { echo "Ожидается 36 после восьми параллельных прибавлений"; exit 1; }""")
+     script_check("visit"))
 
 task("once","Выбрать отправителя на пять минут",
      "Напиши файл notify. Отправку письма имитирует вывод SEND. При bash notify ID положи строку sent в notice:ID на 300 секунд только при отсутствии ключа. Из нескольких одновременных вызовов для одного нового ID только один должен вывести SEND. Все остальные и последующие вызовы до истечения срока выводят SKIP. Существующее значение и его срок не меняй.\nПример\nВ пределах срока действия первый bash notify 42 выводит SEND, второй — SKIP. Для другого идентификатора решение принимается независимо.",
@@ -96,34 +89,7 @@ else
   echo SKIP
 fi
 END""",
-     """set -e
-test -s notify
-tmp=$(mktemp -d)
-trap 'rm -rf -- "$tmp"; redis-cli DEL notice:15 notice:16 notice:17 >/dev/null' EXIT
-redis-cli DEL notice:15 notice:16 notice:17 >/dev/null
-redis-cli SET notice:16 prior EX 600 >/dev/null
-test "$(bash notify 15)" = SEND
-test "$(bash notify 15)" = SKIP
-test "$(redis-cli GET notice:15)" = sent
-ttl=$(redis-cli TTL notice:15)
-test "$ttl" -ge 270 && test "$ttl" -le 300 || { echo "При создании ключа задай срок 300 секунд"; exit 1; }
-test "$(bash notify 16)" = SKIP
-test "$(redis-cli GET notice:16)" = prior
-test "$(redis-cli TTL notice:16)" -gt 300
-pids=()
-for i in {1..8}; do
-  bash notify 17 > "$tmp/$i" &
-  pids+=("$!")
-done
-for pid in "${pids[@]}"; do wait "$pid"; done
-test "$(redis-cli GET notice:17)" = sent
-for i in {1..8}; do
-  case "$(cat "$tmp/$i")" in
-    SEND|SKIP) ;;
-    *) echo "Каждый вызов должен вывести SEND или SKIP"; exit 1 ;;
-  esac
-done
-test "$(grep -lFx SEND "$tmp"/* | wc -l)" -eq 1 || { echo "Для нового ID отправителем должен стать ровно один процесс"; exit 1; }""")
+     script_check("notify"))
 
 task("entry","Две цены и одна карточка",
      "В prices запиши две строки вида номер|цена. Сначала товар 77, затем 42. У товара 42 в card:42 измени только поле name на Black Tea. Цены, остаток, сессию и счётчик сохрани.",
@@ -134,43 +100,17 @@ done > prices
 redis-cli HSET card:42 name 'Black Tea'""",
      r"""set -eu
 diff -u <(printf '77|0\n42|900\n') prices
-test "$(redis-cli --raw HGET card:42 name)" = 'Black Tea'
-test "$(redis-cli HGET card:42 available)" = 5
-test "$(redis-cli HLEN card:42)" = 2
-test "$(redis-cli GET price:77)" = 0
-test "$(redis-cli GET price:42)" = 900
-test "$(redis-cli GET session:17)" = active
-test "$(redis-cli GET visits)" = 10""")
+""" + state_check(name="Black Tea"))
 
 task("exam","Стартовая квота",
-     "Напиши quota. Вызов bash quota ID N должен создать одной атомарной командой Redis ключ quota:ID со значением N на 120 секунд, только если его нет. Для вывода итогового значения ключа разрешено отдельное чтение. Существующую квоту, даже нулевую, и её срок менять нельзя. При одновременном запуске все должны увидеть значение первого создателя.",
+     "Напиши quota. Вызов bash quota ID N должен создать одной атомарной командой Redis ключ quota:ID со значением N на 120 секунд, только если его нет. Для вывода итогового значения ключа разрешено отдельное чтение. Выведи ровно одну строку с итоговым значением без подписи. Если ключ уже существует, сохрани его значение, даже нулевое, и точный момент истечения. Бессрочный ключ должен остаться бессрочным. При одновременном запуске все должны увидеть значение первого создателя.\nПример\nЕсли ключа нет, bash quota 42 9 выводит 9. Следующий вызов bash quota 42 15 тоже выводит 9 и не продлевает срок.",
      "После попытки создания прочитай итоговое значение.","В Redis ноль и отсутствие ключа различаются.",
      """cat > quota <<'END'
 set -eu
 redis-cli SET "quota:$1" "$2" NX EX 120 >/dev/null
 redis-cli --raw GET "quota:$1"
 END""",
-     r"""set -eu
-d=$(mktemp -d)
-trap 'rm -rf "$d"; redis-cli DEL quota:31 quota:32 quota:33 >/dev/null' EXIT
-redis-cli DEL quota:31 quota:32 quota:33 >/dev/null
-redis-cli SET quota:31 0 EX 600 >/dev/null
-test "$(bash quota 31 50)" = 0
-test "$(redis-cli GET quota:31)" = 0
-test "$(redis-cli TTL quota:31)" -gt 500
-test "$(bash quota 32 9)" = 9
-test "$(bash quota 32 11)" = 9
-test "$(redis-cli GET quota:32)" = 9
-ttl=$(redis-cli TTL quota:32)
-test "$ttl" -ge 110
-test "$ttl" -le 120
-for n in 3 6 8 15; do bash quota 33 "$n" > "$d/$n" & echo "$!" >> "$d/pids"; done
-while read -r pid; do wait "$pid"; done < "$d/pids"
-winner=$(redis-cli GET quota:33)
-case "$winner" in 3|6|8|15) ;; *) exit 1 ;; esac
-for n in 3 6 8 15; do test "$(cat "$d/$n")" = "$winner"; done
-test "$(redis-cli TTL quota:33)" -gt 0
-test "$(redis-cli GET session:17)" = active""")
+     script_check("quota"))
 
 module(99,"PostgreSQL","Восстановление без потери новых заказов",
        "Разверни копию в отдельной базе, сравни данные и верни одну пропавшую запись.",
@@ -180,7 +120,7 @@ module(99,"PostgreSQL","Восстановление без потери нов�
 
 pg_dump сохраняет определения объектов и данные выбранной базы. Формат custom задаётся параметром -Fc, имя файла — через -f. Команда pg_restore -l показывает оглавление. Запись TABLE описывает структуру, TABLE DATA указывает на данные. Список объектов не доказывает успешное восстановление. Выгрузка одной таблицы через -t не гарантирует, что в архив попадут все её зависимости.
 
-Создай отдельную пустую базу через createdb, если это требуется заданием. Для custom-архива используй pg_restore --exit-on-error -d с именем целевой базы и путём к архиву. Параметр --exit-on-error прекращает работу при первой ошибке, но уже выполненные изменения могут сохраниться. После успешной загрузки сравни структуру, ключи и контрольные строки. SQL-файл обычного текстового формата читают через psql.
+Успешная команда pg_restore ещё не означает, что приложение сможет работать. Например, архив только с orders может содержать все шесть заказов, но без clients будет невозможно проверить владельца заказа. После восстановления сравни данные справочников и проверь ключи через \\d orders. При восстановлении только данных в заранее подготовленную схему за создание ограничений отвечает тот, кто подготовил схему. Здесь требуется восстановить схему вместе с данными. Создай отдельную пустую базу через createdb, если это требуется заданием. Для custom-архива используй pg_restore --exit-on-error -d с именем целевой базы и путём к архиву. Параметр --exit-on-error прекращает работу при первой ошибке, но уже выполненные изменения могут сохраниться. После успешной загрузки сравни структуру, ключи и контрольные строки. SQL-файл обычного текстового формата читают через psql.
 
 Запись recovery.orders внутри SQL обозначает таблицу в схеме recovery текущей базы. Для другой базы нужно другое подключение. В одном сеансе выгрузи нужные строки через COPY (SELECT …) TO STDOUT, в другом прочитай их через COPY … FROM STDIN. Укажи одинаковый порядок столбцов и формат. Перед записью проверь выгрузку отдельно. Для переноса удобна промежуточная таблица, которую можно сравнить с актуальными данными.
 
@@ -192,16 +132,31 @@ pg_dump сохраняет определения объектов и данны
        env="pg")
 
 backup="pg_dump -Fc -d postgres -f shop.dump"
+provided = backup + "\nsha256sum shop.dump > /tmp/shop.sha256"
 restore="createdb recovery\npg_restore --exit-on-error --single-transaction -d recovery shop.dump"
-snapshot="""python3 - <<'CHECK'
+snapshot="""set -e
+python3 - <<'CHECK'
 import psycopg
 def rows(db):
     with psycopg.connect(dbname=db) as c:
+        for table, wanted in {
+            'clients': [(1,'Ada'),(2,'Lin'),(3,'Max'),(4,'Eva')],
+            'stock': [(1,5),(2,0)],
+            'requests': [],
+            'events': [],
+        }.items():
+            actual=c.execute(f'SELECT * FROM public.{table} ORDER BY 1').fetchall()
+            assert actual==wanted, f'Проверь {db}.{table}. Ожидалось {wanted}, получено {actual[:5]}'
+        primary=c.execute("SELECT conrelid::regclass::text FROM pg_constraint WHERE contype='p' AND connamespace='public'::regnamespace").fetchall()
+        assert {'clients','orders','events','requests','stock'} <= {name for name, in primary}, f'{db}. Не все первичные ключи восстановлены'
+        assert c.execute("SELECT EXISTS(SELECT FROM pg_constraint WHERE contype='f' AND conrelid='orders'::regclass AND confrelid='clients'::regclass AND convalidated)").fetchone()[0], f'{db}. Нет внешнего ключа orders на clients'
         return c.execute('SELECT id,client_id,amount,status,day::text FROM orders ORDER BY id').fetchall()
 expected=[(1,1,100,'paid','2026-01-01'),(2,2,200,'new','2026-01-02'),(3,1,300,'paid','2026-01-03'),(4,3,200,'paid','2026-01-03'),(5,3,200,'cancelled','2026-01-03'),(6,1,100,'paid','2026-01-03')]
 """
+provided_snapshot = "set -e\nsha256sum -c /tmp/shop.sha256\n" + snapshot
+
 task("dump","Копия магазина",
-     "Сохрани всю базу postgres в shop.dump в формате custom. Проверка развернёт архив в отдельной базе и сравнит заказы с исходным снимком.\nПример\nВ файле shop.dump должны быть схема и данные. После развёртывания в другой базе заказы на момент снимка совпадают с исходными.",
+     "Сделай копию всей базы postgres в shop.dump в формате custom. Оставь исходные данные без изменений. Проверка восстановит архив отдельно и сверит все пять таблиц, первичные ключи и связь заказов с клиентами.\nПример\nВ файле shop.dump должны быть схема и данные. После развёртывания в другой базе заказы на момент снимка совпадают с исходными.",
      "Копия должна читаться через pg_restore без доступа к исходным таблицам.","Выбери формат -Fc.",
      backup,
      """set -e
@@ -214,62 +169,63 @@ pg_restore --exit-on-error -d "$db" shop.dump
 export PROBE="$db"
 """+snapshot+"""import os
 assert rows(os.environ['PROBE'])==expected, 'Проверь данные в копии'
-with psycopg.connect(dbname=os.environ['PROBE']) as c:
-    for name in ['clients','orders','stock','events','requests']:
-        assert c.execute("SELECT to_regclass(%s)",(name,)).fetchone()[0], 'В архиве отсутствует '+name
+assert rows("postgres")==expected, 'Сохрани исходные данные в postgres'
 CHECK""")
 
 task("inventory","Проверить оглавление",
-     "Не восстанавливая shop.dump, запиши в data.txt имена таблиц схемы public из записей TABLE DATA. По одному имени в строке, в алфавитном порядке.\nПример\nДля записей TABLE DATA public stock и TABLE DATA public orders в data.txt идут два имени\norders\nstock",
+     "Сохрани исходную базу и файл архива. Не восстанавливая shop.dump, запиши в data.txt имена таблиц схемы public из записей TABLE DATA. По одному имени в строке, в алфавитном порядке.\nПример\nДля записей TABLE DATA public stock и TABLE DATA public orders в data.txt идут два имени\norders\nstock",
      "В архиве есть также индексы, ограничения и последовательности.",
      "Посмотри pg_restore -l. После TABLE DATA public находится имя таблицы.",
      """pg_restore -l shop.dump | awk '/ TABLE DATA public / {print $7}' | sort > data.txt""",
-     """diff -u <(printf '%s\\n' clients events orders requests stock) data.txt""",backup)
+     r"""set -e
+diff -u <(printf '%s\n' clients events orders requests stock) data.txt
+""" + provided_snapshot + """assert rows("postgres")==expected, 'Сохрани исходные данные'
+CHECK""", provided)
 
 task("restore","Второй экземпляр данных",
-     "Архив shop.dump уже есть. Восстанови его в новую базу recovery. В рабочей базе после копирования появился заказ 7. Он должен остаться только там.\nПример\nЗаказ, созданный после снимка, виден в postgres и отсутствует в recovery. Исходная база остаётся доступной.",
+     "Архив shop.dump уже есть. Восстанови все пять таблиц со схемой и данными в новую базу recovery. Сохрани файл архива. В рабочей базе после копирования появился заказ 7. Он должен остаться только там.\nПример\nЗаказ, созданный после снимка, виден в postgres и отсутствует в recovery. Исходная база остаётся доступной.",
      "Каждая команда подключения выбирает свою базу данных.","Создай пустую recovery и передай её имя через -d.",
-     restore,snapshot+"""assert rows('recovery')==expected, 'Проверь восстановленные заказы'
+     restore,provided_snapshot+"""assert rows('recovery')==expected, 'Проверь восстановленные заказы'
 assert rows('postgres')==expected+[(7,4,700,'paid','2026-01-05')], 'Сохрани новую покупку'
-CHECK""",backup+"""\npsql -v ON_ERROR_STOP=1 -d postgres -c "INSERT INTO orders VALUES(7,4,700,'paid','2026-01-05')" """)
+CHECK""",provided+"""\npsql -v ON_ERROR_STOP=1 -d postgres -c "INSERT INTO orders VALUES(7,4,700,'paid','2026-01-05')" """)
 
 task("repair","Возврат одного заказа",
-     "В рабочей базе postgres удалили заказ с id=3. База recovery уже содержит вчерашнюю копию. Перенеси в postgres из recovery только отсутствующую строку orders со всеми её полями. Сохрани актуальный статус заказа 2 и новый заказ 7. Не изменяй recovery.\nПример\nИз копии нужна только строка 3. После восстановления заказ 7 по-прежнему существует, а заказ 2 сохраняет более новый статус.",
+     "В рабочей базе postgres удалили заказ с id=3. База recovery уже содержит вчерашнюю копию. Перенеси в postgres из recovery только отсутствующую строку orders со всеми её полями. Сохрани актуальный статус заказа 2 и новый заказ 7. Сохрани recovery и shop.dump без изменений.\nПример\nИз копии нужна только строка 3. После восстановления заказ 7 по-прежнему существует, а заказ 2 сохраняет более новый статус.",
      "Сначала сравни обе версии заказа 2. Заменять таблицу целиком опасно.",
      "Через COPY передай только строку с id=3 из recovery в postgres.",
      """set -o pipefail
 psql -X -v ON_ERROR_STOP=1 -d recovery -c 'COPY (SELECT * FROM orders WHERE id=3) TO STDOUT WITH CSV' | psql -X -v ON_ERROR_STOP=1 -d postgres -c 'COPY orders FROM STDIN WITH CSV'""",
-     snapshot+"""assert rows('recovery')==expected, 'Не меняй резервную копию'
+     provided_snapshot+"""assert rows('recovery')==expected, 'Не меняй резервную копию'
 expected[1]=(2,2,200,'paid','2026-01-02')
 expected.append((7,4,700,'paid','2026-01-05'))
 assert rows('postgres')==expected, 'Проверь заказ 3 и изменения после снимка'
-CHECK""",backup+"\n"+restore+"""\npsql -v ON_ERROR_STOP=1 -d postgres -c "DELETE FROM orders WHERE id=3; UPDATE orders SET status='paid' WHERE id=2; INSERT INTO orders VALUES(7,4,700,'paid','2026-01-05')" """)
+CHECK""",provided+"\n"+restore+"""\npsql -v ON_ERROR_STOP=1 -d postgres -c "DELETE FROM orders WHERE id=3; UPDATE orders SET status='paid' WHERE id=2; INSERT INTO orders VALUES(7,4,700,'paid','2026-01-05')" """)
 
 task("entry","Проверить спорную продажу",
-     "Восстанови shop.dump в базу archive. В amounts запиши две строки без подписей. Сначала сумма оплаченных заказов в archive, затем в postgres. Рабочие данные и архив оставь без изменений.",
+     "Восстанови все пять таблиц со схемой и данными из shop.dump в базу archive. В amounts запиши две строки без подписей. Сначала сумма оплаченных заказов в archive, затем в postgres. Рабочие данные и архив оставь без изменений.",
      "Одинаковое число строк не гарантирует равную сумму.","Укажи базу при каждом подключении.",
      """createdb archive
 pg_restore --exit-on-error --single-transaction -d archive shop.dump
 for db in archive postgres; do
   psql -X -At -d "$db" -c "SELECT SUM(amount) FROM orders WHERE status='paid'"
 done > amounts""",
-     snapshot+"""from pathlib import Path
+     provided_snapshot+"""from pathlib import Path
 assert rows('archive')==expected, 'Проверь содержимое archive'
 expected[1]=(2,2,200,'paid','2026-01-02')
 assert rows('postgres')==expected, 'Рабочая база изменилась'
 assert Path('amounts').read_text().splitlines()==['700','900'], 'Сверь обе суммы'
-CHECK""",backup+"""\npsql -v ON_ERROR_STOP=1 -c "UPDATE orders SET status='paid' WHERE id=2" """)
+CHECK""",provided+"""\npsql -v ON_ERROR_STOP=1 -c "UPDATE orders SET status='paid' WHERE id=2" """)
 
 task("exam","Две пропавшие продажи",
-     "В postgres пропали заказы 1 и 4. Восстанови shop.dump в отдельную базу recovery и верни из неё только эти заказы. Не потеряй новую продажу и изменения других строк. В recovery оставь исходный снимок.",
+     "В postgres пропали заказы 1 и 4. Сохрани shop.dump, восстанови все пять таблиц со схемой и данными в отдельную базу recovery и верни из неё только эти заказы. Не потеряй новую продажу и изменения других строк. В recovery оставь исходный снимок.",
      "Сравни два набора по идентификаторам.","Убедись, что обе утраченные строки есть в архиве.",
      restore+"""
 set -o pipefail
 psql -X -v ON_ERROR_STOP=1 -d recovery -c 'COPY (SELECT id,client_id,amount,status,day FROM orders WHERE id IN (1,4)) TO STDOUT WITH CSV' |
 psql -X -v ON_ERROR_STOP=1 -d postgres -c 'COPY orders(id,client_id,amount,status,day) FROM STDIN WITH CSV'""",
-     snapshot+"""assert rows('recovery')==expected, 'Проверь снимок'
+     provided_snapshot+"""assert rows('recovery')==expected, 'Проверь снимок'
 expected[2]=(3,1,320,'paid','2026-01-03')
 expected[4]=(5,3,200,'new','2026-01-03')
 expected.append((8,4,50,'paid','2026-01-06'))
 assert rows('postgres')==expected, 'Сверь все поля восстановленных и изменённых заказов'
-CHECK""",backup+"""\npsql -v ON_ERROR_STOP=1 -d postgres -c "DELETE FROM orders WHERE id IN (1,4); UPDATE orders SET amount=320 WHERE id=3; UPDATE orders SET status='new' WHERE id=5; INSERT INTO orders VALUES(8,4,50,'paid','2026-01-06')" """)
+CHECK""",provided+"""\npsql -v ON_ERROR_STOP=1 -d postgres -c "DELETE FROM orders WHERE id IN (1,4); UPDATE orders SET amount=320 WHERE id=3; UPDATE orders SET status='new' WHERE id=5; INSERT INTO orders VALUES(8,4,50,'paid','2026-01-06')" """)

@@ -398,6 +398,17 @@ class Catalogue(unittest.IsolatedAsyncioTestCase):
                 self.assertIn("diff -u original.json", tasks[uid]["check"])
                 self.assertIn("updatedReplicas==1", tasks[uid]["check"])
 
+    def test_storage_contract_syntax(self):
+        for uid, task in tasks.items():
+            if uid.partition("-")[0] not in {"22", "98", "99"}:
+                continue
+            with self.subTest(uid=uid):
+                lines = task["check"].splitlines()
+                start = next(i for i, line in enumerate(lines) if line.startswith("python3 - "))
+                marker = lines[start].split("<<'", 1)[1].rstrip("'")
+                end = lines.index(marker, start + 1)
+                compile("\n".join(lines[start + 1:end]), uid, "exec")
+
     def test_syntax(self):
         for uid, t in tasks.items():
             for key in ("setup", "check", "run"):

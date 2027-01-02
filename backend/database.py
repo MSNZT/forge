@@ -130,7 +130,7 @@ module(
     "Спроектируй ограничения и измени работающую схему без потери данных.",
     """Схема определяет столбцы, типы и ограничения, которым должны соответствовать все записи. В psql команда \\d orders покажет структуру таблицы, а SELECT * FROM orders ORDER BY id; — данные. В schema.sql записано исходное состояние лаборатории. Перед изменением проверь оба представления. Шесть корректных заказов сами по себе не доказывают, что база запретит некорректный седьмой.
 
-Миграция — воспроизводимое изменение схемы или данных. Для позиции заказа нужно различать три правила. PRIMARY KEY (order_id, sku) запрещает повтор пары. REFERENCES проверяет наличие родителя. CHECK (qty > 0) запрещает неположительное количество, а NOT NULL исключает пропуск. Каждое правило проверяй отдельным примером, где выполнены все остальные. Иначе отказ по неверной ссылке можно ошибочно принять за подтверждение проверки количества.
+Миграция — воспроизводимое изменение схемы или данных. Для позиции заказа нужно различать три правила. PRIMARY KEY (order_id, sku) запрещает повтор пары. REFERENCES проверяет наличие родителя. CHECK (qty > 0) запрещает неположительное количество, а NOT NULL исключает пропуск. У пары (order_id, sku) есть важное свойство. Строки (1, 7), (1, 8) и (2, 7) совместимы. Ограничение UNIQUE на каждом столбце по отдельности отвергло бы две последние строки. А один UNIQUE на паре без NOT NULL допускает пропуски. Первичный ключ делает каждый компонент обязательным и задаёт идентификатор строки. Каждое правило проверяй отдельным примером, где выполнены все остальные. Иначе отказ по неверной ссылке можно ошибочно принять за подтверждение проверки количества.
 
 При добавлении ограничения PostgreSQL обычно проверяет и старые данные. До изменения статусов посчитай строки по каждому текущему значению. Если добавляешь обязательную валюту, заранее определи, известна ли она для прошлых заказов. ADD COLUMN с постоянным DEFAULT сразу задаёт значение для них. Изменение DEFAULT уже существующей колонки действует на будущие вставки и не исправляет старые строки. Для большого объёма заранее оцени длительность блокировок и совместимость со старой версией приложения.
 
@@ -138,9 +138,9 @@ module(
 
 B-tree сортирует составные ключи слева направо. Для выборки по клиенту с сортировкой по дате и номеру сначала удобно расположить client_id, затем day и id. По фиксированному клиенту можно читать записи по порядку и остановиться после LIMIT. Цена такого ускорения — место, дополнительная работа при изменениях и обслуживание индекса. На маленькой таблице последовательное чтение всех строк часто дешевле.
 
-CREATE VIEW сохраняет определение SELECT под именем. При чтении обычного представления PostgreSQL выполняет запрос с учётом видимых в этой транзакции данных. Если заказ стал оплаченным, он попадёт в следующий подходящий отчёт без отдельной загрузки. Материализованное представление хранит вычисленные строки и требует обновления. Выбор зависит от стоимости расчёта и допустимой задержки отчёта.
+CREATE VIEW сохраняет определение SELECT под именем. При чтении обычного представления PostgreSQL выполняет запрос с учётом видимых в этой транзакции данных. Если заказ стал оплаченным, он попадёт в следующий подходящий отчёт без отдельной загрузки. Допустим, за день были две оплаты на 30 и 70. После отмены первой сумма становится 70. После отмены второй день исчезает из результата, если строки отбираются по статусу до группировки. Запрос с SUM(CASE ... ELSE 0 END) по всем заказам оставил бы день с нулевой суммой. Это другой контракт отчёта. Материализованное представление хранит вычисленные строки и требует обновления. Выбор зависит от стоимости расчёта и допустимой задержки отчёта.
 
-В migration.sql оставь изменения текущего задания без управления внешней транзакцией. Для ручной проверки в psql выполни BEGIN; затем на отдельной строке \\i migration.sql. Посмотри новую структуру и проверь допустимую запись. Перед заведомо неверной вставкой поставь SAVEPOINT probe; после ошибки выполни ROLLBACK TO probe; и продолжи. Заключительный ROLLBACK; вернёт исходную схему в этих упражнениях.""",
+В migration.sql оставь изменения текущего задания без управления внешней транзакцией. Сохрани исходные заказы и клиентов. При создании таблицы порядок объявления полей свободный. В составном ключе соблюдай порядок из условия, поскольку он определяет порядок ключей в индексе. Для ручной проверки в psql выполни BEGIN; затем на отдельной строке \\i migration.sql. Посмотри новую структуру и проверь допустимую запись. Перед заведомо неверной вставкой поставь SAVEPOINT probe; после ошибки выполни ROLLBACK TO probe; и продолжи. Заключительный ROLLBACK; вернёт исходную схему в этих упражнениях.""",
     (
         "EXPLAIN (ANALYZE, BUFFERS)\nSELECT id FROM orders WHERE client_id=1 ORDER BY day DESC,id DESC LIMIT 2;",
         "План показывает путь от источника данных к LIMIT. Оцени объём, реально обработанный до выдачи двух строк. План зависит от статистики и размера таблицы.",
@@ -158,9 +158,18 @@ import psycopg
 from pathlib import Path
 with psycopg.connect() as c:
     q=c.execute
+    clients=q('select * from clients order by id').fetchall()
     original=q('select id,client_id,amount,status,day from orders order by id').fetchall()
     q(Path('migration.sql').read_text())
     assert q('select id,client_id,amount,status,day from orders order by id').fetchall()==original, 'Изменены существующие заказы'
+    assert q('select * from clients order by id').fetchall()==clients, 'Изменены данные клиентов'
+    def structure(table, cols, key):
+        actual=dict(q("SELECT column_name,data_type FROM information_schema.columns WHERE table_schema='public' AND table_name=%s",(table,)).fetchall())
+        assert actual==cols, f'{table}. Сверь имена и типы полей. Ожидалось {cols}, получено {actual}'
+        pk=q("SELECT a.attname FROM pg_constraint k CROSS JOIN LATERAL unnest(k.conkey) WITH ORDINALITY AS col(num,pos) JOIN pg_attribute a ON a.attrelid=k.conrelid AND a.attnum=col.num WHERE k.conrelid=%s::regclass AND k.contype='p' ORDER BY col.pos",(table,)).fetchall()
+        assert [x[0] for x in pk]==key, f'{table}. Ожидается PRIMARY KEY ({", ".join(key)})'
+        fk=q("SELECT 1 FROM pg_constraint k JOIN pg_attribute a ON a.attrelid=k.conrelid AND k.conkey=ARRAY[a.attnum] JOIN pg_attribute b ON b.attrelid=k.confrelid AND k.confkey=ARRAY[b.attnum] WHERE k.contype='f' AND k.convalidated AND k.conrelid=%s::regclass AND k.confrelid='public.orders'::regclass AND a.attname='order_id' AND b.attname='id'",(table,)).fetchone()
+        assert fk, f'{table}. Требуется внешний ключ order_id на orders(id)'
     def rejects(sql):
         try:
             with c.transaction():
@@ -188,7 +197,7 @@ with psycopg.connect() as c:
 migration(
     "qty",
     "Позиции заказа",
-    "Создай lines(order_id,sku,qty) с целыми полями. Первичный ключ — пара order_id,sku. Ссылка на orders(id) обязательна. qty обязательно и строго положительно.\nПример\nДля существующих заказов 1 и 2 позиции (1, 7, 2) и (2, 7, 1) совместимы. Ещё одна (1, 7, 5) нарушит уникальность. Нулевое количество запрещено.",
+    "Создай таблицу lines ровно с тремя столбцами order_id, sku и qty типа integer. Первичный ключ — пара order_id,sku. Ссылка на orders(id) обязательна. qty обязательно и строго положительно.\nПример\nДля существующих заказов 1 и 2 позиции (1, 7, 2) и (2, 7, 1) совместимы. Ещё одна (1, 7, 5) нарушит уникальность. Нулевое количество запрещено.",
     "Ограничение пары позволяет использовать один артикул в разных заказах.",
     "Используй PRIMARY KEY на уровне таблицы.",
     """CREATE TABLE lines(
@@ -197,9 +206,11 @@ migration(
  qty int NOT NULL CHECK(qty>0),
  PRIMARY KEY(order_id,sku)
 );""",
-    """q('insert into lines values (1,1,1),(1,2,4),(2,1,3)')
-assert q("select count(*) from pg_constraint where conrelid='lines'::regclass and contype in ('p','f')").fetchone()==(2,)
-for s in ('1,1,3','99,1,1','2,2,0','2,2,-1','2,2,null','null,2,1','2,null,1'):rejects('insert into lines values ('+s+')')""",
+    """structure('lines',{'order_id':'integer','sku':'integer','qty':'integer'},['order_id','sku'])
+q('insert into lines(order_id,sku,qty) values (1,1,1),(1,2,4),(2,1,3)')
+for row in ('1,1,3','99,1,1','2,2,0','2,2,-1','2,2,null','null,2,1','2,null,1'):
+    rejects('insert into lines(order_id,sku,qty) values ('+row+')')
+rejects('update lines set qty=0 where order_id=2')""",
 )
 migration(
     "status",
@@ -208,9 +219,12 @@ migration(
     "Проверка допустимого множества и проверка переходов между статусами решают разные задачи.",
     "Добавь CHECK с IN.",
     "ALTER TABLE orders ADD CONSTRAINT valid_status CHECK(status IN ('new','paid','cancelled','shipped'));",
-    """q("update orders set status='shipped' where id=1")
-rejects("update orders set status='unknown' where id=2")
-rejects("insert into orders values(20,1,100,'unknown',current_date)")""",
+    """for status in ('new','paid','cancelled','shipped'):
+    q('update orders set status=%s where id=1',(status,))
+for status in ('unknown','PAID','shipped ','','returned'):
+    rejects(f"update orders set status='{status}' where id=2")
+    rejects(f"insert into orders values(20,1,100,'{status}',current_date)")
+rejects('update orders set status=null where id=2')""",
 )
 migration(
     "currency",
@@ -219,11 +233,14 @@ migration(
     "В реальной системе валюту исторической операции нужно подтвердить по источнику. Здесь для всех старых строк задан RUB.",
     "Используй DEFAULT и NOT NULL.",
     "ALTER TABLE orders ADD COLUMN currency text NOT NULL DEFAULT 'RUB';",
-    """assert q("select distinct currency from orders").fetchall()==[('RUB',)]
+    """assert q("select pg_typeof(currency)::text from orders limit 1").fetchone()==('text',), 'Требуется тип text'
+assert q("select distinct currency from orders").fetchall()==[('RUB',)], 'Сверь валюту старых заказов'
 q("insert into orders(id,client_id,amount,status,day) values(21,1,2,'paid',current_date)")
-assert q('select currency from orders where id=21').fetchone()==('RUB',)
+q("insert into orders(id,client_id,amount,status,day,currency) values(22,1,2,'paid',current_date,'EUR')")
+assert q('select currency from orders where id in (21,22) order by id').fetchall()==[('RUB',),('EUR',)], 'Проверь DEFAULT и явное значение EUR'
 q("update orders set currency='EUR' where id=1")
-rejects('update orders set currency=null where id=2')""",
+rejects('update orders set currency=null where id=2')
+rejects("insert into orders(id,client_id,amount,status,day,currency) values(23,1,2,'paid',current_date,null)")""",
 )
 migration(
     "idx",
@@ -232,22 +249,38 @@ migration(
     "Фильтрация клиента предшествует упорядочиванию. Такой индекс подходит для короткой страницы.",
     "Укажи DESC для двух последних ключей.",
     "CREATE INDEX feed ON orders(client_id, day DESC, id DESC);",
-    """s=q("select indexdef from pg_indexes where tablename='orders' and indexname='feed'").fetchone()
-assert s and 'using btree (client_id, day desc, id desc)' in s[0].lower() and ' where ' not in s[0].lower()""",
+    """keys=q('''SELECT a.attname, pg_index_column_has_property(i.indexrelid,n,'desc')
+FROM pg_index i JOIN pg_class x ON x.oid=i.indexrelid
+JOIN pg_am am ON am.oid=x.relam
+CROSS JOIN LATERAL generate_series(1,i.indnkeyatts) AS k(n)
+JOIN pg_attribute a ON a.attrelid=i.indrelid AND a.attnum=i.indkey[n-1]
+WHERE i.indrelid='public.orders'::regclass AND x.relname='feed'
+AND am.amname='btree' AND i.indisvalid AND i.indpred IS NULL
+AND i.indnkeyatts=3 ORDER BY n''').fetchall()
+assert keys==[('client_id',False),('day',True),('id',True)], f'Проверь B-tree feed и направления сортировки. Ключи и флаги DESC: {keys}'""",
 )
 migration(
     "unique",
     "Единственная открытая корзина",
-    "В orders запрети два одновременных заказа new у одного клиента. Заказы других статусов не должны участвовать в проверке. Правило должно действовать при INSERT и UPDATE, в том числе из разных соединений.\nПример\nКлиент 8 может иметь три paid и один new. Второй new для него отклоняется. Для клиента 9 свой new допустим.",
+    "Создай в orders частичный уникальный индекс по client_id. Он должен запрещать два одновременных заказа new у одного клиента. Заказы других статусов не должны участвовать в проверке. Правило должно действовать при INSERT и UPDATE, в том числе из разных соединений.\nПример\nКлиент 8 может иметь три paid и один new. Второй new для него отклоняется. Для клиента 9 свой new допустим.",
     "Проверка SELECT перед INSERT допускает гонку конкурирующих запросов. Уникальность обеспечивает база.",
     "Создай уникальный индекс только для новых заказов.",
     "CREATE UNIQUE INDEX one_new ON orders(client_id) WHERE status='new';",
-    """q("insert into orders values(20,1,2,'new',current_date),(21,1,5,'paid',current_date),(22,1,6,'paid',current_date)")
+    """assert q('''SELECT EXISTS (
+    SELECT FROM pg_index i JOIN pg_attribute a
+      ON a.attrelid=i.indrelid AND a.attnum=i.indkey[0]
+    WHERE i.indrelid='public.orders'::regclass AND i.indisunique AND i.indisvalid
+    AND i.indnkeyatts=1 AND a.attname='client_id' AND i.indpred IS NOT NULL
+)''').fetchone()[0], 'Проверь частичный уникальный индекс по client_id'
+q("insert into orders values(20,1,2,'new',current_date),(21,1,5,'paid',current_date),(22,1,6,'paid',current_date)")
 rejects("insert into orders values(23,1,5,'new',current_date)")
 rejects("update orders set status='new' where id=21")
 q("insert into orders values(25,4,5,'new',current_date)")
 q("update orders set status='cancelled' where id=20")
-q("insert into orders values(24,1,6,'new',current_date)")""",
+q("insert into orders values(24,1,6,'new',current_date)")
+q("insert into orders values(26,1,4,'cancelled',current_date),(27,1,2,'cancelled',current_date)")
+rejects("update orders set client_id=1 where id=25")
+rejects("update orders set status='new' where id=26")""",
 )
 migration(
     "view",
@@ -256,15 +289,22 @@ migration(
     "Обычное представление хранит запрос. Новая оплата отразится при следующем чтении.",
     "Сгруппируй по day после WHERE.",
     "CREATE VIEW paid_daily AS SELECT day,sum(amount) AS revenue FROM orders WHERE status='paid' GROUP BY day;",
-    """for i in [1,2]:
-    assert q("select day,revenue from paid_daily order by day").fetchall()==q("select day,sum(amount) from orders where status='paid' group by day order by day").fetchall()
-    q("update orders set status='paid' where id=2")""",
+    """assert q("select relkind from pg_class where oid=to_regclass('public.paid_daily')").fetchone()==('v',), 'Создай обычное представление paid_daily'
+for change in (None, "update orders set status='paid' where id=2",
+               "update orders set status='cancelled' where id in (1,3)",
+               "insert into orders values(27,4,10,'paid','2026-03-01'),(28,4,10,'paid','2026-03-01')",
+               "update orders set status='cancelled'"):
+    if change:
+        q(change)
+    actual=q('select day,revenue from paid_daily order by day').fetchall()
+    expected=q("select day,sum(amount) from orders where status='paid' group by day order by day").fetchall()
+    assert actual==expected, f'После {change or "создания"} ожидалось {expected}, получено {actual}'""",
 )
 
 migration(
     "entry",
     "Таблица платежей",
-    "Создай таблицу payments(order_id int первичный ключ с ссылкой на orders(id), paid_at date NOT NULL, amount int NOT NULL с CHECK amount > 0). Существующие заказы не меняй.\nПример\nПлатёж для заказа 1 на 100 допустим. Вторая запись с тем же order_id, неизвестный заказ и сумма 0 отклоняются базой.",
+    "Создай payments с тремя столбцами. Поле order_id типа int служит первичным ключом и ссылается на orders(id). Поля paid_at типа date и amount типа int обязательны. Ограничение CHECK должно отклонять amount <= 0. Существующие заказы и клиентов не меняй.\nПример\nПлатёж для заказа 1 на 100 допустим. Вторая запись с тем же order_id, неизвестный заказ и сумма 0 отклоняются базой.",
     "Проверь обязательность ссылки, уникальность и положительность суммы.",
     "PRIMARY KEY на order_id, REFERENCES orders(id), CHECK(amount>0).",
     """CREATE TABLE payments(
@@ -272,14 +312,18 @@ migration(
  paid_at date NOT NULL,
  amount int NOT NULL CHECK(amount>0)
 );""",
-    """q("insert into payments values(1,current_date,100),(2,current_date,50)")
+    """structure('payments',{'order_id':'integer','paid_at':'date','amount':'integer'},['order_id'])
+q("insert into payments(order_id,paid_at,amount) values(1,current_date,100),(2,current_date,50)")
 assert q("select count(*) from payments").fetchone()==(2,)
-for s in ('1,current_date,10','99,current_date,10','3,current_date,0','3,current_date,-5','3,null,10'):rejects('insert into payments values ('+s+')')""",
+for row in ('1,current_date,10','99,current_date,10','3,current_date,0','3,current_date,-5','3,null,10','3,current_date,null','null,current_date,10'):
+    rejects('insert into payments(order_id,paid_at,amount) values ('+row+')')
+rejects('update payments set amount=0 where order_id=1')
+rejects('update payments set order_id=99 where order_id=2')""",
 )
 migration(
     "exam",
     "Возвраты по позициям",
-    "Создай таблицу refunds с полями order_id int NOT NULL со ссылкой на orders(id), sku int NOT NULL, amount int NOT NULL с CHECK amount > 0 и составным первичным ключом (order_id, sku). Существующие заказы не меняй.\nПример\nВозвраты (1,10,5) и (1,11,3) допустимы. Повтор пары (1,10), нулевой amount и неизвестный заказ отклоняются.",
+    "Создай таблицу refunds с тремя полями order_id int NOT NULL со ссылкой на orders(id), sku int NOT NULL, amount int NOT NULL с CHECK amount > 0 и составным первичным ключом (order_id, sku). Существующие заказы и клиентов не меняй.\nПример\nВозвраты (1,10,5) и (1,11,3) допустимы. Повтор пары (1,10), нулевой amount и неизвестный заказ отклоняются.",
     "Составной ключ разрешает несколько возвратов разных SKU в одном заказе.",
     "PRIMARY KEY(order_id,sku) и REFERENCES orders(id).",
     """CREATE TABLE refunds(
@@ -288,6 +332,11 @@ migration(
  amount int NOT NULL CHECK(amount>0),
  PRIMARY KEY(order_id,sku)
 );""",
-    """q("insert into refunds values(1,10,5),(1,11,3),(2,10,1)")
-for s in ('1,10,2','99,1,1','2,2,0','2,2,-1','2,2,null'):rejects('insert into refunds values ('+s+')')""",
+    """structure('refunds',{'order_id':'integer','sku':'integer','amount':'integer'},['order_id','sku'])
+q("insert into refunds(order_id,sku,amount) values(1,10,5),(1,11,3),(2,10,1)")
+for row in ('1,10,2','99,1,1','2,2,0','2,2,-1','2,2,null','null,2,1','2,null,1'):
+    rejects('insert into refunds(order_id,sku,amount) values ('+row+')')
+rejects('update refunds set sku=10 where order_id=1 and sku=11')
+rejects('update refunds set amount=-1 where order_id=2')
+rejects('update refunds set order_id=99 where order_id=2')""",
 )

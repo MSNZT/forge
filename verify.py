@@ -38,9 +38,19 @@ async def check_viewer(container):
         await viewer.close()
 
 
-# Mutations run only inside the disposable nested Docker environment, after
+# Mutations run only inside disposable labs, after
 # the reference solution passed. A valid model can disagree with live state.
-ENGINE_MUTATIONS = {
+FILE_MUTATIONS = {
+    "22-entry": ("пропущен NOT NULL у суммы платежа", "migration.sql",
+                 "sed -i 's/amount int NOT NULL/amount int/' migration.sql"),
+    "22-exam": ("вместо первичного ключа задана только уникальность", "migration.sql",
+                "sed -i 's/PRIMARY KEY/UNIQUE/' migration.sql"),
+    "98-once": ("неверный срок отметки", "notify", "sed -i 's/EX 300/EX 305/' notify"),
+    "98-exam": ("квота живёт меньше двух минут", "quota", "sed -i 's/EX 120/EX 115/' quota"),
+    "99-dump": ("в архиве нет остатков склада", "shop.dump",
+                "pg_dump -Fc -d postgres --exclude-table-data=public.stock -f shop.dump"),
+    "99-entry": ("после восстановления испорчен выданный архив", "shop.dump",
+                 "printf broken > shop.dump"),
     "15-entry": ("команда api изменена только в файле",
                  "compose.yaml", """sed -i '/^  api:/,$s/3600/3601/g' compose.yaml"""),
     "82-entry": ("параметры верны, команда api неверна",
@@ -56,8 +66,8 @@ ENGINE_MUTATIONS = {
 }
 
 
-async def check_engine_mutation(lab, uid, task):
-    reason, path, mutate = ENGINE_MUTATIONS[uid]
+async def check_file_mutation(lab, uid, task):
+    reason, path, mutate = FILE_MUTATIONS[uid]
     await lab.shell(f"cp {path} /tmp/reference-copy")
     try:
         await lab.shell(mutate)
@@ -206,9 +216,9 @@ async def main(*, only_ids=None):
             ok, detail = await lab.check(t)
             if not ok:
                 raise ValueError(f"ответ завершился с {code}, {out}, {detail}")
-            if uid in ENGINE_MUTATIONS:
+            if uid in FILE_MUTATIONS:
                 lab.stage = "Проверка ошибочного решения"
-                await check_engine_mutation(lab, uid, t)
+                await check_file_mutation(lab, uid, t)
             if uid == "18-limit":
                 # Inspect records the request even when runc cannot apply it.
                 lab.stage = "Проверка лимита памяти процесса api"
